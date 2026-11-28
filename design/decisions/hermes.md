@@ -61,6 +61,11 @@ Three pods, split so that the one running commands holds nothing worth stealing:
 - **Config is rendered from git on every start:** the `config` initContainer installs
   `config/config.yaml` into `/opt/data`, so `/model`,
   "Always Approve" and `hermes config set` are lost on restart — edit the file in git.
+  It installs `config/SOUL.md` the same way: the stock Nous persona plus where the repos
+  live (Gitea, clone into `/home/agent/<repo>` over the in-cluster URL, PRs through the
+  Gitea tools, no domain in `homelab`). Without it the agent never clones anything —
+  nothing is pre-cloned in the sandbox — and small models answer "no repo found".
+  Edit it in git; a change made from the app is lost on restart.
 - **State:** `hermes-data` PVC (`nfs-client`) at `/opt/data`: memories, `state.db`
   (journal mode pinned `delete` for NFS), sessions, cron jobs, skills.
 - **Server-side gates (configured by hand, the real enforcement):** the `hermes` Gitea

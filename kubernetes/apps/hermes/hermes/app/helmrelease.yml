@@ -57,6 +57,7 @@ spec:
               - |
                 install -d -o 10000 -g 10000 -m 0700 /opt/data
                 install -o 10000 -g 10000 -m 0640 /config/config.yaml /opt/data/config.yaml
+                install -o 10000 -g 10000 -m 0640 /config/SOUL.md /opt/data/SOUL.md
                 install -d -o 10000 -g 10000 -m 0700 /etc/hermes-ssh
                 install -o 10000 -g 10000 -m 0600 /secret/id_ed25519 /etc/hermes-ssh/id_ed25519
             securityContext:
