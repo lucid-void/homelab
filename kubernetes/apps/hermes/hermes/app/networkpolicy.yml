@@ -2,8 +2,8 @@
 # Hermes gateway. Ingress: only the desktop-app backend on :9119, from the
 # shared Gateway's Envoy (Cilium's `ingress` identity); Telegram is long-polled
 # and the loopback API server is never exposed. Egress: DNS, LiteLLM, gitea-mcp, the sandbox's
-# sshd, and the Telegram Bot API. External model providers are reached by
-# LiteLLM, not by this pod. See design/decisions/hermes.md.
+# sshd, the Telegram Bot API, and Nous Portal. Every other external model
+# provider is reached by LiteLLM, not by this pod. See design/decisions/hermes.md.
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
@@ -60,6 +60,18 @@ spec:
               protocol: TCP
     - toFQDNs:
         - matchName: api.telegram.org
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
+    # Nous Portal, an opt-in second provider for one-off questions (the default
+    # model stays LiteLLM): portal = OAuth device sign-in and token refresh,
+    # inference-api = paid models, welcome-api = the free-tier `nous/welcome`
+    # model. These are the only inference hosts Hermes will send its token to.
+    - toFQDNs:
+        - matchName: portal.nousresearch.com
+        - matchName: inference-api.nousresearch.com
+        - matchName: welcome-api.nousresearch.com
       toPorts:
         - ports:
             - port: "443"
