@@ -21,6 +21,11 @@ spec:
     # oauth[].name that Task 7 writes into gitea-oidc-secret exactly.
     redirectUris:
       - https://gitea.${CLUSTER_DOMAIN}/user/oauth2/Keycloak/callback
+      # Gitea's sign-out sends post_logout_redirect_uri=<root>/. The CRD has no
+      # post-logout field, and Keycloak's default post-logout list ("+") copies
+      # redirectUris, so without this exact entry logout fails with
+      # "Invalid redirect uri".
+      - https://gitea.${CLUSTER_DOMAIN}/
     webOrigins:
       - https://gitea.${CLUSTER_DOMAIN}
     roles:

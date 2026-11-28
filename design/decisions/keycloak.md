@@ -89,6 +89,12 @@ is `metadata.name`.
 `KeycloakOIDCClient` is `v2alpha1` and exposes no protocol mappers and no client
 attributes. `client.roles` takes bare strings only — no descriptions, no composites.
 
+**Post-logout redirects ride on `redirectUris`.** With no attributes there is no
+"Valid post logout redirect URIs" field, so it stays at Keycloak's default `+`, which
+copies `redirectUris`. An app whose sign-out sends `post_logout_redirect_uri` somewhere
+other than its callback (Gitea sends its root `/`) fails with **Invalid redirect uri**
+until that exact URL is listed in `redirectUris` too.
+
 **The `keycloak-entitlements` Job owns everything the CRD cannot express**
 (`kubernetes/apps/keycloak/entitlements/`): role mappers, groups, group→role mappings and
 browser-flow gates, all from `entitlements.conf`. It re-runs about hourly, repairs drift
