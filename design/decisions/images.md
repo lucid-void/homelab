@@ -148,6 +148,6 @@ deliberately not scanned — they are chart artifacts, not runnable images.
 Test the extractor against a real PR without pushing:
 
 ```bash
-git fetch origin <renovate-branch>
-python3 .github/scripts/extract-images.py --base origin/main --head origin/<renovate-branch>
+git fetch gitea main <renovate-branch>
+python3 .github/scripts/extract-images.py --base gitea/main --head gitea/<renovate-branch>
 ```

@@ -5,11 +5,6 @@ topic rather than reading it whole; owner-only items are at the top.
 
 ## Planned
 
-- **Self-host Renovate against Gitea.** The Mend Renovate GitHub app was removed on
-  2026-11-28 when the primary repo moved to Gitea, so no dependency PRs are opened until
-  this lands: a CronJob with `platform: gitea`, its own Gitea bot account and token, and a
-  read-only GitHub token for changelogs; it reads the existing `.github/renovate.json`.
-  Then add `design/decisions/renovate.md`.
 - **Run the PR checks on Gitea.** `manifest-scan` and the `image-scan` gate only run on
   GitHub PRs, and PRs now open on Gitea, so merges are unchecked. Needs an `act_runner`
   deployment and the two workflows ported; the image builds stay on GitHub Actions (they

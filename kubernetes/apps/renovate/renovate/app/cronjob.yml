@@ -1,0 +1,94 @@
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: renovate
+  namespace: renovate
+  annotations:
+    # containerbase installs tools at run time under /opt/containerbase and the
+    # user's home, so the root filesystem has to stay writable.
+    ignore-check.kube-linter.io/no-read-only-root-fs: "containerbase installs tools at run time"
+spec:
+  # Hourly; the repo's `schedule: every weekend` still decides when PRs open.
+  schedule: "17 * * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 2
+  jobTemplate:
+    spec:
+      activeDeadlineSeconds: 3000
+      backoffLimit: 0
+      ttlSecondsAfterFinished: 7200
+      template:
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 12021
+            runAsGroup: 0
+          containers:
+            - name: renovate
+              image: ghcr.io/renovatebot/renovate:44.261.2
+              env:
+                - name: LOG_LEVEL
+                  value: info
+                - name: RENOVATE_PLATFORM
+                  value: gitea
+                # In-cluster Service: API and git both bypass the Gateway.
+                - name: RENOVATE_ENDPOINT
+                  value: http://gitea-http.gitea.svc.cluster.local:3000/api/v1
+                - name: RENOVATE_GIT_URL
+                  value: endpoint
+                - name: RENOVATE_REPOSITORIES
+                  value: '["lucid-void/homelab"]'
+                - name: RENOVATE_AUTODISCOVER
+                  value: "false"
+                - name: RENOVATE_ONBOARDING
+                  value: "false"
+                - name: RENOVATE_REQUIRE_CONFIG
+                  value: required
+                # Commits reach public GitHub through the push mirror. Gitea's
+                # default no-reply address carries the private domain, so the
+                # author is pinned to an address that cannot.
+                - name: RENOVATE_GIT_AUTHOR
+                  value: "Renovate <renovate@homelab.invalid>"
+                - name: RENOVATE_BASE_DIR
+                  value: /tmp/renovate
+                # First deploy only: log what it would do, change nothing.
+                - name: RENOVATE_DRY_RUN
+                  value: full
+                - name: RENOVATE_TOKEN
+                  valueFrom:
+                    secretKeyRef:
+                      name: renovate-secret
+                      key: RENOVATE_TOKEN
+                # Public GitHub lookups (changelogs, github-releases); unauthenticated
+                # is 60 requests/hour. Both names: older and newer Renovate read one each.
+                - name: RENOVATE_GITHUB_COM_TOKEN
+                  valueFrom:
+                    secretKeyRef:
+                      name: renovate-secret
+                      key: GITHUB_COM_TOKEN
+                - name: GITHUB_COM_TOKEN
+                  valueFrom:
+                    secretKeyRef:
+                      name: renovate-secret
+                      key: GITHUB_COM_TOKEN
+              securityContext:
+                allowPrivilegeEscalation: false
+                capabilities:
+                  drop: ["ALL"]
+              volumeMounts:
+                - name: tmp
+                  mountPath: /tmp
+              resources:
+                requests:
+                  memory: 512Mi
+                  cpu: 100m
+                limits:
+                  memory: 2Gi
+          volumes:
+            - name: tmp
+              emptyDir:
+                sizeLimit: 5Gi

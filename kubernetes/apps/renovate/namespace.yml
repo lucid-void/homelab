@@ -1,0 +1,7 @@
+---
+# Self-hosted Renovate against Gitea lucid-void/homelab (the primary repo; GitHub
+# only mirrors main). See design/decisions/renovate.md.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: renovate
