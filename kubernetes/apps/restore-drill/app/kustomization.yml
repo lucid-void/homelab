@@ -6,6 +6,7 @@ resources:
   - ./networkpolicy.yml
   - ./pvc.yml
   - ./mirrored-secrets.yml
+  - ./drill-user-sealed.yml
   - ./cronjob-restore.yml
   - ./cronjob-sso.yml
   - ./cronjob-immich.yml
