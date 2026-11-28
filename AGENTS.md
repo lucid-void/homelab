@@ -27,6 +27,7 @@ cluster workloads (Flux, from `main`). A tiny compose remnant survives only for 
 - **Never trust `optional: true` on an app-template `envFrom`** — chart 3.7.3 strips it silently
 - **Never assume a Helm values path took effect** — a wrong path is a silent no-op; render or check the live object
 - **Never size a workload from Goldilocks/VPA** — there is no metrics-server, so its numbers are fabricated floors
+- **Never push to or merge on GitHub** — the primary repo is Gitea `lucid-void/homelab`; GitHub gets `main` only, by a force-pushing push mirror, so anything landed there directly is wiped at the next sync. Open and merge PRs on Gitea; merging into Gitea `main` publishes the commit to public GitHub within seconds
 
 ## Tools
 
@@ -82,7 +83,7 @@ large file whole (`design/runbook.md` above all).
 - Trivy, Falco, kubent, kube-linter, k8s-cleaner: security-tooling.md
 - pinning an image tag, lscr tags, Renovate regexes, the image-scan CI gate: images.md
 - Keycloak, SSO, OIDC clients, realm, client roles: keycloak.md
-- Gitea: gitea.md
+- Gitea, the primary repo, its push mirror to GitHub: gitea.md
 - FreshRSS, or Paperless (OIDC and the app itself): oidc-apps.md
 - Immich: immich.md
 - Plex: plex.md

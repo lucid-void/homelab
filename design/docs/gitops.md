@@ -32,6 +32,11 @@
 FluxCD continuously reconciles cluster state from the `kubernetes/` directory in the mono-repo.
 Every change to the cluster goes through git. No ad-hoc `kubectl apply` for config changes.
 
+The repo's primary copy is Gitea `lucid-void/homelab`: PRs open and merge there. Gitea
+push-mirrors `main` (only) to GitHub, and Flux reconciles from GitHub `main`, so a merge
+reaches the cluster at the next poll after the mirror sync. Why Flux stays on GitHub and
+the mirror's rules: `design/decisions/gitea.md`.
+
 ## Repository Layout
 
 ```
@@ -474,7 +479,9 @@ kubectl get pods -n myapp --watch
 
 ## Drift Detection and Validation
 
-CI runs on PRs touching `kubernetes/**`:
+CI runs on **GitHub** PRs touching `kubernetes/**`. PRs now open on Gitea, which has no
+Actions runner yet, so for now neither gate runs before a merge; porting both is in
+`design/TODO.md`.
 
 - **kubeconform** — validates manifests against Kubernetes JSON schemas
 - **kube-linter** — static analysis; delta gate (new violations only fail the PR)
