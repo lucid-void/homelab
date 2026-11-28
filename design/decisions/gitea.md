@@ -59,7 +59,38 @@ pod restarts with the old values. `DISABLE_REGISTRATION: false` +
 `passwordMode: initialOnlyNoReset` (`initialSetup` is invalid from chart v10 onward;
 valid values are `keepUpdated`, `initialOnlyNoReset`, `initialOnlyRequireReset`).
 
+**Primary repo for this homelab.** `lucid-void/homelab` on Gitea is where every branch,
+PR and merge happens (Hermes, the owner, agent sessions). It was a pull mirror of GitHub
+until 2026-11-28 and was converted to a regular repository in the Danger Zone (the
+button shows only to the repo owner or a site admin). GitHub `lucid-void/Homelab` is now
+the public, off-site copy, fed by a Gitea **push mirror**:
+
+- remote `https://github.com/lucid-void/Homelab.git`, user `lucid-void`, password a
+  fine-grained PAT scoped to that repo only with **Contents** and **Workflows**
+  read-write (Metadata read is implied);
+- **branch filter `main`**, sync on push. Without the filter a push mirror runs
+  `git push --mirror` and publishes every branch, Hermes's unreviewed ones included;
+- the mirror force-pushes, so GitHub `main` always equals Gitea `main`.
+
+Flux keeps reading GitHub (`kubernetes/flux/config/cluster.yml`), on purpose: Gitea runs
+on CNPG, Keycloak, NFS and valkey, so a Flux source inside the cluster would be gone in
+the very outage Flux has to repair, and a cold bootstrap has no Gitea yet. Flux has no
+source fallback, and the mirror lags by seconds, so there is nothing to gain. The Mend
+Renovate GitHub app was removed from the repo the same day; self-hosted Renovate against
+Gitea and Gitea Actions for the PR checks are in `design/TODO.md`.
+
 ## Rules
+
+- **Never remove the push mirror's `main` branch filter** — the repo is public and the
+  domain private; an unfiltered mirror publishes every pushed branch the moment it lands.
+- **Never merge on GitHub or let anything open PRs there** — the next mirror sync
+  force-pushes Gitea `main` over it.
+- **The push mirror PAT needs `Workflows: read and write`, not just Contents** — GitHub
+  rejects any push touching `.github/workflows/` from a token without it, and the mirror
+  stops at that merge.
+- **An expired mirror PAT fails silently** — the cluster keeps deploying the last GitHub
+  `main`. If a Gitea merge never deploys, check the mirror row's *Last update* in
+  Settings → Repository before suspecting Flux.
 
 - **Gitea's data is on `gitea-shared-storage`, not `gitea-data`** — `persistence.existingClaim`
   in the HelmRelease is a silent no-op on this chart, so the pod mounts the chart's
@@ -118,4 +149,6 @@ valid values are `keepUpdated`, `initialOnlyNoReset`, `initialOnlyRequireReset`)
 mise exec -- kubectl get deployments -n gitea
 mise exec -- kubectl get endpointslice -n gateway
 mise exec -- kubectl get sts -n gitea -o jsonpath='{.items[*].spec.replicas}'
+# push mirror in sync: both lines show the same SHA
+git ls-remote gitea refs/heads/main; git ls-remote origin refs/heads/main
 ```

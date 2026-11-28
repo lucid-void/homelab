@@ -105,7 +105,9 @@ silence as "already current".
 ## Image vulnerability scanning (CI)
 
 `.github/workflows/image-scan.yml` scans every container image a PR changes, so
-Renovate bumps carry a CVE diff. Required status check: `Image Scans Passed`.
+Renovate bumps carry a CVE diff. Required status check: `Image Scans Passed`. It runs on
+GitHub PRs only; PRs moved to Gitea, which has no Actions runner yet, so the gate is not
+enforced until it is ported (`design/TODO.md`).
 
 **Gate:** with a baseline (a tag bump), a PR fails only if the *net* Critical or
 High count **increases**. An upgrade that introduces some CVEs while fixing more

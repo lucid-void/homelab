@@ -11,7 +11,9 @@
 gateway in namespace `hermes`. The owner talks to it on a **dedicated** bot (not the
 alerts bot). It keeps memory, runs cron jobs, and writes code in **Gitea repos only**,
 by pushing branches and opening PRs as the `hermes` user. The owner merges every PR. It
-has no GitHub credentials, so it cannot push to this repo (`lucid-void/homelab`) at all.
+has no GitHub credentials. The homelab repo itself lives on Gitea now and reaches GitHub
+only through Gitea's push mirror of `main` (`design/decisions/gitea.md`), so a Hermes
+branch never leaves Gitea, but **a merged Hermes PR is public within seconds**.
 GitHub access was designed (a machine-account PAT, a `main` ruleset and a domain tripwire
 workflow, see the spec) and dropped before deploy.
 
@@ -144,6 +146,8 @@ Done by hand, once, before the first deploy. Everything sealed goes through
 - **Never give the sandbox a GitHub token** — this repo is public and the domain is
   private; one pushed commit containing it is public at once. Re-adding GitHub means the
   spec's machine account, `main` ruleset and domain tripwire together, not a PAT alone.
+- **Review a Hermes PR on the homelab repo for the domain before merging** — merging into
+  Gitea `main` is publishing to GitHub, and no scan runs between the two.
 
 ## Verify
 
