@@ -54,17 +54,17 @@ variable "ssh_password" {
 }
 
 variable "proxmox_skip_tls_verify" {
-  type      = bool
-  default   = false
+  type    = bool
+  default = false
 }
 
 variable "ssh_public_key" {
-  type    = string
+  type      = string
   sensitive = true
 }
 
 variable "hashed_password" {
-  type    = string
+  type      = string
   sensitive = true
 }
 
@@ -88,7 +88,7 @@ source "proxmox-iso" "debian_base" {
   token                    = var.proxmox_api_token_secret
   insecure_skip_tls_verify = var.proxmox_skip_tls_verify
   node                     = var.proxmox_node
-  vm_id = 3000
+  vm_id                    = 3000
 
   # Template identity
   vm_name              = local.template_name
@@ -97,20 +97,20 @@ source "proxmox-iso" "debian_base" {
 
   # ISO — Debian Trixie netinst (official mirror)
   boot_iso {
-    type              = "scsi"
+    type = "scsi"
     # iso_file         = "${var.proxmox_iso_storage}:iso/e9cb1d6c0f6a0c4e81818e6fd169abd3d4d7b84c.iso"
-    iso_url           = "https://cdimage.debian.org/debian-cd/current/amd64/iso-cd/debian-13.4.0-amd64-netinst.iso"
-    iso_checksum      = "sha256:0b813535dd76f2ea96eff908c65e8521512c92a0631fd41c95756ffd7d4896dc"
-    unmount           = true
-    iso_storage_pool  = var.proxmox_iso_storage
+    iso_url          = "https://cdimage.debian.org/debian-cd/current/amd64/iso-cd/debian-13.4.0-amd64-netinst.iso"
+    iso_checksum     = "sha256:0b813535dd76f2ea96eff908c65e8521512c92a0631fd41c95756ffd7d4896dc"
+    unmount          = true
+    iso_storage_pool = var.proxmox_iso_storage
   }
 
   # Base VM specs (template defaults — Ansible/Tofu resize per-VM after clone)
-  cpu_type    = "host"
-  cores       = 4
-  memory      = 4096
-  os          = "l26"
-  qemu_agent  = true
+  cpu_type   = "host"
+  cores      = 4
+  memory     = 4096
+  os         = "l26"
+  qemu_agent = true
 
   # Boot disk — raw format on virtio-scsi-single for best IOPS on ZFS zvols
   scsi_controller = "virtio-scsi-single"
@@ -144,11 +144,11 @@ source "proxmox-iso" "debian_base" {
   boot_wait = "10s"
 
   # http_directory = "http"
-  http_content ={
-    "/preseed.cfg" = templatefile("http/preseed.cfg.tpl", { 
-      user = var.ssh_username, 
-      password = var.ssh_password, 
-      TZ=var.TZ 
+  http_content = {
+    "/preseed.cfg" = templatefile("http/preseed.cfg.tpl", {
+      user     = var.ssh_username,
+      password = var.ssh_password,
+      TZ       = var.TZ
     })
     # "/meta-data"  = file("http/meta-data")
     # "/user-data" = templatefile("http/user-data.tpl", { user = var.ssh_username, password = var.hashed_password, TZ=var.TZ, packages=var.packages, shell=var.shell})
@@ -156,9 +156,9 @@ source "proxmox-iso" "debian_base" {
 
   # Packer SSHes in as the temporary bootstrap user created by preseed.
   # The shell provisioner below locks this account and creates void/docker.
-  ssh_username         = var.ssh_username
-  ssh_password         = var.ssh_password
-  ssh_timeout          = "30m"
+  ssh_username           = var.ssh_username
+  ssh_password           = var.ssh_password
+  ssh_timeout            = "30m"
   ssh_handshake_attempts = 15
 }
 
@@ -173,7 +173,7 @@ build {
   # 1. Wait for cloud-init to fully settle before we start provisioning
   provisioner "shell" {
     execute_command = "sudo sh -c '{{ .Vars }} {{ .Path }}'"
-    inline = [ "cloud-init status --wait || true" ]
+    inline          = ["cloud-init status --wait || true"]
   }
 
   # 2. System hardening + package baseline
@@ -198,7 +198,10 @@ build {
       # dns-nameservers directive. Write DNS into resolvconf's base config
       # instead — it is merged unconditionally on every resolvconf update,
       # so DNS works both during the Packer build and on every clone boot.
-      "echo 'nameserver 172.16.20.254' > /etc/resolvconf/resolv.conf.d/base",
+      # The two Blocky resolvers (design/decisions/dns.md): the NUT Pi first, so
+      # names still resolve with the cluster down. Never the UDM: it has no
+      # local records and has been seen answering empty for *.<domain>.
+      "printf 'nameserver 172.16.20.7\\nnameserver 172.16.20.53\\n' > /etc/resolvconf/resolv.conf.d/base",
       "resolvconf -u",
     ]
   }

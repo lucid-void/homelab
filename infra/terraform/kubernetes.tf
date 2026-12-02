@@ -13,11 +13,10 @@
 # ---------------------------------------------------------------------------
 
 locals {
-  node_name  = var.proxmox_node
-  bridge     = var.proxmox_network_bridge
-  gateway    = "172.16.20.254"
-  dns_server = "172.16.20.254"
-  domain     = var.domain
+  node_name = var.proxmox_node
+  bridge    = var.proxmox_network_bridge
+  gateway   = "172.16.20.254"
+  domain    = var.domain
 
   k8s_nodes = {
     cp-1 = {
@@ -45,7 +44,7 @@ locals {
       # (Datacenter > Resource Mappings), not a raw PCI id: `id` requires
       # root user/pass on the provider, and this provider authenticates
       # with api_token.
-      hostpci     = ["IGPU"]
+      hostpci = ["IGPU"]
     }
     cp-3 = {
       vm_id       = 2022
@@ -180,8 +179,8 @@ resource "proxmox_virtual_environment_vm" "k8s_nodes" {
       # and failed to start with "q35 machine model is not enabled" on the
       # first attempt. Legacy PCI passthrough works with the current
       # (i440fx) machine type and is fine for a compute-only device.
-      pcie    = false
-      xvga    = false  # not needed as primary display — only /dev/dri matters
+      pcie = false
+      xvga = false # not needed as primary display — only /dev/dri matters
     }
   }
 
