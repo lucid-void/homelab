@@ -118,6 +118,7 @@ Every service is reachable only on the internal network or via Netbird VPN.
 | Hermes Agent | hermes | HelmRelease | `hermes.<domain>` (desktop-app backend) + Telegram bot | Telegram allowlist (owner only); desktop: Hermes password login (no SSO, Hermes supports none); manual approvals | Gateway pod; model via LiteLLM alias `hermes`; `hermes-data` PVC (`nfs-client`). Runs no commands itself — see `design/decisions/hermes.md` |
 | hermes-sandbox | hermes | Sandbox (agent-sandbox) | — (headless `hermes-sandbox:2222`) | SSH key from the gateway only | Where the agent's shell runs; custom image `ghcr.io/lucid-void/hermes-sandbox`; `home` PVC (`nfs-client`, disposable); egress allowlisted by FQDN |
 | gitea-mcp | hermes | HelmRelease | — (ClusterIP `gitea-mcp:8080`) | Caller's Gitea token, passed through | Official Gitea MCP server, HTTP mode, server-side tool allowlist (`GITEA_TOOLS`); holds no token |
+| searxng | hermes | HelmRelease | — (ClusterIP `searxng:8080`) | none (NetworkPolicy: Hermes only) | Bare SearXNG, Hermes's `web_search` backend; JSON format on, limiter off |
 | agent-sandbox controller | agent-sandbox-system | Kustomization (git) | — | — | `kubernetes-sigs/agent-sandbox`; `Sandbox` CRD (+ unused extensions) |
 | Degoog | degoog | HelmRelease | `degoog.<domain>` | — | Self-hosted search engine aggregator; `ghcr.io/degoog-org/degoog:0.18.0`; `nfs-client` PVC for engines/plugins/themes data |
 

@@ -45,6 +45,17 @@ terminal:
   # makes every sync-back skip extraction.
   sync_back_max_bytes: 0
 
+web:
+  # Pinned, not autodetected: autodetect ranks the Nous Firecrawl gateway
+  # (usable whenever a Nous Portal login exists) above SearXNG, and that host
+  # is not in the NetworkPolicy, so web_search would hang. SEARXNG_URL is set
+  # in the HelmRelease. Extract stays unconfigured: SearXNG cannot read pages,
+  # and the `native` extractor would need internet egress from this pod.
+  search_backend: searxng
+  # Off: on failure Hermes would retry on public free tiers (exa, parallel,
+  # firecrawl, keenable), none of which this pod may reach.
+  keyless_fallback: false
+
 agent:
   disabled_toolsets:
     - browser

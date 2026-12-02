@@ -17,13 +17,14 @@ branch never leaves Gitea, but **a merged Hermes PR is public within seconds**.
 GitHub access was designed (a machine-account PAT, a `main` ruleset and a domain tripwire
 workflow, see the spec) and dropped before deploy.
 
-Three pods, split so that the one running commands holds nothing worth stealing:
+Four pods, split so that the one running commands holds nothing worth stealing:
 
 | Pod | Holds | Reaches |
 |---|---|---|
-| `hermes` (gateway + desktop backend, app-template) | Telegram token, LiteLLM key, Gitea token, sandbox SSH client key, dashboard login | DNS, LiteLLM `:4000`, gitea-mcp `:8080`, sandbox `:2222`, `api.telegram.org:443`, Nous Portal `:443` (`portal`, `inference-api`, `welcome-api`.nousresearch.com); ingress `:9119` from the Gateway only |
+| `hermes` (gateway + desktop backend, app-template) | Telegram token, LiteLLM key, Gitea token, sandbox SSH client key, dashboard login | DNS, LiteLLM `:4000`, gitea-mcp `:8080`, SearXNG `:8080`, sandbox `:2222`, `api.telegram.org:443`, Nous Portal `:443` (`portal`, `inference-api`, `welcome-api`.nousresearch.com); ingress `:9119` from the Gateway only |
 | `hermes-sandbox` (`Sandbox` CR, agent-sandbox) | `hermes` Gitea token (git credential store), SSH host key | DNS, Gitea `:3000`, HTTPS by FQDN to public download hosts: GitHub, PyPI, npm, Go proxy, mise/toolchain hosts |
 | `gitea-mcp` (app-template) | nothing — HTTP mode passes the caller's bearer through to Gitea | DNS, Gitea `:3000` |
+| `searxng` (app-template) | its own cookie-signing key only | DNS, public internet `:80`/`:443` with private ranges (LAN, pod/service CIDRs) excluded; ingress `:8080` from Hermes only |
 
 - **Model:** `model.provider: custom` → LiteLLM `/v1`, model name **`hermes`**, an alias
   in LiteLLM's config pinned to an OpenRouter `<vendor>/<model>:free` id (zero price, so
@@ -52,6 +53,14 @@ Three pods, split so that the one running commands holds nothing worth stealing:
   path answers 401 before sign-in (measured). Anyone signed in has the agent's full
   power, including reading its env, so the password is as sensitive as the Telegram
   account. Settings changed in the app are lost on restart, like `/model`.
+- **Web search:** `web_search` → bare SearXNG (`SEARXNG_URL`, JSON format on, limiter
+  off — no Valkey, one client). `web.search_backend: searxng` is **pinned**: autodetect
+  ranks the Nous Firecrawl gateway (live whenever a Nous Portal login exists) above
+  SearXNG, and `firecrawl-gateway.nousresearch.com` is not in the policy, so an
+  unpinned search hangs. `keyless_fallback: false` for the same reason (it retries on
+  public free tiers). No page reading: `web_extract` has no backend this pod can reach,
+  and the `native` extractor would need internet egress from the gateway. Results are
+  unfiltered — no prompt-injection scrubbing; manual approvals are the guard.
 - **Terminal:** `terminal.backend: ssh` to `hermes-sandbox.hermes.svc:2222` (the
   `Sandbox`'s headless Service). Shell commands, file tools **and `execute_code` scripts**
   all run there (checked in v0.23.4's `code_execution_tool.py`). The sandbox image is

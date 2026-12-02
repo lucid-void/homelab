@@ -4,6 +4,7 @@ kind: Kustomization
 resources:
   - ./namespace.yml
   - ./gitea-mcp/ks.yml
+  - ./searxng/ks.yml
   - ./sandbox/ks.yml
   - ./hermes/ks.yml
   - ./route/ks.yml

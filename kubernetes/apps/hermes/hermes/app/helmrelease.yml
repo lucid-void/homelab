@@ -93,6 +93,9 @@ spec:
                   secretKeyRef:
                     name: hermes-secret
                     key: GITEA_TOKEN
+              # web_search backend (../../searxng); config.yaml pins
+              # web.search_backend to it.
+              SEARXNG_URL: http://searxng.hermes.svc.cluster.local:8080
               # Desktop-app backend: the image's s6 `dashboard` service runs
               # `hermes dashboard` beside the gateway when this is truthy. A
               # non-loopback bind always requires an auth provider; the

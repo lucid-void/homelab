@@ -1,0 +1,27 @@
+---
+# SearXNG for Hermes's web_search tool only: no HTTPRoute, no human users.
+# Merged over SearXNG's own defaults (use_default_settings), so only the
+# differences live here. server.secret_key comes from SEARXNG_SECRET
+# (searxng-sealed.yml), which overrides this file.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: searxng-config
+  namespace: hermes
+data:
+  settings.yml: |
+    use_default_settings: true
+    general:
+      instance_name: hermes-search
+    server:
+      # The limiter needs Valkey and only defends a public instance against
+      # bots; the one client here is Hermes, admitted by NetworkPolicy.
+      limiter: false
+      public_instance: false
+      image_proxy: false
+    search:
+      # Hermes's searxng provider calls /search?format=json; json is off by
+      # default and the API answers 403 without it.
+      formats:
+        - html
+        - json

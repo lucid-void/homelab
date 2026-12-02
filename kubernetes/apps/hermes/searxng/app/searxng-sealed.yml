@@ -1,0 +1,14 @@
+---
+apiVersion: bitnami.com/v1alpha1
+kind: SealedSecret
+metadata:
+  name: searxng-secret
+  namespace: hermes
+spec:
+  encryptedData:
+    SEARXNG_SECRET: AgBG01a3GN5ldIHvqHSA5qmdcq7VDS/D5qO0iYeIuoHH+NVcG1K+g69skUIKTIIEKFERPZvaOTw+owIL/XzXuiqm3haCDaEpCmQJ/7tS0AYymcPHqIHycBEpBoPPO5S4isydNU4CBsc1X96LD7UUTZ1/mNxx4jJwpNB0AMpIm02cOBni0c5/d2vrgdikY7uK3aeVz/EvaBuZvf1C83ar0jH+LN5adznZ/17keMFLzP6AUoJwtVuU+tQKitkaqr3zsU6vL056y7tgm2u62tMos4nsNFlV9cSqvKbMICsGcjswvySSUaUvzOgGrpmBUdLMZKJssfyxvXrQ8VHeH9unCs2OjQJAbE38H4/bYwxfW+/n1/2XvLgCtVCogkUG7ihq4DzDHxqIVjVDBdTBzEG8wlYOge3nggRx2SLSjiLUt9OfaSLXwc08NJ3EP4wf8KIFG8/yJM1tOzClLQup73OrnyIy1lvKKan1BYt1mhzcAn6PTwJSW43fbZCNzUVimxoDifsr/DxWoK8nmI5OtrB6s338CozNyjst82HXcxrF9QNKT1U4vo+5M5n2LY3zm6iS8lFYLJS0eGEJiCW8AOSPVHdeu2r3sLNWy3KVlcCqS1CiqKo+Tp+5FiuIzNoZGKku/Z63oABcZBvXLNn62WSvb535vrQW/X92qLa0pwLnOQ0jktd8nXfMvVr2qbdqc99dWaSW4nnTc3f+5r1GKiRee+1IDZcuQOQ2/JIX00MnsWVbYwnJ6Gck8nXVMQ5UhjRlm7WOEdKwQXq9hW52jtcRahM=
+  template:
+    metadata:
+      name: searxng-secret
+      namespace: hermes
+    type: Opaque
