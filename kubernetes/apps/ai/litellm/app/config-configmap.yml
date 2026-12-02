@@ -59,8 +59,22 @@ data:
         model_info:
           mode: embedding
 
+      # Hermes Agent's model (design/decisions/hermes.md). Cloud, because
+      # Hermes refuses any window under 64K and the local Qwen runs at 32K.
+      # `openrouter/free` is OpenRouter's router over its zero-price models
+      # (200K window, tools supported) -- it can never bill. The doubled
+      # prefix is right: LiteLLM strips the first `openrouter/`. Only the
+      # hermes virtual key may call this; it is not a fallback for the
+      # local-* names below.
+      - model_name: hermes
+        litellm_params:
+          model: openrouter/openrouter/free
+          api_key: os.environ/OPENROUTER_API_KEY
+        model_info:
+          mode: chat
+
       # ---------------------------------------------------------------------
-      # NO CLOUD FALLBACK — deliberate. This deployment is local-only.
+      # NO CLOUD FALLBACK for the local-* names — deliberate.
       #
       # Know what that costs before relying on it: decode is fine, prefill is
       # not. An agentic coding loop that re-reads a large context each turn

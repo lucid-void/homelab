@@ -1,0 +1,14 @@
+---
+apiVersion: bitnami.com/v1alpha1
+kind: SealedSecret
+metadata:
+  name: litellm-openrouter-secret
+  namespace: ai
+spec:
+  encryptedData:
+    OPENROUTER_API_KEY: AgC9s9FKf4Hd0cYMeTzOtO5Hgjb7j2JWvZ9mCUu2kthG3e+N4su96qCbPoSZq+5D6QXONjRZZn83qV5VKfkCig7ucryd+b+zM4Xoij2gy45q4PPTqWPqoLRKhNc//U0XC+AT9XyPLe99appqB7uXejrvLeLB+gTutAz/kCphLEzxuzhRzRPAS5AYhxjh/uFkiU7Ovn8+qPOEdeir/poQhku7WsFYcgytJ8iM4Tu0TutXh5SvqgfZycRL8s/za0YYedslc4eukpgihiq/BxfhC2N5To8HrFqh4wol3M9SfzpEIkAuS2EyxqWNx6NTt88sbwrhBbpukpWIxPpf+Xhs1KmOPN81daQMCW1zt+TEqDTmuEnw/Ne4mWRG97/XkzYI2X4GTZgEJml+QUeMMgYF39Xo3np4BwJjf6gvjwg4cSE+5BwdF8Evj2Ky7kHR5V6eWFXrpYG+hMy8eGhQCm2n5xqNbHsZuqOnWPvg2wADAGLM/5AO2jYWevrgGpqfJde1J6DydEIV0UOU5Chw0E8J6SGSB7kf4QmvBTfX0HLmOgQf8xTFepvE24+bivDDWSx+15MoTOp9Da0KBL0dJY8vukuczJgt40hr2y04w4KEf2++uJHhyukmv+BpqNcsecTc98ue7/PLfuT71eAmgW4SSWIlPxDZIRY94fRJv0/o7/Jei1TZNm5SF45Bwl7kDsdLSFZqjgbOeyCdGCEX+VWyf1Tsx4wo/WAFwIZeqpZ+8HoSVssBjkb/Rm0iiy6alnE6BEpdI3Mu/JpsKIx6BzoKQ4oJ6PRnn7ShpdNV
+  template:
+    metadata:
+      name: litellm-openrouter-secret
+      namespace: ai
+    type: Opaque

@@ -4,6 +4,7 @@ kind: Kustomization
 resources:
   - ./litellm-sealed.yml
   - ./oidc-sealed.yml
+  - ./openrouter-sealed.yml
   - ./config-configmap.yml
   - ./helmrelease.yml
   - ./route.yml

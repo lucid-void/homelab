@@ -26,15 +26,18 @@ Three pods, split so that the one running commands holds nothing worth stealing:
 | `gitea-mcp` (app-template) | nothing — HTTP mode passes the caller's bearer through to Gitea | DNS, Gitea `:3000` |
 
 - **Model:** `model.provider: custom` → LiteLLM `/v1`, model name **`hermes`**, an alias
-  the owner points at an external model in LiteLLM's config. Hermes's network policy
-  reaches no provider directly except **Nous Portal**, an opt-in second provider for
-  one-off questions: sign in once from the desktop app (*Sign in with Nous Portal*),
-  then `/model` to it per chat. Not `hermes login` over `kubectl exec`: that runs as
-  root and leaves a root-owned `auth.json` the uid-10000 gateway cannot rewrite. The OAuth tokens
-  live in `/opt/data/auth.json` on the PVC, so they survive restarts; the default
-  model stays `hermes` because `config.yaml` is re-rendered from git. Hermes sends its
-  Nous token only to `inference-api` and `welcome-api` (its own allowlist), which with
-  `portal` are the three FQDNs the policy opens. Hermes cannot read a context window for an alias and
+  in LiteLLM's config pinned to an OpenRouter `<vendor>/<model>:free` id (zero price, so
+  it cannot bill; key sealed in `litellm-openrouter-secret`). Keep the `:free` suffix —
+  the bare id is the paid variant. Free models are rate-limited per day by OpenRouter.
+  Hermes's network policy reaches no provider directly except **Nous Portal**, an
+  opt-in second provider for one-off questions: sign in once from the desktop app
+  (*Sign in with Nous Portal*), then `/model` to it per chat. Not `hermes login` over
+  `kubectl exec`: that runs as root and leaves a root-owned `auth.json` the uid-10000
+  gateway cannot rewrite. The OAuth tokens live in `/opt/data/auth.json` on the PVC, so
+  they survive restarts; the default model stays `hermes` because `config.yaml` is
+  re-rendered from git. Hermes sends its Nous token only to `inference-api` and
+  `welcome-api` (its own allowlist), which with `portal` are the three FQDNs the policy
+  opens. Hermes cannot read a context window for an alias and
   falls back to 256,000 (measured); set `model.context_length` once the model is chosen.
   Hermes refuses any model under 64,000 (`MINIMUM_CONTEXT_LENGTH`, enforced at startup),
   which is why the local CPU Qwen at 32K cannot drive it.

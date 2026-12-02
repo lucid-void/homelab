@@ -99,6 +99,13 @@ spec:
                   secretKeyRef:
                     name: litellm-secret
                     key: LITELLM_SALT_KEY
+              # openrouter-sealed.yml: its own Secret, so re-sealing
+              # litellm-secret from the gitignored plaintext can't drop it.
+              OPENROUTER_API_KEY:
+                valueFrom:
+                  secretKeyRef:
+                    name: litellm-openrouter-secret
+                    key: OPENROUTER_API_KEY
             probes:
               liveness: &probes
                 enabled: true
