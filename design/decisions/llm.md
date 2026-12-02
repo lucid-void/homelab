@@ -117,8 +117,7 @@ Telegram bot (`design/decisions/flight-tracker.md`).
   git; nudge it with an annotation instead (see `design/decisions/cnpg.md`).
 - **There is no cloud fallback, by choice** — `router_settings.fallbacks` is commented
   out in the LiteLLM config, so `local-*` requests take as long as they take rather than
-  being routed away. The one cloud model is `hermes` (OpenRouter's `openrouter/free`
-  router, key in `litellm-openrouter-secret`), for Hermes Agent only — never a fallback.
+  being routed away. The one cloud model is `hermes` (a `:free` OpenRouter model, key in `litellm-openrouter-secret`), for Hermes Agent only — never a fallback.
 - **Never bump Clef's `python` image minor/major** — the venv at `/data/venv` is built by the `setup` initContainer on the `clef-data` PVC under the interpreter it first ran with; a new minor leaves it pointing at a missing interpreter and wrong-ABI wheels. Renovate is told to skip it (`.github/renovate.json`); to move, delete the venv on the PVC and let `setup` rebuild.
 - **Never run Clef from a GGUF in `llama-server`** — the community GGUFs hold only the Qwen
   backbone; the `joint_head` is a separate file and the decision logic is Cloudflare's

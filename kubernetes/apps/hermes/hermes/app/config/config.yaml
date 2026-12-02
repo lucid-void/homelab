@@ -18,8 +18,8 @@ model:
   # Hermes cannot read a context window through LiteLLM for an alias and
   # falls back to 256,000 (measured). Set this to the backing model's real
   # window when you choose it; Hermes refuses anything under 64,000.
-  # openrouter/free (LiteLLM `hermes` alias) advertises 200K.
-  context_length: 200000
+  # nemotron-3-ultra-550b-a55b:free (LiteLLM `hermes` alias) advertises 1M.
+  context_length: 1000000
 
 # state.db is on an NFS PVC: WAL shared-memory locks are a network round trip
 # there and not crash-safe. Hermes picks DELETE on NFS by itself for a fresh
