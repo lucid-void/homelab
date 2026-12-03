@@ -4,6 +4,9 @@ kind: Kustomization
 resources:
   - ./namespace.yml
   - ./gitea-mcp/ks.yml
+  - ./kubernetes-mcp/ks.yml
+  - ./flux-mcp/ks.yml
+  - ./victoriametrics-mcp/ks.yml
   - ./searxng/ks.yml
   - ./sandbox/ks.yml
   - ./hermes/ks.yml
