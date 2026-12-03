@@ -66,6 +66,21 @@
     },
     {
       "customType": "regex",
+      "description": "grype version: the image-scan workflow's scanner and the grype-db-refresh CronJob that fills the shared DB must match (the DB schema follows grype), so both are one package and move in one PR.",
+      "managerFilePatterns": [
+        "/^\\.gitea/workflows/image-scan\\.yml$/",
+        "/^kubernetes/apps/gitea-runner/runner/app/grype-db-cronjob\\.yml$/"
+      ],
+      "matchStrings": [
+        "GRYPE_VERSION: \"(?<currentValue>[0-9][^\"]*)\"",
+        "name: GRYPE_VERSION\\n\\s+value: \"(?<currentValue>[0-9][^\"]*)\""
+      ],
+      "depNameTemplate": "anchore/grype",
+      "datasourceTemplate": "github-releases",
+      "extractVersionTemplate": "^v(?<version>.*)$"
+    },
+    {
+      "customType": "regex",
       "description": "gitea-runner (act_runner) binary baked into the gitea-runner image. Downloaded by version in the Dockerfile, so no manager sees it. The project moved from gitea/act_runner to gitea/runner on gitea.com.",
       "managerFilePatterns": [
         "/^kubernetes/images/gitea-runner/Dockerfile$/"

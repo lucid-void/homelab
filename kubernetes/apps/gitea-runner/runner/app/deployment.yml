@@ -66,6 +66,9 @@ spec:
             - { name: work, mountPath: /work }
             - { name: tmp, mountPath: /tmp }
             - { name: cache, mountPath: /home/runner/.cache }
+            - { name: actions-cache, mountPath: /cache }
+            # Read-only: refreshed by the grype-db-refresh CronJob only.
+            - { name: grype-db, mountPath: /grype-db, readOnly: true }
           resources:
             # Two jobs at once; an image-scan leg holds whole images in memory.
             requests: { cpu: 500m, memory: 1Gi }
@@ -90,3 +93,8 @@ spec:
           emptyDir: { sizeLimit: 2Gi }
         - name: cache
           emptyDir: { sizeLimit: 2Gi }
+        - name: actions-cache
+          emptyDir: { sizeLimit: 5Gi }
+        - name: grype-db
+          persistentVolumeClaim:
+            claimName: grype-db

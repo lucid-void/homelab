@@ -18,7 +18,13 @@ data:
       # label: there is no daemon, and adding one means a privileged pod.
       labels:
         - "ubuntu-latest:host"
+    # Cache server for actions/cache, inside this pod (jobs share its network
+    # namespace, so 127.0.0.1 reaches it). Any PR's job can write entries, so
+    # nothing restored is trusted: the workflows verify every cached file
+    # against upstream checksums. emptyDir: a restart wipes it.
     cache:
-      enabled: false
+      enabled: true
+      dir: /cache
+      host: 127.0.0.1
     host:
       workdir_parent: /work

@@ -33,3 +33,6 @@ PLAN.md
 .DS_Store
 .idea/
 *.swp
+
+# CI download cache (Gitea Actions, actions/cache)
+.ci-dl/

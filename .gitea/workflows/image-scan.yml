@@ -84,27 +84,50 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # Downloads are cached by actions/cache, but any PR's job can write that
+      # cache, so ci_tools.py re-verifies every cached file against the upstream
+      # checksum file (fetched fresh) and re-downloads on mismatch.
+      - uses: actions/cache@v4
+        with:
+          path: .ci-dl
+          key: ci-dl-image-scan-${{ env.GRYPE_VERSION }}-${{ env.OSV_SCANNER_VERSION }}-${{ env.CRANE_VERSION }}
+
       # The runner is non-root with a read-only root filesystem, and runs two
-      # jobs at once: tools, the grype DB and the scanners' temp files all live
-      # on this job's own temp space, so parallel jobs never share them.
-      - name: Install grype and osv-scanner
+      # jobs at once: tools and the scanners' temp files live on this job's own
+      # temp space, so parallel jobs never share them.
+      - name: Install grype, osv-scanner and crane
         run: |
-          bin="$RUNNER_TEMP/bin"; mkdir -p "$bin" "$RUNNER_TEMP/grype-db" "$RUNNER_TEMP/tmp"
+          bin="$RUNNER_TEMP/bin"; mkdir -p "$bin" "$RUNNER_TEMP/tmp"
           echo "$bin" >> "$GITHUB_PATH"
-          echo "GRYPE_DB_CACHE_DIR=$RUNNER_TEMP/grype-db" >> "$GITHUB_ENV"
           echo "TMPDIR=$RUNNER_TEMP/tmp" >> "$GITHUB_ENV"
-          curl -sSfL https://raw.githubusercontent.com/anchore/grype/main/install.sh \
-            | sh -s -- -b "$bin" "v${GRYPE_VERSION}"
-          curl -sSfL \
-            "https://github.com/google/osv-scanner/releases/download/v${OSV_SCANNER_VERSION}/osv-scanner_linux_amd64" \
-            -o "$bin/osv-scanner"
-          chmod +x "$bin/osv-scanner"
-          curl -sSfL \
-            "https://github.com/google/go-containerregistry/releases/download/v${CRANE_VERSION}/go-containerregistry_Linux_x86_64.tar.gz" \
-            | tar -xz -C "$bin" crane
+          fetch() { python3 .github/scripts/ci_tools.py fetch --dir .ci-dl --url "$1" --sums-url "$2" ${3:+--name "$3"}; }
+          g="https://github.com/anchore/grype/releases/download/v${GRYPE_VERSION}"
+          tar -xzf "$(fetch "$g/grype_${GRYPE_VERSION}_linux_amd64.tar.gz" "$g/grype_${GRYPE_VERSION}_checksums.txt")" -C "$bin" grype
+          o="https://github.com/google/osv-scanner/releases/download/v${OSV_SCANNER_VERSION}"
+          install -m 0755 "$(fetch "$o/osv-scanner_linux_amd64" "$o/osv-scanner_SHA256SUMS")" "$bin/osv-scanner"
+          c="https://github.com/google/go-containerregistry/releases/download/v${CRANE_VERSION}"
+          tar -xzf "$(fetch "$c/go-containerregistry_Linux_x86_64.tar.gz" "$c/checksums.txt")" -C "$bin" crane
           export PATH="$bin:$PATH"
           grype version
           osv-scanner --version
+
+      # The shared DB (/grype-db, read-only, refreshed daily by the
+      # grype-db-refresh CronJob) saves downloading and unpacking ~3.5 GB per
+      # leg. Fall back to a private download when it is missing, invalid or
+      # older than 4 days (grype itself refuses a DB past 5).
+      - name: Choose the grype DB
+        run: |
+          export PATH="$RUNNER_TEMP/bin:$PATH"
+          if GRYPE_DB_CACHE_DIR=/grype-db GRYPE_DB_AUTO_UPDATE=false grype db status 2>/dev/null \
+               | python3 -c 'import sys,re,datetime as d; t=sys.stdin.read(); b=re.search(r"^Built:\s+(\S+)",t,re.M); ok=re.search(r"^Status:\s+valid",t,re.M) and b and d.datetime.now(d.timezone.utc)-d.datetime.fromisoformat(b.group(1).replace("Z","+00:00"))<d.timedelta(days=4); sys.exit(0 if ok else 1)'; then
+            echo "Using the shared grype DB"
+            echo "GRYPE_DB_CACHE_DIR=/grype-db" >> "$GITHUB_ENV"
+            echo "GRYPE_DB_AUTO_UPDATE=false" >> "$GITHUB_ENV"
+          else
+            echo "::warning::shared grype DB missing, invalid or stale; downloading a private copy"
+            mkdir -p "$RUNNER_TEMP/grype-db"
+            echo "GRYPE_DB_CACHE_DIR=$RUNNER_TEMP/grype-db" >> "$GITHUB_ENV"
+          fi
 
       # Image references come from PR-controlled YAML, so they are passed through
       # the environment rather than interpolated into the shell by the expression

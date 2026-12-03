@@ -1,0 +1,16 @@
+---
+# The shared grype vulnerability database (~3.5 GB unpacked, plus a staging copy
+# during refresh). Written only by the grype-db-refresh CronJob; the runner mounts
+# it read-only, so a PR's job can read it but never poison it for later jobs.
+# Not backed up: re-downloadable (coverage-audit exemption).
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: grype-db
+  namespace: gitea-runner
+spec:
+  accessModes: ["ReadWriteMany"]
+  storageClassName: nfs-client
+  resources:
+    requests:
+      storage: 10Gi

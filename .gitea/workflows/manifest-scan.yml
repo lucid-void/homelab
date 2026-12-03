@@ -57,15 +57,23 @@ jobs:
           fi
 
       # ── Install tools ────────────────────────────────────────────────────
-      # The runner is non-root with a read-only root filesystem: tools go into
-      # a per-job bin directory on the job's own temp space.
+      # kubeconform's archive is cached, and re-verified against its upstream
+      # CHECKSUMS on every run (any PR can write the cache). kube-linter
+      # publishes no checksum file, so it is downloaded fresh each time. Tools
+      # go into a per-job bin directory: the root filesystem is read-only.
+      - uses: actions/cache@v4
+        if: steps.changes.outputs.relevant == 'true'
+        with:
+          path: .ci-dl
+          key: ci-dl-manifest-scan-${{ env.KUBECONFORM_VERSION }}
+
       - name: Install kubeconform and kube-linter
         if: steps.changes.outputs.relevant == 'true'
         run: |
           bin="$RUNNER_TEMP/bin"; mkdir -p "$bin"; echo "$bin" >> "$GITHUB_PATH"
-          curl -sSLf \
-            "https://github.com/yannh/kubeconform/releases/download/${KUBECONFORM_VERSION}/kubeconform-linux-amd64.tar.gz" \
-            | tar -xz -C "$bin" kubeconform
+          k="https://github.com/yannh/kubeconform/releases/download/${KUBECONFORM_VERSION}"
+          tar -xzf "$(python3 .github/scripts/ci_tools.py fetch --dir .ci-dl \
+            --url "$k/kubeconform-linux-amd64.tar.gz" --sums-url "$k/CHECKSUMS")" -C "$bin" kubeconform
           curl -sSLf \
             "https://github.com/stackrox/kube-linter/releases/download/${KUBE_LINTER_VERSION}/kube-linter-linux.tar.gz" \
             | tar -xz -C "$bin" kube-linter

@@ -7,3 +7,6 @@ resources:
   - ./pvc.yml
   - ./networkpolicy.yml
   - ./deployment.yml
+  - ./grype-db-pvc.yml
+  - ./grype-db-networkpolicy.yml
+  - ./grype-db-cronjob.yml

@@ -50,6 +50,21 @@ boxed:
   or GitHub, or reach the cluster or the LAN. Review a PR's diff, not only its green
   checks, above all a Hermes PR that touches `.gitea/` or `.github/scripts/`.
 
+**Caching.**
+
+- **Shared grype DB:** the `grype-db-refresh` CronJob (04:00 daily) runs
+  `grype db update` into the `grype-db` PVC (RWX, ~3.5 GB unpacked) via a staging
+  directory and a rename. The runner mounts it **read-only** at `/grype-db`, so no job
+  can poison it. image-scan uses it when `grype db status` says `valid` and the build
+  date is under 4 days old; otherwise the leg downloads a private copy, as before.
+- **Runner cache server** (`cache.enabled`, `127.0.0.1`, `emptyDir` at `/cache`, wiped
+  on restart) backs `actions/cache`. Both workflows cache their release downloads in
+  `.ci-dl/` (gitignored). Any PR's job can write cache entries, so
+  `.github/scripts/ci_tools.py fetch` re-downloads the upstream checksum file on every
+  run and replaces any cached file that does not match. kube-linter publishes no
+  checksum file and is never cached.
+- The GitHub image builds use buildx's GitHub Actions layer cache (`type=gha`).
+
 **Branch protection on Gitea `main`.** Required status checks
 `Manifest Scan / Manifest Scan Passed (pull_request)` and
 `Image Security Scan / Image Scans Passed (pull_request)`; merge whitelist, approvals
@@ -87,6 +102,12 @@ merge its own PR.
   `missing 'kind' key`.
 - **Gitea's issue-comments endpoint has no paging** — one GET returns all comments; a
   page loop never ends once a PR has a comment.
+- **Never mount `grype-db` writable in the runner, or cache anything without a
+  checksum check** — the cache and the DB are shared by every later job, and any PR can
+  write to what jobs can write to.
+- **The CronJob's and the workflow's `GRYPE_VERSION` move together** (one Renovate
+  package) — the DB schema follows the grype version.
+- **`grype db status` exits 0 for an invalid DB** — read its `Status:` line.
 - **Download Gitea release binaries from `dl.gitea.com`**, not gitea.com's release
   pages, which reset connections from GitHub's hosted runners.
 - **Re-register the runner** by deleting `/data/.runner` (or the PVC) and restarting
@@ -97,6 +118,9 @@ merge its own PR.
 
 ```bash
 mise exec -- kubectl -n gitea-runner logs deploy/gitea-runner -c runner | grep 'declare successfully'
+# shared DB: last refresh, and the DB as the runner sees it
+mise exec -- kubectl -n gitea-runner get jobs -l app.kubernetes.io/name=grype-db-refresh
+mise exec -- kubectl -n gitea-runner exec deploy/gitea-runner -c runner -- ls -l /grype-db/6
 gt run list -R lucid-void/homelab -L 5
 # egress from the runner's own network identity: first two must fail, last two answer
 mise exec -- kubectl -n gitea-runner exec deploy/gitea-runner -c runner -- bash -c '

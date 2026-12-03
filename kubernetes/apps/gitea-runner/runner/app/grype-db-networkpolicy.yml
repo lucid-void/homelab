@@ -1,0 +1,29 @@
+---
+# grype-db-refresh downloads grype from GitHub and the DB from Anchore's CDN.
+# DNS and the public internet only; no cluster, no LAN.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: grype-db-refresh
+  namespace: gitea-runner
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: grype-db-refresh
+  ingress: []
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: ANY
+    - toCIDRSet:
+        - cidr: 0.0.0.0/0
+          except:
+            - 10.0.0.0/8
+            - 172.16.0.0/12
+            - 192.168.0.0/16
+            - 100.64.0.0/10

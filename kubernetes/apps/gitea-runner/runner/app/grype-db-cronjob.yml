@@ -1,0 +1,87 @@
+---
+# Refreshes the shared grype DB daily. Downloads grype (checksum-verified) at the
+# same version the image-scan workflow pins, updates the DB into a staging
+# directory, checks it is valid, then swaps it in by rename so readers never see
+# a half-written database. See design/decisions/gitea-actions.md.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: grype-db-refresh
+  namespace: gitea-runner
+  annotations:
+    ignore-check.kube-linter.io/job-ttl-seconds-after-finished: "set below; history limits also cap it"
+spec:
+  schedule: "0 4 * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 2
+  jobTemplate:
+    spec:
+      activeDeadlineSeconds: 1800
+      backoffLimit: 1
+      ttlSecondsAfterFinished: 86400
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: grype-db-refresh
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          enableServiceLinks: false
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+            fsGroup: 1000
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: refresh
+              image: ghcr.io/lucid-void/gitea-runner:v1.0.0
+              command: ["/bin/bash", "-c"]
+              args:
+                - |
+                  set -euo pipefail
+                  # Keep in step with GRYPE_VERSION in .gitea/workflows/image-scan.yml
+                  # (Renovate moves both): the DB schema follows the grype version.
+                  v="$GRYPE_VERSION"
+                  base="https://github.com/anchore/grype/releases/download/v${v}"
+                  cd /tmp
+                  curl -fsSL --retry 5 --retry-all-errors -o grype.tgz "$base/grype_${v}_linux_amd64.tar.gz"
+                  curl -fsSL --retry 5 --retry-all-errors -o sums "$base/grype_${v}_checksums.txt"
+                  grep " grype_${v}_linux_amd64.tar.gz\$" sums | sed "s/grype_${v}_linux_amd64.tar.gz/grype.tgz/" | sha256sum -c -
+                  tar -xzf grype.tgz grype && rm grype.tgz
+                  rm -rf /grype-db/.staging && mkdir -p /grype-db/.staging
+                  GRYPE_DB_CACHE_DIR=/grype-db/.staging ./grype db update
+                  GRYPE_DB_CACHE_DIR=/grype-db/.staging GRYPE_DB_AUTO_UPDATE=false ./grype db status | tee status.txt
+                  # `db status` exits 0 even for an invalid DB; read its verdict.
+                  grep -Eq '^Status:[[:space:]]+valid' status.txt
+                  for d in /grype-db/.staging/*/; do
+                    s=$(basename "$d")
+                    rm -rf "/grype-db/$s.old"
+                    [ -e "/grype-db/$s" ] && mv "/grype-db/$s" "/grype-db/$s.old"
+                    mv "/grype-db/.staging/$s" "/grype-db/$s"
+                    rm -rf "/grype-db/$s.old"
+                  done
+                  rm -rf /grype-db/.staging
+                  echo "grype DB refreshed"
+              env:
+                - name: GRYPE_VERSION
+                  value: "0.116.1"
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: ["ALL"]
+              volumeMounts:
+                - { name: grype-db, mountPath: /grype-db }
+                - { name: tmp, mountPath: /tmp }
+              resources:
+                requests: { cpu: 100m, memory: 256Mi }
+                limits: { memory: 1Gi }
+          volumes:
+            - name: grype-db
+              persistentVolumeClaim:
+                claimName: grype-db
+            - name: tmp
+              emptyDir: { sizeLimit: 1Gi }
