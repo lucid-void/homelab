@@ -8,6 +8,8 @@ FROM debian:trixie-20261020-slim
 
 # Renovate bumps this (custom manager in .github/renovate.json). The binary is
 # checked against the release's own .sha256 asset, so a bump needs no hash edit.
+# Downloaded from dl.gitea.com, not gitea.com's release page: gitea.com resets
+# connections from GitHub's hosted runners.
 ARG GITEA_RUNNER_VERSION=6.1.0
 
 RUN apt-get -o Acquire::Retries=3 update && \
@@ -15,10 +17,10 @@ RUN apt-get -o Acquire::Retries=3 update && \
       bash ca-certificates curl git jq python3 tar xz-utils unzip && \
     rm -rf /var/lib/apt/lists/* && \
     cd /tmp && \
-    base="https://gitea.com/gitea/runner/releases/download/v${GITEA_RUNNER_VERSION}" && \
+    base="https://dl.gitea.com/gitea-runner/${GITEA_RUNNER_VERSION}" && \
     file="gitea-runner-${GITEA_RUNNER_VERSION}-linux-amd64.xz" && \
-    curl -fsSL --retry 3 -o "$file" "$base/$file" && \
-    curl -fsSL --retry 3 -o "$file.sha256" "$base/$file.sha256" && \
+    curl -fsSL --retry 5 --retry-all-errors -o "$file" "$base/$file" && \
+    curl -fsSL --retry 5 --retry-all-errors -o "$file.sha256" "$base/$file.sha256" && \
     sha256sum -c "$file.sha256" && \
     xz -d "$file" && \
     install -m 0755 "gitea-runner-${GITEA_RUNNER_VERSION}-linux-amd64" /usr/local/bin/gitea-runner && \
