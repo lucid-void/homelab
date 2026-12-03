@@ -52,7 +52,11 @@ spec:
           oldObject.spec.all(k, k in object.spec)
         )
       message: Hermes may only restart or scale a workload; anything else goes through git.
-    - expression: request.resource.group == 'apps' || request.subResource == ''
+    # request.subResource is absent (not '') on a plain update: has() first,
+    # or the expression errors and the policy refuses every Flux write.
+    - expression: >-
+        request.resource.group == 'apps' ||
+        !has(request.subResource) || request.subResource == ''
       message: Hermes may not write a Flux object's status or other subresources.
     - expression: >-
         request.resource.group == 'apps' || !has(object.spec) || (
