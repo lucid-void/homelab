@@ -1,0 +1,13 @@
+---
+apiVersion: bitnami.com/v1alpha1
+kind: SealedSecret
+metadata:
+  name: hermes-claude-secret
+  namespace: hermes
+spec:
+  encryptedData:
+    token: AgAamRpHLy8bKKgP47Vn+omeUK9BlHzRd1qqR6VNZ4fZVscQYReDjyixzDvDAOi1JTe+Z7+HmvNdKYy3IJx4bRi9mv+C0mJaCNIb1jzAx039ImSGzZCPyhO+k7QG1RG7OceMPSVjGeuTJ0K+aJxbarJiT6+YbehdLxPuW7pVidoa3OkRc2M5LphxxEdbddvq27CVmi5fRgQfA/Sm+bff0j3WoSC9oifplYtCt28M52wG8WUXkgtiUhYaEjUn1uhxkd1We/NykkaNFi9uTb8h/fv6L7ZLeWosFar4ydErjuqc+s20i4VGSNAcOgZZlZWCGCI9o8pg4vBqBYiYSr8oDietisudSJTIpT6ouKIjs0SMaSq/giCh8vtchDyymurew3+sEXGL8+IKIE4QTiLSEmLHxvRQBpz0KNtMMtq9hmPAswFvx7RGoK/drMLcPhXmkMK3HSvGUgR0LyGZtmdSKt3SkX5xoFqoA09z/Zt8k71obGsOrdaqmWfmsmwGH4Z0/Ap8Rj9Evj1jouHjOQ0kGnvXU8vIwXy9WozDXPJrngncsFHhpIxC5HBLYFj2kxIsld6+ij9Oled2vZt2JahVHyw508Dbp6JYCcu8I44ARPdyEOYN3Vg5PuNiXB8mV2mPFsvmeIumPr+Miy/QYF95fdvkDG2KR8V1qJxAvLSstzj+NSQ0FnH4N4/I1x+epfpOQKe6bjj/2Pix7NyHHtcyWsLHsxWDvg2EUaogKj0KvpiUNa3nLrhdo/rsFT0P5pfRfqhKxXHC9myh/dMlPhAFvVFYG1kXHWHydXFw+G4cfrJlBi79MHe+a/+ElR1+niCOOYhopI5zhBZuQlOce1o=
+  template:
+    metadata:
+      name: hermes-claude-secret
+      namespace: hermes
