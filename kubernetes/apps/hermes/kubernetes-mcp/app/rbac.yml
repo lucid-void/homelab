@@ -1,0 +1,164 @@
+---
+# hermes-operator: what Hermes may do to the cluster, through kubernetes-mcp and
+# flux-mcp only (the sandbox has no token). Owner decisions, 2026-12-03:
+#   - read everything EXCEPT Secrets: no verb on `secrets` at all, so no value can
+#     reach a transcript (the provider is Claude);
+#   - short-lived actions only: restart/scale workloads, delete pods and jobs,
+#     Flux reconcile/suspend/resume;
+#   - no create/update of workloads in general, no deletes of namespaces, PVs,
+#     PVCs or CNPG clusters, no RBAC writes, no escalate/bind/impersonate, no
+#     service-account tokens. Lasting change goes through git and Flux.
+#
+# RBAC cannot subtract, and apiGroups ["*"] includes the core group (and with it
+# Secrets), so the read rule names every API group. A new CRD group is invisible
+# to Hermes until it is added here. List groups: `kubectl api-resources -o name`.
+# See design/decisions/hermes.md.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: hermes-operator
+rules:
+  # --- read -------------------------------------------------------------------
+  - apiGroups: [""]
+    resources:
+      - bindings
+      - componentstatuses
+      - configmaps
+      - endpoints
+      - events
+      - limitranges
+      - namespaces
+      - nodes
+      - persistentvolumeclaims
+      - persistentvolumes
+      - pods
+      - pods/log
+      - pods/status
+      - podtemplates
+      - replicationcontrollers
+      - resourcequotas
+      - serviceaccounts
+      - services
+    verbs: [get, list, watch]
+  - apiGroups:
+      - acme.cert-manager.io
+      - admissionregistration.k8s.io
+      - agents.x-k8s.io
+      - apiextensions.k8s.io
+      - apiregistration.k8s.io
+      - apps
+      - apps.projectsveltos.io
+      - aquasecurity.github.io
+      - autoscaling
+      - autoscaling.k8s.io
+      - batch
+      - bitnami.com
+      - certificates.k8s.io
+      - cert-manager.io
+      - cilium.io
+      - coordination.k8s.io
+      - discovery.k8s.io
+      - events.k8s.io
+      - extensions.agents.x-k8s.io
+      - externaldns.k8s.io
+      - flowcontrol.apiserver.k8s.io
+      - gateway.networking.k8s.io
+      - gateway.networking.x-k8s.io
+      - helm.toolkit.fluxcd.io
+      - image.toolkit.fluxcd.io
+      - jaegertracing.io
+      - k8s.keycloak.org
+      - kustomize.toolkit.fluxcd.io
+      - monitoring.coreos.com
+      - monitoring.grafana.com
+      - networking.k8s.io
+      - node.k8s.io
+      - notification.toolkit.fluxcd.io
+      - operator.victoriametrics.com
+      - policy
+      - postgresql.cnpg.io
+      - rbac.authorization.k8s.io
+      - resource.k8s.io
+      - scheduling.k8s.io
+      - snapshot.storage.k8s.io
+      - source.extensions.fluxcd.io
+      - source.toolkit.fluxcd.io
+      - storage.k8s.io
+    resources: ["*"]
+    verbs: [get, list, watch]
+  # --- short-lived actions ------------------------------------------------------
+  # Each write below is narrowed further by the hermes-operator-writes
+  # ValidatingAdmissionPolicy (admission-policy.yml): a free patch of a workload
+  # or a Flux object would run arbitrary code as that namespace's service
+  # accounts (flux-system's are cluster-admin), so only the fields a restart,
+  # scale, suspend or reconcile touch may change.
+  # Deliberately absent: pods/exec and pods/portforward (exec into a Flux or
+  # sealed-secrets controller pod reads a cluster-admin token or the sealing
+  # key), and Job create (a Job may name any service account in its namespace).
+  # Hermes reaches in-cluster Services straight from the sandbox instead.
+  - apiGroups: [""]
+    resources: [pods]
+    verbs: [delete]
+  - apiGroups: [""]
+    resources: [pods/eviction]
+    verbs: [create]
+  # Restart (rollout restart patches the pod template annotation) and scale.
+  - apiGroups: [apps]
+    resources:
+      - deployments
+      - deployments/scale
+      - statefulsets
+      - statefulsets/scale
+      - daemonsets
+    verbs: [patch, update]
+  # Clean up finished or stuck Jobs.
+  - apiGroups: [batch]
+    resources: [jobs]
+    verbs: [delete]
+  # Flux reconcile (requestedAt annotation) and suspend/resume (spec.suspend).
+  - apiGroups:
+      - kustomize.toolkit.fluxcd.io
+      - helm.toolkit.fluxcd.io
+      - source.toolkit.fluxcd.io
+      - image.toolkit.fluxcd.io
+      - notification.toolkit.fluxcd.io
+    resources: ["*"]
+    verbs: [patch]
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: kubernetes-mcp
+  namespace: hermes
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: flux-mcp
+  namespace: hermes
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: hermes-kubernetes-mcp
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: hermes-operator
+subjects:
+  - kind: ServiceAccount
+    name: kubernetes-mcp
+    namespace: hermes
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: hermes-flux-mcp
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: hermes-operator
+subjects:
+  - kind: ServiceAccount
+    name: flux-mcp
+    namespace: hermes

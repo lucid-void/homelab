@@ -1,0 +1,66 @@
+---
+# Narrows hermes-operator's writes to the fields its sanctioned actions touch.
+# RBAC can grant `patch deployments` but not "patch only the restart
+# annotation"; without this, a patched pod template (new image, command or
+# serviceAccountName) or a patched Flux source/path would run arbitrary code as
+# that namespace's service accounts, which in flux-system is cluster-admin.
+#
+# Applies only to the two Hermes MCP service accounts:
+#   - apps workloads: only spec.replicas and the pod template's annotations
+#     may change (kubectl rollout restart, scale);
+#   - Flux objects: only spec.suspend and metadata may change (suspend/resume,
+#     the reconcile.fluxcd.io/requestedAt annotation).
+# See design/decisions/hermes.md.
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: hermes-operator-writes
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [apps]
+        apiVersions: ["*"]
+        operations: [UPDATE]
+        resources: [deployments, statefulsets, daemonsets]
+      - apiGroups:
+          - kustomize.toolkit.fluxcd.io
+          - helm.toolkit.fluxcd.io
+          - source.toolkit.fluxcd.io
+          - image.toolkit.fluxcd.io
+          - notification.toolkit.fluxcd.io
+        apiVersions: ["*"]
+        operations: [UPDATE]
+        resources: ["*"]
+  matchConditions:
+    - name: hermes-service-accounts
+      expression: >-
+        request.userInfo.username in [
+          'system:serviceaccount:hermes:kubernetes-mcp',
+          'system:serviceaccount:hermes:flux-mcp'
+        ]
+  validations:
+    - expression: >-
+        request.resource.group != 'apps' || (
+          object.spec.template.spec == oldObject.spec.template.spec &&
+          object.spec.template.metadata.labels == oldObject.spec.template.metadata.labels &&
+          object.spec.all(k, k in ['replicas', 'template'] ||
+            (k in oldObject.spec && object.spec[k] == oldObject.spec[k])) &&
+          oldObject.spec.all(k, k in object.spec)
+        )
+      message: Hermes may only restart or scale a workload; anything else goes through git.
+    - expression: >-
+        request.resource.group == 'apps' || !has(object.spec) || (
+          object.spec.all(k, k == 'suspend' ||
+            (k in oldObject.spec && object.spec[k] == oldObject.spec[k])) &&
+          oldObject.spec.all(k, k == 'suspend' || k in object.spec)
+        )
+      message: Hermes may only suspend, resume or reconcile a Flux object; anything else goes through git.
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: hermes-operator-writes
+spec:
+  policyName: hermes-operator-writes
+  validationActions: [Deny]

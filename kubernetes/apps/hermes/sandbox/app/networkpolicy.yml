@@ -1,9 +1,14 @@
 ---
-# The sandbox's whole reachable world. Ingress: SSH from the Hermes gateway.
-# Egress: DNS, Gitea's HTTP port, and HTTPS by name to public download hosts
-# (GitHub releases, package registries); it holds no GitHub token. Nothing
-# else — no kube-apiserver, no LiteLLM, no LAN (172.16.20.0/24), no `world`.
-# A tool that needs another download host gets it added here, deliberately. See design/decisions/hermes.md.
+# The sandbox's reachable world (owner decision, 2026-12-03): open. Egress to the
+# internet and the LAN (`world`) and to every in-cluster pod and Service
+# (`cluster`), so curl, page reads and downloads just work. Commands that name a
+# 172.16.20.x address wait for the owner's approval; that gate is Hermes's
+# lan-approval plugin, not this policy.
+#
+# Still closed, by egressDeny (which wins over every allow): the Kubernetes API
+# and the Talos node API. The sandbox holds no cluster token, and Hermes does not
+# manage Talos; cluster work goes through the MCP servers from the desktop app.
+# Ingress: SSH from the Hermes gateway only. See design/decisions/hermes.md.
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
@@ -26,8 +31,6 @@ spec:
     - fromEntities:
         - host
   egress:
-    # toFQDNs only works when DNS goes through Cilium's DNS proxy, which this
-    # L7 rule turns on for the pod.
     - toEndpoints:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: kube-system
@@ -36,38 +39,28 @@ spec:
         - ports:
             - port: "53"
               protocol: ANY
-          rules:
-            dns:
-              - matchPattern: "*"
-    - toEndpoints:
-        - matchLabels:
-            k8s:io.kubernetes.pod.namespace: gitea
-            app.kubernetes.io/name: gitea
-      toPorts:
+    - toEntities:
+        - world
+        - cluster
+  egressDeny:
+    # Nodes and the API VIP by entity, and by address in case an entity does not
+    # cover the VIP (172.16.20.10) or a node IP seen as `world`.
+    - toEntities:
+        - host
+        - remote-node
+        - kube-apiserver
+      toPorts: &blocked
         - ports:
-            - port: "3000"
+            - port: "6443"
               protocol: TCP
-    - toFQDNs:
-        # GitHub: public clones, release and raw downloads (mise uses these).
-        - matchName: github.com
-        - matchName: api.github.com
-        - matchName: codeload.github.com
-        - matchPattern: "*.githubusercontent.com"
-        # Package registries.
-        - matchName: pypi.org
-        - matchName: files.pythonhosted.org
-        - matchName: registry.npmjs.org
-        - matchName: proxy.golang.org
-        - matchName: sum.golang.org
-        # mise and the toolchains it fetches.
-        - matchName: mise.jdx.dev
-        - matchName: mise-versions.jdx.dev
-        - matchName: nodejs.org
-        - matchName: go.dev
-        - matchName: dl.google.com
-        - matchName: dl.k8s.io
-        - matchName: cdn.dl.k8s.io
-      toPorts:
-        - ports:
-            - port: "443"
+            - port: "50000"
               protocol: TCP
+            - port: "50001"
+              protocol: TCP
+    - toCIDR:
+        - 172.16.20.10/32
+        - 172.16.20.11/32
+        - 172.16.20.12/32
+        - 172.16.20.13/32
+        - 172.16.20.14/32
+      toPorts: *blocked

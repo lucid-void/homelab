@@ -1,0 +1,20 @@
+# kubernetes-mcp-server config (TOML; unknown keys fail the load).
+# Streamable HTTP at :8080/mcp for the Hermes gateway; /healthz on the
+# separate metrics port for the kubelet probes. In-cluster provider: the pod's
+# `kubernetes-mcp` service account, bound to ClusterRole hermes-operator.
+port = "8080"
+metrics_port = "9090"
+stateless = true
+# Not read-only: Hermes restarts, scales and deletes pods through it. What it
+# may write is decided by RBAC and the hermes-operator-writes admission policy.
+read_only = false
+disable_destructive = false
+# `core` only: `helm` needs Secrets (Helm keeps release state there) and
+# `config` shows the kubeconfig, neither of which this account may read.
+toolsets = ["core"]
+
+# Belt and braces with RBAC (which grants no verb on Secrets at all).
+[[denied_resources]]
+group = ""
+version = "v1"
+kind = "Secret"

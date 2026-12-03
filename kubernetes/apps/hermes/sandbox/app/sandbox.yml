@@ -33,7 +33,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: sandbox
-          image: ghcr.io/lucid-void/hermes-sandbox:v1.0.0
+          image: ghcr.io/lucid-void/hermes-sandbox:v1.1.0
           ports:
             - name: ssh
               containerPort: 2222

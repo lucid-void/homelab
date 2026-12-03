@@ -1,0 +1,22 @@
+---
+# Also carries the cluster-scoped hermes-operator ClusterRole, its bindings and
+# the hermes-operator-writes admission policy (targetNamespace leaves
+# cluster-scoped objects alone; every namespaced object here is in `hermes`).
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: &app hermes-kubernetes-mcp
+  namespace: flux-system
+spec:
+  targetNamespace: hermes
+  commonMetadata:
+    labels:
+      app.kubernetes.io/name: *app
+  path: ./kubernetes/apps/hermes/kubernetes-mcp/app
+  prune: true
+  sourceRef:
+    kind: GitRepository
+    name: home-kubernetes
+  wait: false
+  interval: 30m
+  timeout: 5m
