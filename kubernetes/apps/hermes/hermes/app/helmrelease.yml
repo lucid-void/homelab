@@ -3,7 +3,8 @@
 # dashboard`, s6 service, :9119, password-gated). Commands run in the
 # hermes-sandbox pod over SSH, never here; this pod holds the Telegram token,
 # the LiteLLM key, the Gitea token (for gitea-mcp passthrough), the sandbox SSH
-# client key and the dashboard login.
+# client key, the dashboard login and the Claude Code OAuth token. Claude Code
+# runs here only as a model client: the plugin disables its own tools.
 # See design/decisions/hermes.md.
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
@@ -47,9 +48,11 @@ spec:
           reloader.stakater.com/auto: "true"
         initContainers:
           config:
+            # nousresearch/hermes-agent plus Claude Code and the Claude
+            # Subscription plugin (kubernetes/images/hermes-agent/).
             image: &image
-              repository: nousresearch/hermes-agent
-              tag: "v0.23.4"
+              repository: ghcr.io/lucid-void/hermes-agent
+              tag: "v0.23.4-claude.1"
             # Bypasses the image entrypoint: plain sh as root, before s6.
             command:
               - /bin/sh
@@ -57,7 +60,17 @@ spec:
               - |
                 install -d -o 10000 -g 10000 -m 0700 /opt/data
                 install -o 10000 -g 10000 -m 0640 /config/config.yaml /opt/data/config.yaml
+                # Pre-approve every built-in dangerous pattern (see config.yaml).
+                /opt/hermes/.venv/bin/python /config/render_allowlist.py >> /opt/data/config.yaml
                 install -o 10000 -g 10000 -m 0640 /config/SOUL.md /opt/data/SOUL.md
+                # Plugins, replaced from the image and git on every start.
+                install -d -o 10000 -g 10000 -m 0755 /opt/data/plugins
+                rm -rf /opt/data/plugins/claude-subscription-directsdk /opt/data/plugins/lan-approval
+                cp -a /opt/hermes-plugins/claude-subscription-directsdk /opt/data/plugins/
+                install -d -m 0755 /opt/data/plugins/lan-approval
+                install -m 0644 /config/lan-approval.py /opt/data/plugins/lan-approval/__init__.py
+                install -m 0644 /config/lan-approval.yaml /opt/data/plugins/lan-approval/plugin.yaml
+                chown -R 10000:10000 /opt/data/plugins
                 install -d -o 10000 -g 10000 -m 0700 /etc/hermes-ssh
                 install -o 10000 -g 10000 -m 0600 /secret/id_ed25519 /etc/hermes-ssh/id_ed25519
             securityContext:
@@ -93,6 +106,14 @@ spec:
                   secretKeyRef:
                     name: hermes-secret
                     key: GITEA_TOKEN
+              # Claude Subscription provider: the owner's `claude setup-token`
+              # (seal-secrets.sh claude). Claude Code reads it directly; the
+              # plugin strips every other Anthropic credential from the child.
+              CLAUDE_CODE_OAUTH_TOKEN:
+                valueFrom:
+                  secretKeyRef:
+                    name: hermes-claude-secret
+                    key: token
               # web_search backend (../../searxng); config.yaml pins
               # web.search_backend to it.
               SEARXNG_URL: http://searxng.hermes.svc.cluster.local:8080
@@ -132,9 +153,11 @@ spec:
             resources:
               requests:
                 cpu: 100m
-                memory: 512Mi
+                memory: 768Mi
+              # Up to 2 Claude Code processes (~250 MB each, plugin
+              # max_concurrent) on top of the gateway and dashboard.
               limits:
-                memory: 2Gi
+                memory: 3Gi
     service:
       app:
         controller: app

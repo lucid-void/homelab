@@ -1,0 +1,6 @@
+name: lan-approval
+version: "1.0.0"
+description: "Ask the owner before any tool call whose arguments name a 172.16.20.x LAN address; block it in cron jobs. Homelab-local, see design/decisions/hermes.md."
+author: "homelab"
+provides_hooks:
+  - pre_tool_call

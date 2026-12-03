@@ -65,26 +65,29 @@ agent:
     - video_gen
 
 approvals:
-  # Every dangerous command in a chat asks the owner on Telegram.
+  # Owner decision (2026-12-03): no prompts for normal work. `manual` stays on
+  # only so the lan-approval plugin can ask: `mode: off` bypasses plugin rules
+  # too. What makes the built-in dangerous patterns run unasked is
+  # `command_allowlist`, which the config initContainer appends to this file
+  # from the image's own pattern list (render_allowlist.py) — do not set
+  # command_allowlist here. The prompts left: a 172.16.20.x address
+  # (lan-approval), a command Hermes's scanner could not fully read, and
+  # skill writes.
   mode: manual
   timeout: 300
   # [] = the requester and platform admins only. TELEGRAM_ALLOWED_USERS
   # admits the owner alone, so the owner is the only possible approver.
   approvers: []
-  # Owner decision: a job the owner scheduled is pre-approved. Hermes has no
-  # "unless it's unrelated" mode; see design/decisions/hermes.md for the
-  # layers that stand in for it.
+  # A job the owner scheduled is pre-approved; lan-approval blocks LAN
+  # addresses in cron itself, since nobody is there to answer.
   cron_mode: approve
   single_query_mode: deny
   unattended_mode: deny
-  # Checked before every mode, including cron_mode: approve. Defence in depth:
-  # the sandbox has no kubeconfig and no route to the API server anyway.
+  # Checked before every mode and the allowlist. Only what Flux could not undo
+  # or the owner ruled out: Talos, history rewrites, pushes to main.
   deny:
-    - "kubectl*"
-    - "*/kubectl *"
     - "talosctl*"
-    - "helm *"
-    - "flux *"
+    - "*/talosctl *"
     - "*169.254.169.254*"
     - "git push*--force*"
     - "git push*-f *"
@@ -112,7 +115,46 @@ platforms:
   telegram:
     unauthorized_dm_behavior: ignore
 
+# Which tools each channel gets. A listed MCP server name makes the list an
+# allowlist of servers (hermes_cli/tools_config.py _merge_mcp_servers), so the
+# cluster servers exist only in desktop-app sessions (`cli`: the dashboard and
+# Hermes Desktop run on it). Telegram and cron get no cluster access at all
+# (owner decision, 2026-12-03); the sandbox holds no cluster token either.
+platform_toolsets:
+  cli: [hermes-cli, kubernetes, flux, victoriametrics, context7, gitea]
+  telegram: [hermes-telegram, gitea, context7]
+  cron: [hermes-cron, gitea, context7]
+
+plugins:
+  # Both installed into /opt/data/plugins by the config initContainer.
+  enabled:
+    - lan-approval
+    - claude-subscription-directsdk-experimental
+  entries:
+    claude-subscription-directsdk-experimental:
+      settings:
+        # ~250 MB per Claude Code process; the pod's limit is sized for 2.
+        max_concurrent: 2
+        # Never bill paid extra usage: refuse until the plan window resets.
+        extra_usage: stop
+
 mcp_servers:
+  # Cluster MCP servers (kubernetes/apps/hermes/*-mcp/), desktop only via
+  # platform_toolsets. Their reach is RBAC (ClusterRole hermes-operator) and
+  # the hermes-operator-writes admission policy, not anything set here.
+  kubernetes:
+    url: http://kubernetes-mcp.hermes.svc.cluster.local:8080/mcp
+    timeout: 120
+  flux:
+    url: http://flux-mcp.hermes.svc.cluster.local:8080/mcp
+    timeout: 120
+  victoriametrics:
+    url: http://victoriametrics-mcp.hermes.svc.cluster.local:8080/mcp
+    timeout: 120
+  # Hosted upstream-docs server; sees no cluster data. Keyless (rate-limited).
+  context7:
+    url: https://mcp.context7.com/mcp
+    timeout: 60
   gitea:
     # gitea-mcp holds no token: this header is passed through to Gitea per
     # request, so the agent acts as the `hermes` Gitea user. The server side

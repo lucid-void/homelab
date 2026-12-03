@@ -6,6 +6,8 @@ resources:
   - ./hermes-sealed.yml
   # Created by `seal-secrets.sh dashboard`.
   - ./hermes-dashboard-sealed.yml
+  # Created by `seal-secrets.sh claude` (the owner's `claude setup-token`).
+  - ./hermes-claude-sealed.yml
   - ./pvc.yml
   - ./helmrelease.yml
   - ./networkpolicy.yml
@@ -14,6 +16,10 @@ configMapGenerator:
     files:
       - config.yaml=./config/config.yaml
       - SOUL.md=./config/SOUL.md
+      - render_allowlist.py=./config/render_allowlist.py
+      # The lan-approval plugin; its test (lan-approval/test_*.py) stays out.
+      - lan-approval.py=./config/lan-approval/__init__.py
+      - lan-approval.yaml=./config/lan-approval/plugin.yaml
 generatorOptions:
   # The HelmRelease names this ConfigMap literally; Reloader on the controller
   # restarts the pod when it changes, and the initContainer re-renders it.

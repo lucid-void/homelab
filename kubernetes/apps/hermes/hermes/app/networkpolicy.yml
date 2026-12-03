@@ -1,9 +1,11 @@
 ---
 # Hermes gateway. Ingress: only the desktop-app backend on :9119, from the
 # shared Gateway's Envoy (Cilium's `ingress` identity); Telegram is long-polled
-# and the loopback API server is never exposed. Egress: DNS, LiteLLM, gitea-mcp, SearXNG, the
-# sandbox's sshd, the Telegram Bot API, and Nous Portal. Every other external model
-# provider is reached by LiteLLM, not by this pod. See design/decisions/hermes.md.
+# and the loopback API server is never exposed. Egress: DNS, LiteLLM, the MCP servers
+# (gitea, kubernetes, flux, victoriametrics in-cluster; Context7 hosted), SearXNG, the
+# sandbox's sshd, the Telegram Bot API, Anthropic (Claude Code) and Nous Portal. Every
+# other external model provider is reached by LiteLLM, not by this pod.
+# See design/decisions/hermes.md.
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
@@ -50,6 +52,21 @@ spec:
         - ports:
             - port: "8080"
               protocol: TCP
+    # Cluster MCP servers (desktop sessions only, via platform_toolsets).
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: hermes
+            app.kubernetes.io/name: kubernetes-mcp
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: hermes
+            app.kubernetes.io/name: flux-mcp
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: hermes
+            app.kubernetes.io/name: victoriametrics-mcp
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
     - toEndpoints:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: hermes
@@ -76,6 +93,16 @@ spec:
     # model stays LiteLLM): portal = OAuth device sign-in and token refresh,
     # inference-api = paid models, welcome-api = the free-tier `nous/welcome`
     # model. These are the only inference hosts Hermes will send its token to.
+    # Claude Subscription provider: Claude Code sends Messages requests and its
+    # account calls (/usage, bootstrap) to api.anthropic.com only (plugin
+    # README; telemetry is off). Context7: the hosted docs MCP server.
+    - toFQDNs:
+        - matchName: api.anthropic.com
+        - matchName: mcp.context7.com
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
     - toFQDNs:
         - matchName: portal.nousresearch.com
         - matchName: inference-api.nousresearch.com

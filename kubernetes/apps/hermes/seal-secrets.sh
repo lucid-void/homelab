@@ -3,6 +3,10 @@
 #
 #   kubernetes/apps/hermes/seal-secrets.sh            # gateway + sandbox
 #   kubernetes/apps/hermes/seal-secrets.sh dashboard  # desktop-app login only
+#   kubernetes/apps/hermes/seal-secrets.sh claude     # Claude Code token only
+#
+# `claude` prompts for the token `claude setup-token` prints, writes
+# kubernetes/apps/hermes/hermes/app/hermes-claude-sealed.yml and touches nothing else.
 #
 # `dashboard` prompts for a username and password, generates the session
 # secret, writes kubernetes/apps/hermes/hermes/app/hermes-dashboard-sealed.yml
@@ -32,6 +36,17 @@ ask() { # ask VAR "prompt"
   [ -n "$v" ] || { echo "empty value for $1" >&2; exit 1; }
   printf '%s' "$v" > "$work/$1"
 }
+
+if [ "${1:-}" = claude ]; then
+  echo "Claude Code token for the Claude Subscription provider. Run \`claude setup-token\`" >&2
+  echo "on your own machine first and paste the token it prints. Input is hidden." >&2
+  ask token "Claude Code OAuth token"
+  mise exec -- kubectl create secret generic hermes-claude-secret --namespace hermes --dry-run=client -o yaml \
+    --from-file=token="$work/token" \
+    | seal > kubernetes/apps/hermes/hermes/app/hermes-claude-sealed.yml
+  echo "Wrote hermes-claude-sealed.yml. Commit it." >&2
+  exit 0
+fi
 
 if [ "${1:-}" = dashboard ]; then
   echo "Hermes desktop-app login. Input is hidden." >&2
