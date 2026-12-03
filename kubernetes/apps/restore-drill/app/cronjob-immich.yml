@@ -8,7 +8,9 @@
 # dump plus about 200 originals; `restic check` slices cover the rest over a year.
 #
 # Postgres here is the production image run standalone, so the vector
-# extensions the dump needs are exactly the versions production has.
+# extensions the dump needs are exactly the versions production has. Keep its
+# tag equal to kubernetes/apps/postgres/cluster/app/imagecatalog.yml and move
+# both by hand together; Renovate is told to leave this one alone.
 apiVersion: batch/v1
 kind: CronJob
 metadata:
@@ -66,7 +68,7 @@ spec:
             # A CNPG image has no entrypoint of its own, hence initdb by hand;
             # uid 26 is its postgres user (initdb needs a passwd entry).
             - name: postgres
-              image: ghcr.io/lucid-void/postgres-cnpg-immich:v1.1.2
+              image: ghcr.io/lucid-void/postgres-cnpg-immich:v1.1.0
               restartPolicy: Always
               command: ["/bin/sh", "-c"]
               args:

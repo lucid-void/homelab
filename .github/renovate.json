@@ -164,6 +164,12 @@
       "enabled": false
     },
     {
+      "description": "The Immich restore drill runs the production Postgres image standalone so the dump is checked on the same vchord/pgvector build production runs. Production's tag is in imagecatalog.yml, which Renovate must not move (rule above), so the drill's copy must not move on its own either: #346 bumped it alone and the drill quietly tested a build production does not run. Move both by hand, together.",
+      "matchFileNames": ["kubernetes/apps/restore-drill/**"],
+      "matchPackageNames": ["ghcr.io/lucid-void/postgres-cnpg-immich"],
+      "enabled": false
+    },
+    {
       "description": "Skip floating 'latest' tags — no meaningful version to track",
       "matchDatasources": ["docker"],
       "matchCurrentValue": "latest",

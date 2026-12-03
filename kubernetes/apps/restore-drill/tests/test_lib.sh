@@ -110,6 +110,23 @@ test_fail_body_keeps_only_the_tail() {
   lacks "$body" '20\n'
 }
 
+test_fail_body_drops_restored_row_data() {
+  # pg_restore prints the offending row of a failed COPY; from Keycloak's
+  # credential table that is a password hash. It must never reach Gotify.
+  cat > "$T/log" <<'EOF'
+pg_restore: error: COPY failed for table "credential": ERROR:  invalid input syntax
+CONTEXT:  COPY credential, line 3, column secret_data: "{"value":"hash$abc","salt":"s4lt"}"
+DETAIL:  Key (id)=(secret-value) already exists.
+pg_restore: detail: Command was: COPY public.credential (id, secret_data) FROM stdin;
+[drill] load FAILED with exit 1
+EOF
+  local body; body=$(fail_body "$T/log")
+  lacks "$body" "s4lt"
+  lacks "$body" "secret-value"
+  contains "$body" 'COPY failed for table \"credential\"'
+  contains "$body" "load FAILED"
+}
+
 # egress stubs: curl reaches only the URLs listed in $T/open; getent resolves
 # only when $T/dns exists. Probes use EGRESS_PROBE_IP and the injected API env.
 egress_stubs() {

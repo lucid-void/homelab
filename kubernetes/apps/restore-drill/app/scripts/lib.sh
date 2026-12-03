@@ -79,8 +79,13 @@ version_older() {
 # Escaped by jq, not by the awk one-liner the backup scripts use: busybox awk
 # (the image's awk) does not double a backslash in gsub(/\\/, "\\\\"), so a log
 # line containing one produced invalid JSON and Gotify dropped the message.
+# Postgres CONTEXT/DETAIL/HINT lines and pg_restore's "detail:" lines are dropped
+# first: on a failed COPY they quote the restored row, and from Keycloak's
+# credential table or Gitea's token tables that is secret material. The full
+# log stays in the pod for a week (kubectl logs).
 fail_body() {
-  tail -10 "$1" 2>/dev/null | jq -Rs . | sed -e 's/^"//' -e 's/"$//'
+  { grep -a -v -E '^(CONTEXT|DETAIL|HINT):|^pg_restore: detail:' "$1" 2>/dev/null || true; } \
+    | tail -10 | jq -Rs . | sed -e 's/^"//' -e 's/"$//'
 }
 
 # egress_open -> one line per thing a boot pod can reach but must not; empty

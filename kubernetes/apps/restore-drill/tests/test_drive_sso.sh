@@ -63,7 +63,9 @@ EOF
   cat > "$T/bin/psql" <<'EOF'
 #!/usr/bin/env bash
 case "$*" in
-  *user_entity*) echo "${STUB_USERS-12}" ;;
+  # only a query that leaves out client service accounts sees the real people
+  *user_entity*service_account_client_link\ IS\ NULL*) echo "${STUB_USERS-12}" ;;
+  *user_entity*) echo "${STUB_USERS_WITH_SERVICE_ACCOUNTS-40}" ;;
   *repository*) echo "${STUB_REPOS-7}" ;;
 esac
 EOF

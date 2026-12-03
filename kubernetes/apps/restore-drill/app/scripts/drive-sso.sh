@@ -84,7 +84,9 @@ wait_for "Keycloak" "$SSO/realms/homelab/.well-known/openid-configuration" \
 wait_for "Gitea" "$GITEA/api/healthz" '.status == "pass"'
 
 # --- 2. The restored data is not empty ----------------------------------------
-users=$(psql "$${PG[@]}" -Atc "SELECT count(*) FROM user_entity u JOIN realm r ON r.id = u.realm_id WHERE r.name = 'homelab'" keycloak)
+# People only: every client with a service account has a service-account-*
+# user, and those survive a backup that lost every real user.
+users=$(psql "$${PG[@]}" -Atc "SELECT count(*) FROM user_entity u JOIN realm r ON r.id = u.realm_id WHERE r.name = 'homelab' AND u.service_account_client_link IS NULL" keycloak)
 repos=$(psql "$${PG[@]}" -Atc "SELECT count(*) FROM repository" gitea)
 floor "Keycloak users" "$users" "$MIN_KEYCLOAK_USERS"
 floor "Gitea repositories" "$repos" "$MIN_GITEA_REPOS"
