@@ -72,15 +72,26 @@ the public, off-site copy, fed by a Gitea **push mirror**:
   `git push --mirror` and publishes every branch, Hermes's unreviewed ones included;
 - the mirror force-pushes, so GitHub `main` always equals Gitea `main`.
 
-Flux keeps reading GitHub (`kubernetes/flux/config/cluster.yml`), on purpose: Gitea runs
-on CNPG, Keycloak, NFS and valkey, so a Flux source inside the cluster would be gone in
-the very outage Flux has to repair, and a cold bootstrap has no Gitea yet. Flux has no
-source fallback, and the mirror lags by seconds, so there is nothing to gain. The Mend
+**Flux fetches from Gitea** (since 2026-12-03, `kubernetes/flux/config/cluster.yml`):
+`ssh://git@gitea-ssh.gitea.svc.cluster.local:2222/...` with the read-only deploy key
+`gitea-deploy-key` (Gitea: Settings → Deploy Keys; sealed by
+`kubernetes/flux/config/seal-gitea-deploy-key.sh`, which also pins Gitea's host keys).
+Gitea depends on CNPG, Keycloak, NFS and valkey, so its outage is Flux's outage, but a
+failed fetch keeps the last artifact and Flux keeps applying it: updates stop, nothing
+is pruned. Bootstrap starts from GitHub, and the runbook covers "Gitea down: point Flux
+at GitHub" and "Gitea restored from backup". The `github-deploy-key` stays for both.
+The Mend
 Renovate GitHub app was removed from the repo the same day; self-hosted Renovate against
 Gitea and Gitea Actions for the PR checks are in `design/TODO.md`.
 
 ## Rules
 
+- **Flux dials port 2222, not 22** — `gitea-ssh` is headless, so there is no Service
+  port mapping; the `known_hosts` entry is `[gitea-ssh.gitea.svc.cluster.local]:2222`.
+  Rotating Gitea's SSH host key breaks the fetch until the seal script is re-run.
+- **After any Gitea restore, push GitHub `main` into Gitea before the mirror syncs** —
+  otherwise the mirror force-pushes the restored, older `main` over GitHub
+  (`design/runbook.md` → "Gitea restored from backup").
 - **Never remove the push mirror's `main` branch filter** — the repo is public and the
   domain private; an unfiltered mirror publishes every pushed branch the moment it lands.
 - **Never re-enable the *Merge commit* or *Squash* merge styles on `homelab`** — both

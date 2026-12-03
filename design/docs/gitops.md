@@ -33,9 +33,9 @@ FluxCD continuously reconciles cluster state from the `kubernetes/` directory in
 Every change to the cluster goes through git. No ad-hoc `kubectl apply` for config changes.
 
 The repo's primary copy is Gitea `lucid-void/homelab`: PRs open and merge there. Gitea
-push-mirrors `main` (only) to GitHub, and Flux reconciles from GitHub `main`, so a merge
-reaches the cluster at the next poll after the mirror sync. Why Flux stays on GitHub and
-the mirror's rules: `design/decisions/gitea.md`.
+push-mirrors `main` (only) to GitHub. Flux reconciles from Gitea `main` over the
+in-cluster `gitea-ssh` Service; GitHub is the bootstrap and fallback source. Details,
+failure behaviour and the mirror's rules: `design/decisions/gitea.md`.
 
 ## Repository Layout
 

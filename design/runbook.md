@@ -16,7 +16,8 @@ read a section at a time, never front to back.**
   reconciliation, re-run `gotify-bootstrap`, Proxmox SSO, Proton Mail Bridge, Obsidian
   LiveSync onboarding, defragment etcd
 - [Planned Maintenance Shutdown](#planned-maintenance-shutdown) — shut down, start back up
-- [Recovery Procedures](#recovery-procedures) — rebuild a CNPG replica, recreate one or
+- [Recovery Procedures](#recovery-procedures) — **Gitea down: point Flux at GitHub**,
+  **Gitea restored from backup**, rebuild a CNPG replica, recreate one or
   all control planes, **restore etcd from a snapshot**, **restore an application backup
   from a given date**, the restore drill failed, rebuild the paperless search index, etcd force-new-cluster
 - [Troubleshooting](#troubleshooting) — node not joining, Flux reconciliation failures,
@@ -218,7 +219,16 @@ kubectl apply -k kubernetes/bootstrap/flux
 kubectl apply -f kubernetes/flux/vars/cluster-secrets.sealed.yml
 kubectl apply -f kubernetes/flux/vars/cluster-settings.yml
 kubectl apply -k kubernetes/flux/config
+# Gitea does not exist yet: fetch the first revision from GitHub instead
+kubectl -n flux-system patch gitrepository home-kubernetes --type merge \
+  -p '{"spec":{"url":"ssh://git@github.com/lucid-void/Homelab.git","secretRef":{"name":"github-deploy-key"}}}'
 ```
+
+The first `cluster` reconcile re-applies `cluster.yml`, which points the source back at
+Gitea. That is expected: the fetch fails while Gitea is missing, and Flux keeps
+applying the GitHub revision it already has, Gitea included. Restore Gitea's data
+(`### Restore an application backup from a given date`), then follow
+`### Gitea restored from backup` before Flux fetches from it.
 
 Watch Flux come up:
 ```bash
@@ -929,6 +939,37 @@ mise exec -- flux get kustomizations
 ---
 
 ## Recovery Procedures
+
+### Gitea down: point Flux at GitHub
+
+Flux fetches from the in-cluster Gitea. While Gitea is down it keeps applying the last
+revision it fetched, so this is only needed to deploy a fix (often the fix for Gitea),
+or when source-controller restarted and lost its artifact.
+
+```bash
+flux suspend kustomization cluster   # or it re-applies cluster.yml and flips back
+kubectl -n flux-system patch gitrepository home-kubernetes --type merge \
+  -p '{"spec":{"url":"ssh://git@github.com/lucid-void/Homelab.git","secretRef":{"name":"github-deploy-key"}}}'
+flux reconcile source git home-kubernetes
+```
+
+Push the fix straight to GitHub `main` (the one exception to "never push to GitHub").
+Once Gitea is healthy, bring it level first: `git push gitea origin/main:main`, which
+must fast-forward. Then `flux resume kustomization cluster`, which restores the Gitea
+URL from git.
+
+### Gitea restored from backup
+
+A restored Gitea holds `main` as of the backup, older than GitHub. Two things then go
+wrong unless GitHub's `main` is pushed into it first: Flux rolls the cluster back to the
+old revision, and the push mirror force-pushes the old `main` over GitHub, deleting
+every newer commit there.
+
+1. Before Gitea takes traffic, open `lucid-void/homelab` → Settings → Repository →
+   Push Mirror and delete the mirror (re-add it at step 3).
+2. `git fetch origin main && git push gitea origin/main:main` (a fast-forward).
+3. Re-add the push mirror (`design/decisions/gitea.md`), press Synchronize now, and
+   check both `git ls-remote` SHAs match.
 
 ### Rebuild a CNPG replica that cannot rejoin (pg_rewind deadlock)
 
