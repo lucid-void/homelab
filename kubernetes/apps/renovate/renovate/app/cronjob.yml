@@ -27,6 +27,8 @@ spec:
             runAsNonRoot: true
             runAsUser: 12021
             runAsGroup: 0
+            seccompProfile:
+              type: RuntimeDefault
           containers:
             - name: renovate
               image: ghcr.io/renovatebot/renovate:44.261.2
@@ -55,9 +57,6 @@ spec:
                   value: "Renovate <renovate@homelab.invalid>"
                 - name: RENOVATE_BASE_DIR
                   value: /tmp/renovate
-                # First deploy only: log what it would do, change nothing.
-                - name: RENOVATE_DRY_RUN
-                  value: full
                 - name: RENOVATE_TOKEN
                   valueFrom:
                     secretKeyRef:
