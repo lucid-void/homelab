@@ -1,0 +1,28 @@
+# Throwaway: proves the runner cannot reach the cluster or the LAN. Do not merge.
+name: Egress test
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+jobs:
+  egress:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Probe
+        run: |
+          fail=0
+          probe() { # probe <expect: open|blocked> <url>
+            if curl -sk -o /dev/null --max-time 5 "$2"; then got=open; else got=blocked; fi
+            echo "$got  $2  (expected $1)"
+            [ "$got" = "$1" ] || fail=1
+          }
+          probe blocked https://kubernetes.default.svc
+          probe blocked https://10.96.0.1
+          probe blocked http://172.16.20.2:5000
+          probe blocked https://172.16.20.11:50000
+          probe blocked http://victoria-metrics-k8s-stack-grafana.monitoring.svc
+          probe blocked http://litellm.ai.svc:4000
+          probe open    https://github.com
+          probe open    https://registry-1.docker.io/v2/
+          probe open    "$GITHUB_SERVER_URL"
+          exit $fail
