@@ -4,7 +4,6 @@
   },
   "homepage": {
     "home.${CLUSTER_DOMAIN}": "this is Homepage",
-    "kromgo.${CLUSTER_DOMAIN}": "badge JSON endpoint, no UI",
     "obsidian.${CLUSTER_DOMAIN}": "CouchDB sync endpoint, no UI"
   },
   "backup": {

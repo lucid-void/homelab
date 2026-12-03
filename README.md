@@ -1,6 +1,5 @@
 # Homelab
 
-[![Nodes](https://img.shields.io/endpoint?url=https%3A%2F%2Fgist.githubusercontent.com%2Flucid-void%2F594c7b29869058bfb7fdb33980b38e15%2Fraw%2Fnodes.json&style=flat-square)](#observability) [![Pods](https://img.shields.io/endpoint?url=https%3A%2F%2Fgist.githubusercontent.com%2Flucid-void%2F594c7b29869058bfb7fdb33980b38e15%2Fraw%2Fpods.json&style=flat-square)](#observability) [![Uptime](https://img.shields.io/endpoint?url=https%3A%2F%2Fgist.githubusercontent.com%2Flucid-void%2F594c7b29869058bfb7fdb33980b38e15%2Fraw%2Fuptime.json&style=flat-square)](#observability)
 
 Personal homelab managed as a single Infrastructure-as-Code repository. Primary compute: Talos Kubernetes cluster managed by FluxCD. All services declarative — VM provisioning, OS configuration, cluster bootstrap, and service deployment driven from git.
 
@@ -67,7 +66,6 @@ UniFi network (UDM SE + USW Pro HD 24 PoE, VLANs 2/10/20), the Proxmox host runn
 
 ### Observability
 - **Gatus** — `gatus.<domain>`, health checks + cert expiry
-- **kromgo** — `kromgo.<domain>`, PromQL → shields.io badges (pushed to a gist for the badges above)
 - **Goldilocks** — `goldilocks.<domain>`, VPA dashboard
 - **Gotify** — `gotify.<domain>`, notification hub
 - **Falco** — runtime security, `security` namespace (privileged PSA)

@@ -76,7 +76,7 @@ large file whole (`design/runbook.md` above all).
 - Sealed Secrets, OIDC bootstrap secrets: design/docs/secrets.md
 - HelmRelease values, app-template, Reloader: helm-charts.md
 - restic, rclone offsite copies, etcd snapshots, backup schedules, the weekly restore drill: backups.md
-- VictoriaMetrics, Grafana, VMRule alert rules, Goldilocks, Gatus, coverage-audit, kromgo README badges: monitoring.md
+- VictoriaMetrics, Grafana, VMRule alert rules, Goldilocks, Gatus, coverage-audit: monitoring.md
 - Minecraft metrics, mc-monitor, world-size alerts: minecraft-monitoring.md
 - Gotify, its app tokens, the Telegram alerts module: gotify.md
 - Telegram bot (core, modules, commands), flight tracker, AeroDataBox: flight-tracker.md

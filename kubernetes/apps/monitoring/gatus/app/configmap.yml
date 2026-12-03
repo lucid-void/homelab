@@ -125,19 +125,6 @@ data:
         headers:
           Connection: close
 
-      # kromgo renders the public README's badges. Nothing else notices when it
-      # dies -- the badges just go stale -- so this is the only signal. 5m: it is
-      # cosmetic, not load-bearing.
-      - name: Kromgo
-        group: infrastructure
-        url: https://kromgo.${CLUSTER_DOMAIN}
-        interval: 5m
-        conditions:
-          - "[STATUS] == 200"
-          - "[CERTIFICATE_EXPIRATION] > 360h"
-        headers:
-          Connection: close
-
       # /api/health answers without a login and reports Grafana's own database state.
       - name: Grafana
         group: infrastructure
