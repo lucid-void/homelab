@@ -67,22 +67,23 @@ def test_missing_args_pass(interactive):
 
 @pytest.fixture
 def cluster_tool(monkeypatch):
-    monkeypatch.setattr(lan, "_toolset_of", lambda name: {"pods_list": "mcp-kubernetes",
-                                                          "reconcile_flux_kustomization": "mcp-flux",
-                                                          "query": "mcp-victoriametrics",
-                                                          "search_repos": "mcp-gitea"}.get(name))
+    # The plugin must not care which MCP server a tool belongs to; report one anyway.
+    monkeypatch.setattr(lan, "_toolset_of",
+                        lambda name: "mcp-" + name.split("__")[1] if name.startswith("mcp__") else None,
+                        raising=False)
 
 
-def test_cron_cluster_mcp_blocked(cron, cluster_tool):
-    for tool in ("pods_list", "reconcile_flux_kustomization", "query"):
-        r = lan.on_pre_tool_call(tool_name=tool, args={"namespace": "media"})
-        assert r["action"] == "block", tool
-        assert "desktop app" in r["message"]
+def test_cron_cluster_mcp_passes(cron, cluster_tool):
+    # Every channel, cron included, has the cluster MCP tools (owner decision).
+    for tool in ("mcp__kubernetes__pods_list", "mcp__flux__reconcile_flux_kustomization",
+                 "mcp__victoriametrics__query"):
+        assert lan.on_pre_tool_call(tool_name=tool, args={"namespace": "media"}) is None, tool
 
 
-def test_cron_other_mcp_passes(cron, cluster_tool):
-    assert lan.on_pre_tool_call(tool_name="search_repos", args={"q": "homelab"}) is None
+def test_cron_cluster_mcp_lan_ip_still_blocked(cron):
+    r = lan.on_pre_tool_call(tool_name="mcp__kubernetes__pods_list", args={"node": "172.16.20.11"})
+    assert r["action"] == "block"
 
 
-def test_desktop_cluster_mcp_passes(interactive, cluster_tool):
-    assert lan.on_pre_tool_call(tool_name="pods_list", args={"namespace": "media"}) is None
+def test_interactive_cluster_mcp_passes(interactive):
+    assert lan.on_pre_tool_call(tool_name="mcp__kubernetes__pods_list", args={"namespace": "media"}) is None

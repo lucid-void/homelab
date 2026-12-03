@@ -1,6 +1,6 @@
 ---
 # Flux MCP server (flux-operator-mcp, ControlPlane), Streamable HTTP, for
-# Hermes's desktop sessions only (config.yaml platform_toolsets). Flux-aware
+# every Hermes channel (config.yaml platform_toolsets). Flux-aware
 # tools: resource status and dependency trees, reconcile/suspend/resume,
 # controller logs, Flux docs search. Runs as the `flux-mcp` service account
 # under the same hermes-operator role and admission policy as kubernetes-mcp

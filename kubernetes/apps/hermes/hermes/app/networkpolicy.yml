@@ -52,7 +52,7 @@ spec:
         - ports:
             - port: "8080"
               protocol: TCP
-    # Cluster MCP servers (desktop sessions only, via platform_toolsets).
+    # Cluster MCP servers (every channel, via platform_toolsets).
     - toEndpoints:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: hermes

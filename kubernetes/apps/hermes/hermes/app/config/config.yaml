@@ -116,14 +116,15 @@ platforms:
     unauthorized_dm_behavior: ignore
 
 # Which tools each channel gets. A listed MCP server name makes the list an
-# allowlist of servers (hermes_cli/tools_config.py _merge_mcp_servers), so the
-# cluster servers exist only in desktop-app sessions (`cli`: the dashboard and
-# Hermes Desktop run on it). Telegram and cron get no cluster access at all
-# (owner decision, 2026-12-03); the sandbox holds no cluster token either.
+# allowlist of servers (hermes_cli/tools_config.py _merge_mcp_servers).
+# Owner decision (2026-12-03, revised the same day): every channel gets the
+# same MCP servers, cluster ones included: `cli` (the dashboard and Hermes
+# Desktop), Telegram, and cron jobs. The sandbox still holds no cluster
+# token; cluster reach is the MCP servers' RBAC and admission policy.
 platform_toolsets:
   cli: [hermes-cli, kubernetes, flux, victoriametrics, context7, gitea]
-  telegram: [hermes-telegram, gitea, context7]
-  cron: [hermes-cron, gitea, context7]
+  telegram: [hermes-telegram, kubernetes, flux, victoriametrics, context7, gitea]
+  cron: [hermes-cron, kubernetes, flux, victoriametrics, context7, gitea]
 
 plugins:
   # Both installed into /opt/data/plugins by the config initContainer.
@@ -139,7 +140,7 @@ plugins:
         extra_usage: stop
 
 mcp_servers:
-  # Cluster MCP servers (kubernetes/apps/hermes/*-mcp/), desktop only via
+  # Cluster MCP servers (kubernetes/apps/hermes/*-mcp/), on every channel via
   # platform_toolsets. Their reach is RBAC (ClusterRole hermes-operator) and
   # the hermes-operator-writes admission policy, not anything set here.
   kubernetes:

@@ -1,6 +1,6 @@
 ---
-# kubernetes-mcp-server (containers org), Streamable HTTP, for Hermes's desktop
-# sessions only (config.yaml platform_toolsets). Runs as the `kubernetes-mcp`
+# kubernetes-mcp-server (containers org), Streamable HTTP, for every Hermes
+# channel (config.yaml platform_toolsets). Runs as the `kubernetes-mcp`
 # service account: ClusterRole hermes-operator (read all but Secrets, restart,
 # scale, delete pods) narrowed by the hermes-operator-writes admission policy.
 # See design/decisions/hermes.md.

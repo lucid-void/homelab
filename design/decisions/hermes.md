@@ -9,15 +9,19 @@
 ## Current state
 
 [Hermes Agent](https://hermes-agent.nousresearch.com) (Nous Research) runs in namespace
-`hermes` with two jobs (owner decision, 2026-12-03, spec
-`docs/superpowers/specs/2026-12-03-hermes-cluster-operator-design.md`):
+`hermes` as the owner's assistant and **cluster operator** (owner decision, 2026-12-03,
+spec `docs/superpowers/specs/2026-12-03-hermes-cluster-operator-design.md`). It reads
+the cluster through the Kubernetes, Flux and VictoriaMetrics MCP servers, takes
+short-lived actions (restart, scale, delete a pod or Job, reconcile/suspend/resume Flux),
+and lands every lasting change as a reviewed PR on `lucid-void/homelab`. It never
+touches Talos. Every channel has the same tools (the owner revised an earlier
+desktop-only split the same day):
 
-- **Telegram** (a **dedicated** bot, not the alerts bot): the owner's long-context
-  personal assistant on the default model (Nemotron free via LiteLLM). No cluster access.
-- **Desktop app / `hermes.<domain>`**: the **cluster operator**, on Claude. It reads the
-  cluster through the Kubernetes, Flux and VictoriaMetrics MCP servers, takes short-lived
-  actions (restart, scale, delete a pod or Job, reconcile/suspend/resume Flux), and lands
-  every lasting change as a reviewed PR on `lucid-void/homelab`. It never touches Talos.
+- **Telegram** (a **dedicated** bot, not the alerts bot): the long-context personal
+  assistant, on the default model (Nemotron free via LiteLLM).
+- **Desktop app / `hermes.<domain>`**: the same agent, with the Claude provider picked
+  for heavier homelab work.
+- **Cron jobs**: the same tools, with no one there to approve anything (see Approvals).
 
 It keeps memory, runs cron jobs, and writes code in **Gitea repos only**, by pushing
 branches and opening PRs as the `hermes` user. The owner merges every PR. It has no
@@ -54,13 +58,12 @@ ones holding cluster power run no agent code:
   port-forward, no Job create, no RBAC writes, no deletes of namespaces, PVs, PVCs or CNPG
   clusters. Lasting change is git.
 - **Per channel:** `platform_toolsets` in `config.yaml`. Naming MCP servers there makes
-  the list an allowlist: `cli` (the dashboard and Hermes Desktop) gets kubernetes, flux,
-  victoriametrics, Context7 and gitea; `telegram` and `cron` get gitea and Context7 only.
-  `platform_toolsets.cron` alone does **not** keep cron off the cluster. A job's own
+  the list an allowlist. `cli` (the dashboard and Hermes Desktop), `telegram` and `cron`
+  all list kubernetes, flux, victoriametrics, Context7 and gitea. Restricting a channel
+  again takes more than dropping names from its list: a cron job's own
   `enabled_toolsets` may name a server, or by default inherits every enabled MCP server
-  (`cron/scheduler.py`), and a Telegram chat can schedule such a job. The `lan-approval`
-  plugin therefore also blocks every tool of the `mcp-kubernetes`, `mcp-flux` and
-  `mcp-victoriametrics` toolsets inside cron.
+  (`cron/scheduler.py`), so cron also needs a `pre_tool_call` block (git history has one in
+  `lan-approval`, removed when the owner opened every channel).
 
 - **Model:** `model.provider: custom` → LiteLLM `/v1`, model name **`hermes`**, an alias
   in LiteLLM's config pinned to an OpenRouter `<vendor>/<model>:free` id (zero price, so
@@ -148,8 +151,8 @@ ones holding cluster power run no agent code:
   5. open a PR the owner merges;
   6. watch the reconcile.
 
-  Design questions go to the owner before any code is written. No secret material, and
-  no cluster work from Telegram. Without SOUL.md the agent never clones anything (nothing
+  Design questions go to the owner before any code is written. No secret material; short
+  cluster replies on Telegram; cron jobs report rather than fix. Without SOUL.md the agent never clones anything (nothing
   is pre-cloned in the sandbox), and small models answer "no repo found". Edit it in git;
   a change made from the app is lost on restart.
 - **State:** `hermes-data` PVC (`nfs-client`) at `/opt/data`: memories, `state.db`
@@ -238,7 +241,8 @@ Done by hand, once, before the first deploy. Everything sealed goes through
 - **Never put `command_allowlist` in git's `config.yaml`** — the initContainer appends it;
   a second key makes the rendered YAML invalid or one silently wins.
 - **Never give the sandbox a cluster token** — Telegram and cron share it, and its egress
-  is open. Cluster access stays with the MCP pods, scoped to `cli` by `platform_toolsets`.
+  is open. Cluster access stays with the MCP pods, bounded by `hermes-operator` and
+  `hermes-operator-writes`.
 - **Never grant `hermes-operator` exec, port-forward, Job create or Secret reads** — exec
   into a Flux or sealed-secrets controller pod reads a cluster-admin token or the sealing
   key; a Job may run as any service account in its namespace. Widening a patch rule
@@ -246,23 +250,24 @@ Done by hand, once, before the first deploy. Everything sealed goes through
 - **A new CRD API group is invisible to Hermes until it is added to `hermes-operator`** —
   the read rule lists groups one by one, because `apiGroups: ["*"]` would include core
   Secrets.
-- **A new cluster MCP server goes into `platform_toolsets.cli` only, and into the
-  plugin's `_CLUSTER_TOOLSETS`** — a server not named in any channel's list would be
-  offered to every channel, and cron jobs inherit every enabled server unless the plugin
-  blocks it.
+- **A new MCP server goes into every channel's `platform_toolsets` list** — the lists are
+  allowlists, so a server missing from one is missing in that channel. Each runs in its
+  own pod with its own NetworkPolicy, never as a stdio subprocess of the gateway.
 - **Flux RBAC names resources, never `"*"`** — in RBAC, `"*"` also matches `*/status`, and
   a patched source `status.artifact.url` makes a Flux controller fetch and apply anything
   as cluster-admin. For the same reason the admission policy matches Flux `*/*` and
-  refuses subresources. Each one runs in its own
-  pod with its own NetworkPolicy, never as a stdio subprocess of the gateway.
+  refuses subresources.
 - **Rotating the sandbox host key breaks the gateway's `known_hosts`** — Hermes uses
   `StrictHostKeyChecking=accept-new` with `~/.ssh/known_hosts` on `hermes-data`. After
   re-running `seal-secrets.sh`, delete `/opt/data/.ssh/known_hosts` in the gateway pod.
 - **"Unrelated to the task" is not enforced for cron jobs** — Hermes's `cron_mode` is
   binary. The stand-ins are each job's prompt stating its scope, every job delivering to
-  Telegram, no cluster tools in cron, lan-approval blocking LAN addresses, and branch
-  protection. A job reading untrusted input (feeds, issues, pages) can be
-  prompt-injected into any command inside the sandbox, which now has open egress.
+  Telegram, lan-approval blocking LAN addresses, branch protection, and the cluster
+  role's limits. A job reading untrusted input (feeds, issues, pages) can be
+  prompt-injected into any command inside the sandbox, which has open egress, and into
+  any short-lived cluster action the role allows (restart, scale, delete a pod,
+  suspend a Flux object). Nothing it can do there outlives a Flux reconcile, but a
+  suspend stays until someone resumes it.
 - **The sandbox's network is open by owner decision** — `world` and `cluster`, with only
   the Kubernetes and Talos APIs denied. Keep the `egressDeny` entries: they are what
   keeps Talos out of reach.
@@ -316,6 +321,6 @@ Claude provider:
   admission policy;
 - `curl http://172.16.20.2` asks for approval.
 
-In Telegram: a plain question gets an answer; asking about cluster pods finds no cluster
-tools; `rm -rf ~/x` runs without asking; asking it to push to a protected `main` in Gitea
+In Telegram: a plain question gets an answer; asking about failing pods answers from the
+Kubernetes MCP; `rm -rf ~/x` runs without asking; asking it to push to a protected `main` in Gitea
 fails.

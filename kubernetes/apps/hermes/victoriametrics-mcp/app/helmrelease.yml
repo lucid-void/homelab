@@ -1,6 +1,6 @@
 ---
-# VictoriaMetrics MCP server (official), Streamable HTTP, for Hermes's desktop
-# sessions only (config.yaml platform_toolsets): MetricsQL queries, metric and
+# VictoriaMetrics MCP server (official), Streamable HTTP, for every Hermes
+# channel (config.yaml platform_toolsets): MetricsQL queries, metric and
 # label exploration, alerts and rules. Read-only by nature; holds no
 # credentials and no service-account token. Queries the vm-stack's vmsingle,
 # which proxies /api/v1/alerts and /api/v1/rules to vmalert
