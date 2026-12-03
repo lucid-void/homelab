@@ -33,6 +33,9 @@ concurrency:
 env:
   GRYPE_VERSION: "0.116.1"
   OSV_SCANNER_VERSION: "2.4.0"
+  # osv-scanner can only pull images through a Docker daemon, which the runner
+  # does not have; crane pulls each image to a tarball it reads with --archive.
+  CRANE_VERSION: "0.22.1"
 
 jobs:
   # ── Job 1: pair old/new images from the diff ───────────────────────────────
@@ -96,6 +99,9 @@ jobs:
             "https://github.com/google/osv-scanner/releases/download/v${OSV_SCANNER_VERSION}/osv-scanner_linux_amd64" \
             -o "$bin/osv-scanner"
           chmod +x "$bin/osv-scanner"
+          curl -sSfL \
+            "https://github.com/google/go-containerregistry/releases/download/v${CRANE_VERSION}/go-containerregistry_Linux_x86_64.tar.gz" \
+            | tar -xz -C "$bin" crane
           export PATH="$bin:$PATH"
           grype version
           osv-scanner --version
@@ -123,8 +129,10 @@ jobs:
           # grype exits non-zero only on error; no --fail-on, the gate is ours.
           grype "$NEW_IMAGE" -o json > "scan-${SAFE}/grype.json"
           # osv-scanner exits 1 when it finds vulnerabilities, which is not an error.
-          osv-scanner scan image "$NEW_IMAGE" --format json --all-vulns \
+          crane pull --platform linux/amd64 "$NEW_IMAGE" "$RUNNER_TEMP/new.tar"
+          osv-scanner scan image --archive "$RUNNER_TEMP/new.tar" --format json --all-vulns \
             > "scan-${SAFE}/osv.json" || true
+          rm -f "$RUNNER_TEMP/new.tar"
           python3 -c "import json,sys; json.load(open('scan-${SAFE}/osv.json'))" \
             || { echo "osv-scanner produced no valid JSON for $NEW_IMAGE"; exit 1; }
 
@@ -139,8 +147,11 @@ jobs:
             echo "OLD_IMAGE=" >> "$GITHUB_ENV"
             exit 0
           fi
-          osv-scanner scan image "$OLD_IMAGE" --format json --all-vulns \
-            > "scan-${SAFE}/osv-old.json" || true
+          if crane pull --platform linux/amd64 "$OLD_IMAGE" "$RUNNER_TEMP/old.tar"; then
+            osv-scanner scan image --archive "$RUNNER_TEMP/old.tar" --format json --all-vulns \
+              > "scan-${SAFE}/osv-old.json" || true
+          fi
+          rm -f "$RUNNER_TEMP/old.tar"
           python3 -c "import json,sys; json.load(open('scan-${SAFE}/osv-old.json'))" 2>/dev/null \
             || echo '{"results":[]}' > "scan-${SAFE}/osv-old.json"
 
