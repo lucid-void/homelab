@@ -1,15 +1,18 @@
 ---
+# Three runners, each its own pod with its own registration (`/data/.runner` on
+# its own PVC) under the pod's name, so jobs are split across three separate
+# pods. A StatefulSet, not a Deployment, for the stable per-pod name and volume.
 apiVersion: apps/v1
-kind: Deployment
+kind: StatefulSet
 metadata:
   name: gitea-runner
   namespace: gitea-runner
   annotations:
     reloader.stakater.com/auto: "true"
 spec:
-  replicas: 1
-  strategy:
-    type: Recreate
+  replicas: 3
+  serviceName: gitea-runner
+  podManagementPolicy: Parallel
   selector:
     matchLabels:
       app.kubernetes.io/name: gitea-runner
@@ -20,6 +23,13 @@ spec:
     spec:
       automountServiceAccountToken: false
       enableServiceLinks: false
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app.kubernetes.io/name: gitea-runner
       securityContext:
         runAsNonRoot: true
         runAsUser: 1000
@@ -41,8 +51,13 @@ spec:
               exec gitea-runner --config /etc/gitea-runner/config.yaml register \
                 --no-interactive \
                 --instance http://gitea-http.gitea.svc.cluster.local:3000 \
-                --name gitea-runner \
+                --name "$POD_NAME" \
                 --token-file /secrets/registration-token
+          env:
+            - name: POD_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
           securityContext: &containerSecurity
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
@@ -77,9 +92,6 @@ spec:
         - name: config
           configMap:
             name: gitea-runner-config
-        - name: data
-          persistentVolumeClaim:
-            claimName: gitea-runner-data
         - name: registration
           secret:
             secretName: gitea-runner-secret
@@ -98,3 +110,13 @@ spec:
         - name: grype-db
           persistentVolumeClaim:
             claimName: grype-db
+  # Per-runner registration only; not backed up (recovery is re-registering).
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        storageClassName: nfs-client
+        resources:
+          requests:
+            storage: 100Mi

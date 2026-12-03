@@ -27,7 +27,7 @@
     "monitoring/vm-stack-grafana": "owner decision 2026-11-14: configured from git or quickly redone, not worth a backup (dashboards ship from git)",
     "degoog/degoog-data": "owner decision 2026-11-14: configured from git or quickly redone, not worth a backup (engines, plugins and themes)",
     "gitea/gitea-data": "mounted by nothing: Gitea runs on gitea-shared-storage; pending deletion, see design/TODO.md",
-    "gitea-runner/gitea-runner-data": "only the runner registration; recovery is re-registering",
-    "gitea-runner/grype-db": "grype vulnerability DB, re-downloaded daily"
+    "gitea-runner/grype-db": "grype vulnerability DB, re-downloaded daily",
+    "gitea-runner/data-gitea-runner-*": "only each runner's registration; recovery is re-registering"
   }
 }

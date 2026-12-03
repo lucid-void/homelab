@@ -4,9 +4,8 @@ kind: Kustomization
 resources:
   - ./gitea-runner-sealed.yml
   - ./configmap.yml
-  - ./pvc.yml
   - ./networkpolicy.yml
-  - ./deployment.yml
+  - ./statefulset.yml
   - ./grype-db-pvc.yml
   - ./grype-db-networkpolicy.yml
   - ./grype-db-cronjob.yml

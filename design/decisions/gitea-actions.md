@@ -12,9 +12,10 @@ ghcr.io, triggered by the push mirror's `main` (`design/decisions/gitea.md`). Gi
 `[actions] ENABLED = true` in the HelmRelease, and Actions is ticked in the repo's
 settings; both must stay on.
 
-**Runner.** One `gitea-runner` (formerly `act_runner`) pod in namespace `gitea-runner`,
-**host mode**: jobs run as processes inside the pod, label `ubuntu-latest:host`,
-`capacity: 2`. Image `ghcr.io/lucid-void/gitea-runner` (`kubernetes/images/gitea-runner/`,
+**Runners.** Three `gitea-runner` (formerly `act_runner`) pods, a StatefulSet in
+namespace `gitea-runner`, spread across nodes; **host mode**: jobs run as processes
+inside a runner pod, label `ubuntu-latest:host`, `capacity: 2` each (up to 6 jobs at
+once). Image `ghcr.io/lucid-void/gitea-runner` (`kubernetes/images/gitea-runner/`,
 built on GitHub): Debian slim with git, curl, jq, python3 and the runner binary from
 `dl.gitea.com`. No Node.js in the image: the runner downloads its own pinned Node into
 `~/.cache` for JavaScript actions, and its default `patch_actions` makes the stock
@@ -23,8 +24,10 @@ built on GitHub): Debian slim with git, curl, jq, python3 and the runner binary 
 - Registered at **repository level** on `homelab` only, so workflows in other repos
   (Hermes's) cannot use it. An initContainer registers once with the sealed
   `gitea-runner-secret` (`kubernetes/apps/gitea-runner/seal-secrets.sh`); only that
-  container mounts the token. The registration (`/data/.runner`) is on the
-  `gitea-runner-data` PVC so a restart reuses it (init log: `already registered`).
+  container mounts the token. Each pod registers under its own name
+  (`gitea-runner-0..2`) into its own `data-gitea-runner-N` PVC, so a restart reuses it
+  (init log: `already registered`). Adding a replica registers a new runner on start,
+  which needs a valid registration token sealed in `gitea-runner-secret`.
 - The runner talks to Gitea at `http://gitea-http.gitea.svc.cluster.local:3000`, and
   jobs get that same URL as `GITHUB_SERVER_URL`, so checkout never uses the Gateway.
 
@@ -117,13 +120,13 @@ merge its own PR.
 ## Verify
 
 ```bash
-mise exec -- kubectl -n gitea-runner logs deploy/gitea-runner -c runner | grep 'declare successfully'
+mise exec -- kubectl -n gitea-runner logs sts/gitea-runner -c runner | grep 'declare successfully'
 # shared DB: last refresh, and the DB as the runner sees it
 mise exec -- kubectl -n gitea-runner get jobs -l app.kubernetes.io/name=grype-db-refresh
-mise exec -- kubectl -n gitea-runner exec deploy/gitea-runner -c runner -- ls -l /grype-db/6
+mise exec -- kubectl -n gitea-runner exec sts/gitea-runner -c runner -- ls -l /grype-db/6
 gt run list -R lucid-void/homelab -L 5
 # egress from the runner's own network identity: first two must fail, last two answer
-mise exec -- kubectl -n gitea-runner exec deploy/gitea-runner -c runner -- bash -c '
+mise exec -- kubectl -n gitea-runner exec sts/gitea-runner -c runner -- bash -c '
   for u in https://kubernetes.default.svc http://172.16.20.2:5000 https://github.com \
            http://gitea-http.gitea.svc.cluster.local:3000; do
     curl -sk -o /dev/null --max-time 5 "$u" && echo "open    $u" || echo "blocked $u"; done'
