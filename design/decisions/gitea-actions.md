@@ -1,0 +1,97 @@
+# Gitea Actions — the runner and the PR checks
+
+**Read before editing:** `kubernetes/apps/gitea-runner/`, `.gitea/workflows/`,
+`.github/scripts/gitea_comment.py`, `kubernetes/images/gitea-runner/`
+
+## Current state
+
+The two PR gates, `manifest-scan` (kubeconform + the kube-linter delta) and
+`image-scan` (the grype/osv-scanner CVE delta), run on Gitea Actions for every PR on
+`lucid-void/homelab` (since 2026-12-03). The image builds stay on GitHub Actions and
+ghcr.io, triggered by the push mirror's `main` (`design/decisions/gitea.md`). Gitea has
+`[actions] ENABLED = true` in the HelmRelease, and Actions is ticked in the repo's
+settings; both must stay on.
+
+**Runner.** One `gitea-runner` (formerly `act_runner`) pod in namespace `gitea-runner`,
+**host mode**: jobs run as processes inside the pod, label `ubuntu-latest:host`,
+`capacity: 2`. Image `ghcr.io/lucid-void/gitea-runner` (`kubernetes/images/gitea-runner/`,
+built on GitHub): Debian slim with git, curl, jq, python3 and the runner binary from
+`dl.gitea.com`. No Node.js in the image: the runner downloads its own pinned Node into
+`~/.cache` for JavaScript actions, and its default `patch_actions` makes the stock
+`upload-artifact`/`download-artifact@v4` work against Gitea.
+
+- Registered at **repository level** on `homelab` only, so workflows in other repos
+  (Hermes's) cannot use it. An initContainer registers once with the sealed
+  `gitea-runner-secret` (`kubernetes/apps/gitea-runner/seal-secrets.sh`); only that
+  container mounts the token. The registration (`/data/.runner`) is on the
+  `gitea-runner-data` PVC so a restart reuses it (init log: `already registered`).
+- The runner talks to Gitea at `http://gitea-http.gitea.svc.cluster.local:3000`, and
+  jobs get that same URL as `GITHUB_SERVER_URL`, so checkout never uses the Gateway.
+
+**Trust model.** A PR's checks run that PR's own workflow files, so anyone who can open
+a PR, Hermes included, can run any command in the runner pod. The pod is therefore
+boxed:
+
+- Pod Security `restricted`: non-root uid 1000, read-only root filesystem, all
+  capabilities dropped, no service-account token.
+- CiliumNetworkPolicy: no ingress; egress to kube-dns, Gitea's port 3000, and
+  `0.0.0.0/0` minus `10/8`, `172.16/12`, `192.168/16`, `100.64/10`. Measured: the
+  kube-apiserver, the Synology, node Talos ports, the Gateway VIP, Grafana and LiteLLM
+  are unreachable; GitHub, Docker Hub and Gitea answer.
+- What a job can still read: its own job token (repo-scoped, expires with the job) and
+  the runner's `/data/.runner` credential (lets it poll jobs for this one repo).
+
+**Branch protection on Gitea `main`.** Required status checks
+`Manifest Scan / Manifest Scan Passed (pull_request)` and
+`Image Security Scan / Image Scans Passed (pull_request)`; merge whitelist, approvals
+whitelist and push whitelist are `lucid-void` only, so a job token cannot approve and
+merge its own PR.
+
+**Workflows** (`.gitea/workflows/`), ported from the GitHub versions:
+
+- No `paths:` filter: a required check that never reports blocks the merge. A PR that
+  touches nothing scanned skips inside the job (`manifest-scan`'s `changes` step;
+  `image-scan` gets an empty matrix) and both verdicts report success.
+- Tools, the grype DB, `TMPDIR` and scratch files live in each job's `$RUNNER_TEMP`:
+  the root filesystem is read-only and two jobs run at once.
+- osv-scanner scans a tarball pulled with `crane` (`--archive`): it can only pull
+  images through a Docker daemon, which the runner does not have.
+- PR comments go through `.github/scripts/gitea_comment.py upsert` (deletes every
+  comment carrying the marker, posts one); tests in `test_gitea_comment.py`. The
+  shared scan logic stays in `.github/scripts/` and `.github/kube-linter-*`.
+
+## Rules
+
+- **Never give the runner a Docker daemon, `privileged`, or a `docker://` label** — any
+  PR author would get root on the node. Workflows needing `container:` or `services:`
+  do not belong on this runner.
+- **Never widen the runner's egress to a private range or an in-cluster Service** beyond
+  Gitea — that hands it to every PR author. Re-run the probe in Verify after any change.
+- **`.gitea/workflows/` must always exist** — when it is missing, Gitea falls back to
+  `.github/workflows/` and runs the GitHub image builds too.
+- **Never add a `paths:` filter to a required workflow** — PRs outside the paths never
+  get the status and cannot be merged.
+- **kubeconform's `-summary` JSON is `{resources, summary}`** — read `.resources[]`; a
+  list-shaped jq fails and counts 0 errors next to a red verdict.
+- **A non-manifest YAML under `kubernetes/` needs an `-ignore-filename-pattern`** in
+  `manifest-scan.yml` (Hermes's `config/config.yaml` is one), or every PR fails with
+  `missing 'kind' key`.
+- **Gitea's issue-comments endpoint has no paging** — one GET returns all comments; a
+  page loop never ends once a PR has a comment.
+- **Download Gitea release binaries from `dl.gitea.com`**, not gitea.com's release
+  pages, which reset connections from GitHub's hosted runners.
+- **Re-register the runner** by deleting `/data/.runner` (or the PVC) and restarting
+  the pod with a fresh token sealed; reset the registration token in the repo's
+  Settings → Actions → Runners afterwards.
+
+## Verify
+
+```bash
+mise exec -- kubectl -n gitea-runner logs deploy/gitea-runner -c runner | grep 'declare successfully'
+gt run list -R lucid-void/homelab -L 5
+# egress from the runner's own network identity: first two must fail, last two answer
+mise exec -- kubectl -n gitea-runner exec deploy/gitea-runner -c runner -- bash -c '
+  for u in https://kubernetes.default.svc http://172.16.20.2:5000 https://github.com \
+           http://gitea-http.gitea.svc.cluster.local:3000; do
+    curl -sk -o /dev/null --max-time 5 "$u" && echo "open    $u" || echo "blocked $u"; done'
+```

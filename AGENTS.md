@@ -83,6 +83,7 @@ large file whole (`design/runbook.md` above all).
 - Trivy, Falco, kubent, kube-linter, k8s-cleaner: security-tooling.md
 - pinning an image tag, lscr tags, Renovate regexes, the image-scan CI gate: images.md
 - self-hosted Renovate, its Gitea account and tokens, its CronJob: renovate.md
+- Gitea Actions, the gitea-runner, the PR checks in `.gitea/workflows/`: gitea-actions.md
 - Keycloak, SSO, OIDC clients, realm, client roles: keycloak.md
 - Gitea, the primary repo, its push mirror to GitHub: gitea.md
 - FreshRSS, or Paperless (OIDC and the app itself): oidc-apps.md

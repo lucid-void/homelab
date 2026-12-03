@@ -14,6 +14,11 @@ by pushing branches and opening PRs as the `hermes` user. The owner merges every
 has no GitHub credentials. The homelab repo itself lives on Gitea now and reaches GitHub
 only through Gitea's push mirror of `main` (`design/decisions/gitea.md`), so a Hermes
 branch never leaves Gitea, but **a merged Hermes PR is public within seconds**.
+A Hermes PR on `homelab` also runs its own workflow files on the Gitea Actions runner,
+so Hermes can run commands there by editing `.gitea/workflows/` in a branch; the runner is
+boxed for exactly that (unprivileged, no cluster credentials, egress only to Gitea and the
+public internet, `design/decisions/gitea-actions.md`), and branch protection keeps the
+job token from approving or merging.
 GitHub access was designed (a machine-account PAT, a `main` ruleset and a domain tripwire
 workflow, see the spec) and dropped before deploy.
 

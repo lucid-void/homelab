@@ -5,11 +5,6 @@ topic rather than reading it whole; owner-only items are at the top.
 
 ## Planned
 
-- **Run the PR checks on Gitea.** `manifest-scan` and the `image-scan` gate only run on
-  GitHub PRs, and PRs now open on Gitea, so merges are unchecked. Needs an `act_runner`
-  deployment and the two workflows ported; the image builds stay on GitHub Actions (they
-  trigger on pushes to the mirrored `main`).
-
 - **CRITICAL — needs the owner. Put the recovery keys somewhere that survives losing the rack.**
   The Sealed Secrets controller key backup and the SOPS age key copy both sit on the Synology
   (`/volume2/backups/keys/`); the only other copies are `recovery.key` on the workstation and a

@@ -479,15 +479,14 @@ kubectl get pods -n myapp --watch
 
 ## Drift Detection and Validation
 
-CI runs on **GitHub** PRs touching `kubernetes/**`. PRs now open on Gitea, which has no
-Actions runner yet, so for now neither gate runs before a merge; porting both is in
-`design/TODO.md`.
+CI runs on every Gitea PR, on the in-cluster runner (`design/decisions/gitea-actions.md`);
+both verdicts are required checks on `main`:
 
 - **kubeconform** — validates manifests against Kubernetes JSON schemas
 - **kube-linter** — static analysis; delta gate (new violations only fail the PR)
 
-Workflow: `.github/workflows/manifest-scan.yml`
-Required status check: `Manifest Scan Passed`
+Workflow: `.gitea/workflows/manifest-scan.yml`
+Required status check: `Manifest Scan / Manifest Scan Passed (pull_request)`
 
 #### kube-linter scope and config
 

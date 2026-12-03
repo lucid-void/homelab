@@ -1,6 +1,6 @@
 # Image pinning
 
-**Read before editing:** `.github/renovate.json` (read-only — do not modify it here), `.github/workflows/image-scan.yml`, `.github/scripts/`, any manifest carrying an image tag
+**Read before editing:** `.github/renovate.json` (read-only — do not modify it here), `.gitea/workflows/image-scan.yml`, `.github/scripts/`, any manifest carrying an image tag
 
 ## Current state
 
@@ -104,10 +104,11 @@ silence as "already current".
 
 ## Image vulnerability scanning (CI)
 
-`.github/workflows/image-scan.yml` scans every container image a PR changes, so
-Renovate bumps carry a CVE diff. Required status check: `Image Scans Passed`. It runs on
-GitHub PRs only; PRs moved to Gitea, which has no Actions runner yet, so the gate is not
-enforced until it is ported (`design/TODO.md`).
+`.gitea/workflows/image-scan.yml` scans every container image a PR changes, so
+Renovate bumps carry a CVE diff. It runs on Gitea Actions (`design/decisions/gitea-actions.md`);
+required status check: `Image Security Scan / Image Scans Passed (pull_request)`.
+osv-scanner reads a tarball that `crane` pulls (the runner has no Docker), and the
+comment is posted by `.github/scripts/gitea_comment.py`.
 
 **Gate:** with a baseline (a tag bump), a PR fails only if the *net* Critical or
 High count **increases**. An upgrade that introduces some CVEs while fixing more
