@@ -1,0 +1,92 @@
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: gitea-runner
+  namespace: gitea-runner
+  annotations:
+    reloader.stakater.com/auto: "true"
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: gitea-runner
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: gitea-runner
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+        # Registers once, when /data/.runner is missing. Only this container
+        # mounts the registration token, so job processes in the runner
+        # container never see it.
+        - name: register
+          image: ghcr.io/lucid-void/gitea-runner:v1.0.0
+          command: ["/bin/bash", "-c"]
+          args:
+            - |
+              set -euo pipefail
+              if [ -s /data/.runner ]; then echo "already registered"; exit 0; fi
+              exec gitea-runner --config /etc/gitea-runner/config.yaml register \
+                --no-interactive \
+                --instance http://gitea-http.gitea.svc.cluster.local:3000 \
+                --name gitea-runner \
+                --token-file /secrets/registration-token
+          securityContext: &containerSecurity
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - { name: config, mountPath: /etc/gitea-runner, readOnly: true }
+            - { name: data, mountPath: /data }
+            - { name: registration, mountPath: /secrets, readOnly: true }
+          resources:
+            requests: { cpu: 10m, memory: 32Mi }
+            limits: { memory: 128Mi }
+      containers:
+        - name: runner
+          image: ghcr.io/lucid-void/gitea-runner:v1.0.0
+          args: ["--config", "/etc/gitea-runner/config.yaml", "daemon"]
+          securityContext: *containerSecurity
+          volumeMounts:
+            - { name: config, mountPath: /etc/gitea-runner, readOnly: true }
+            - { name: data, mountPath: /data }
+            - { name: work, mountPath: /work }
+            - { name: tmp, mountPath: /tmp }
+            - { name: cache, mountPath: /home/runner/.cache }
+          resources:
+            # Two jobs at once; an image-scan leg holds whole images in memory.
+            requests: { cpu: 500m, memory: 1Gi }
+            limits: { memory: 6Gi }
+      volumes:
+        - name: config
+          configMap:
+            name: gitea-runner-config
+        - name: data
+          persistentVolumeClaim:
+            claimName: gitea-runner-data
+        - name: registration
+          secret:
+            secretName: gitea-runner-secret
+            items:
+              - key: GITEA_RUNNER_REGISTRATION_TOKEN
+                path: registration-token
+        # Job workspaces and scratch: image scans pull whole images, four per pair.
+        - name: work
+          emptyDir: { sizeLimit: 20Gi }
+        - name: tmp
+          emptyDir: { sizeLimit: 2Gi }
+        - name: cache
+          emptyDir: { sizeLimit: 2Gi }

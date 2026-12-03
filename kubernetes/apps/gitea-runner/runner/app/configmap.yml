@@ -1,0 +1,24 @@
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: gitea-runner-config
+  namespace: gitea-runner
+data:
+  config.yaml: |
+    log:
+      level: info
+    runner:
+      # The registration (runner id + its token); on the PVC so a restart
+      # does not register a second runner.
+      file: /data/.runner
+      capacity: 2
+      timeout: 1h
+      # Host mode only: jobs run as processes in this pod. Never a docker://
+      # label: there is no daemon, and adding one means a privileged pod.
+      labels:
+        - "ubuntu-latest:host"
+    cache:
+      enabled: false
+    host:
+      workdir_parent: /work

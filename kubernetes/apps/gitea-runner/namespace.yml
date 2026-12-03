@@ -1,0 +1,13 @@
+---
+# The Gitea Actions runner for the PR checks. A pull request's checks run that
+# PR's own workflow files, so anyone who can open a PR (Hermes included) can run
+# any command here: the pod is unprivileged, holds no cluster credentials, and
+# its CiliumNetworkPolicy reaches only Gitea and the public internet.
+# Pod Security `restricted` enforces the unprivileged part.
+# See design/decisions/gitea-actions.md.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: gitea-runner
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
