@@ -190,9 +190,11 @@ This is a **ceiling, not a cleanup** — it prunes only once a node crosses 70%.
 kubectl get --raw "/api/v1/nodes/<node>/proxy/configz" | jq .kubeletconfig.imageGCHighThresholdPercent
 ```
 
-Two consumers, for two different reasons:
+Three kinds of consumer, for different reasons:
 
 - **Plex config** — SQLite WAL locking errors occur over NFS.
+- **CrossWatch** (`crosswatch-data`) — the same SQLite locking problem; it has no Postgres
+  backend. Backed up by `media-config-backup`, which follows the PV's node affinity.
 - **Minecraft worlds** (`matcha-data`, `vanilla-data`) — random small I/O that a blocked
   tick loop turns into a TPS drop. The Synology is also HDD-backed and simultaneously
   serving the media stack, so seek contention with a Plex scan or a SAB download would

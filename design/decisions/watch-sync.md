@@ -41,7 +41,11 @@ sync in this design — there is no Trakt leg and no chain.
 
 `bjw-s/app-template` HelmRelease, `replicas: 1`, `strategy: Recreate` (the RWO config
 PVC holds a single JSON document that two replicas would interleave writes into and
-corrupt). Config on an `nfs-client` PVC (`crosswatch-config`, 2Gi). Web UI on container
+corrupt). Config on an `openebs-hostpath` PVC (`crosswatch-data`, 2Gi), not NFS: its
+runtime and event databases are SQLite with no Postgres backend, and over NFS they hit
+`database is locked` (CrossWatch also warns about nfs4 in its UI). The old NFS claim
+`crosswatch-config` and the `migrate` initContainer that copied it across are kept only
+until the move is verified. Web UI on container
 port 8787, exposed at `https://crosswatch.<domain>` via `HTTPRoute`, behind Keycloak
 OIDC (client `crosswatch`, admin-only: the login gate requires the `admin` role, granted by
 `/crosswatch/admin` — see `kubernetes/apps/keycloak/entitlements/app/entitlements.conf`).
@@ -152,14 +156,19 @@ the watchlist Plex maintains for that account.
 - **Never rely on `optional: true` on CrossWatch's `envFrom`** — chart 3.7.3 strips it
   silently; the HelmRelease carries a comment noting this rather than the flag.
 
-## Credentials — currently incomplete
+## Credentials
 
 **CrossWatch provider logins** (Plex, Jellyfin) are entered once through the CrossWatch
 UI and persisted encrypted in `config.json`, using `crosswatch-config-key`
 (`CW_CONFIG_KEY`, an env var from a SealedSecret) as the encryption key. **Losing that
 key means re-entering every provider login** — the ciphertext on the PVC is unrecoverable
-without it. This has not been done yet; no provider is logged in, and the Plex ↔
-Jellyfin sync pair has not been created in the UI either.
+without it.
+
+**A revoked Plex token reads as a 401 from Plex, not as a CrossWatch error.** The log
+shows `pms_connect_failed ... (401) unauthorized` and `PLEX:health ... status=auth_failed`
+every run while Jellyfin stays `ok=True`; Plex's own log shows the request as
+`Signed-in Token ()` and `authenticating user as guest`, meaning the token maps to no
+account. Plex is fine; re-link the Plex account in Settings → Connections.
 
 ## Migrating Trakt history
 

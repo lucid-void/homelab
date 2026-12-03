@@ -1,4 +1,33 @@
 ---
+# CrossWatch state on local disk, not NFS. Its runtime and event databases under
+# `.cw_databases/` are SQLite (hardcoded, there is no Postgres backend), and SQLite
+# over NFS depends on the server honouring byte-range locks: on the Synology it
+# produced `database is locked` errors and CrossWatch itself warns to move /config
+# off nfs4.
+#
+# openebs-hostpath pins CrossWatch to the node it first binds on. Acceptable for
+# the same reason as Plex and the Minecraft worlds: all three control planes are
+# VMs on the same Proxmox host, so no availability is given up. It is backed up
+# nightly by media-config-backup, whose job inherits this PV's node affinity.
+#
+# openebs-hostpath does not enforce or expand capacity; the request is advisory.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: crosswatch-data
+  namespace: media
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: openebs-hostpath
+  resources:
+    requests:
+      storage: 2Gi
+---
+# The previous NFS volume. Kept only as the source of the one-time `migrate`
+# initContainer copy in helmrelease.yml; drop both once crosswatch-data is
+# verified. The PV is Retain, so removing this claim leaves the data on the
+# Synology.
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:

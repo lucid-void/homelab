@@ -25,7 +25,10 @@ spec:
           serviceAccountName: media-config-backup
           restartPolicy: Never
           # No podAffinity: the ten apps run on different nodes. The nfs-client CSI driver has
-          # attachRequired: false, so an RWO claim is not pinned to one node.
+          # attachRequired: false, so an RWO claim is not pinned to one node. crosswatch-data
+          # is openebs-hostpath, so its PV's nodeAffinity places this job on CrossWatch's
+          # node; podAffinity would also make the job unschedulable whenever CrossWatch is
+          # already at 0 replicas (design/decisions/backups.md).
           securityContext:
             runAsNonRoot: true
             runAsUser: 2202
@@ -34,7 +37,7 @@ spec:
           volumes:
             - name: crosswatch-config
               persistentVolumeClaim:
-                claimName: crosswatch-config
+                claimName: crosswatch-data
                 readOnly: true
             - name: kavita-config
               persistentVolumeClaim:

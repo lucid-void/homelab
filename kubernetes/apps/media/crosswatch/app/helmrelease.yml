@@ -25,9 +25,31 @@ spec:
     controllers:
       app:
         replicas: 1
-        # config.json is a single SQLite-adjacent JSON document on an RWO NFS
-        # volume; two replicas would interleave writes and lose pair definitions.
+        # config.json is a single JSON document and the databases are SQLite on
+        # an RWO hostpath volume; two replicas would interleave writes and lose
+        # pair definitions.
         strategy: Recreate
+        initContainers:
+          # One-time copy of the old NFS /config into the hostpath volume.
+          # Recreate means the old pod has stopped before this runs, so the
+          # SQLite files are quiescent. The marker is written only after a
+          # complete copy, so an interrupted copy is redone on the next start;
+          # once it exists this is a no-op.
+          migrate:
+            image:
+              repository: ghcr.io/cenodude/crosswatch
+              tag: "0.16.0"  # keep equal to the app container tag below
+            command:
+              - /bin/sh
+              - -c
+              - |
+                set -eu
+                if [ -e /config/.migrated-from-nfs ]; then
+                  echo "already migrated"; exit 0
+                fi
+                cp -a /legacy/. /config/
+                touch /config/.migrated-from-nfs
+                echo "migrated"
         pod:
           securityContext:
             runAsUser: 2202
@@ -87,6 +109,15 @@ spec:
 
     persistence:
       config:
-        existingClaim: crosswatch-config
+        existingClaim: crosswatch-data
         globalMounts:
           - path: /config
+      # Old NFS volume, mounted read-only into the migrate initContainer only.
+      # Remove together with that initContainer once the move is verified.
+      legacy-config:
+        existingClaim: crosswatch-config
+        advancedMounts:
+          app:
+            migrate:
+              - path: /legacy
+                readOnly: true
