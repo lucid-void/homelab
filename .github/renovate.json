@@ -66,7 +66,7 @@
     },
     {
       "customType": "regex",
-      "description": "pgvector version in the postgres-cnpg-immich image. Built from source via a pinned tarball, so no manager sees it — without this it silently never updates. The Dockerfile ARG default and the workflow env are two sources of truth and must move together, hence both files.",
+      "description": "pgvector version in the postgres-cnpg-immich image. Built from source via a pinned tarball, so no manager sees it — without this it silently never updates. The Dockerfile ARG default and the workflow env are two sources of truth and must move together, hence both files. pgvector publishes git tags only, no GitHub releases, so the datasource is github-tags; github-releases finds nothing.",
       "managerFilePatterns": [
         "/^kubernetes/images/postgres-cnpg-immich/Dockerfile$/",
         "/^\\.github/workflows/postgres-cnpg-immich\\.yml$/"
@@ -75,7 +75,7 @@
         "PGVECTOR_VERSION[:=]\\s*[\"']?(?<currentValue>[0-9][^\"'\\s]*)[\"']?"
       ],
       "depNameTemplate": "pgvector/pgvector",
-      "datasourceTemplate": "github-releases",
+      "datasourceTemplate": "github-tags",
       "extractVersionTemplate": "^v(?<version>.*)$"
     },
     {
