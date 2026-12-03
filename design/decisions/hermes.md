@@ -1,17 +1,27 @@
 # Hermes Agent
 
 **Read before editing:** `kubernetes/apps/hermes/`, `kubernetes/apps/agent-sandbox/`,
-`kubernetes/images/hermes-sandbox/`, `.github/workflows/hermes-sandbox.yml`
+`kubernetes/images/hermes-sandbox/`, `kubernetes/images/hermes-agent/`,
+`.github/workflows/hermes-sandbox.yml`, `.github/workflows/hermes-agent.yml`
 
 **Contents:** Current state · Owner setup · Rules · Verify
 
 ## Current state
 
-[Hermes Agent](https://hermes-agent.nousresearch.com) (Nous Research) runs as a Telegram
-gateway in namespace `hermes`. The owner talks to it on a **dedicated** bot (not the
-alerts bot). It keeps memory, runs cron jobs, and writes code in **Gitea repos only**,
-by pushing branches and opening PRs as the `hermes` user. The owner merges every PR. It
-has no GitHub credentials. The homelab repo itself lives on Gitea now and reaches GitHub
+[Hermes Agent](https://hermes-agent.nousresearch.com) (Nous Research) runs in namespace
+`hermes` with two jobs (owner decision, 2026-12-03, spec
+`docs/superpowers/specs/2026-12-03-hermes-cluster-operator-design.md`):
+
+- **Telegram** (a **dedicated** bot, not the alerts bot): the owner's long-context
+  personal assistant on the default model (Nemotron free via LiteLLM). No cluster access.
+- **Desktop app / `hermes.<domain>`**: the **cluster operator**, on Claude. It reads the
+  cluster through the Kubernetes, Flux and VictoriaMetrics MCP servers, takes short-lived
+  actions (restart, scale, delete a pod or Job, reconcile/suspend/resume Flux), and lands
+  every lasting change as a reviewed PR on `lucid-void/homelab`. It never touches Talos.
+
+It keeps memory, runs cron jobs, and writes code in **Gitea repos only**, by pushing
+branches and opening PRs as the `hermes` user. The owner merges every PR. It has no
+GitHub credentials. The homelab repo itself lives on Gitea now and reaches GitHub
 only through Gitea's push mirror of `main` (`design/decisions/gitea.md`), so a Hermes
 branch never leaves Gitea, but **a merged Hermes PR is public within seconds**.
 A Hermes PR on `homelab` also runs its own workflow files on the Gitea Actions runner,
@@ -22,14 +32,30 @@ job token from approving or merging.
 GitHub access was designed (a machine-account PAT, a `main` ruleset and a domain tripwire
 workflow, see the spec) and dropped before deploy.
 
-Four pods, split so that the one running commands holds nothing worth stealing:
+Seven pods, split so that the one running commands holds nothing worth stealing and the
+ones holding cluster power run no agent code:
 
 | Pod | Holds | Reaches |
 |---|---|---|
-| `hermes` (gateway + desktop backend, app-template) | Telegram token, LiteLLM key, Gitea token, sandbox SSH client key, dashboard login | DNS, LiteLLM `:4000`, gitea-mcp `:8080`, SearXNG `:8080`, sandbox `:2222`, `api.telegram.org:443`, Nous Portal `:443` (`portal`, `inference-api`, `welcome-api`.nousresearch.com); ingress `:9119` from the Gateway only |
-| `hermes-sandbox` (`Sandbox` CR, agent-sandbox) | `hermes` Gitea token (git credential store), SSH host key | DNS, Gitea `:3000`, HTTPS by FQDN to public download hosts: GitHub, PyPI, npm, Go proxy, mise/toolchain hosts |
+| `hermes` (gateway + desktop backend, app-template, image `ghcr.io/lucid-void/hermes-agent`) | Telegram token, LiteLLM key, Gitea token, sandbox SSH client key, dashboard login, Claude Code OAuth token | DNS, LiteLLM `:4000`, the four in-cluster MCP pods `:8080`, SearXNG `:8080`, sandbox `:2222`, `api.telegram.org`, `api.anthropic.com`, `mcp.context7.com`, Nous Portal (`portal`, `inference-api`, `welcome-api`.nousresearch.com), all `:443`; ingress `:9119` from the Gateway only |
+| `hermes-sandbox` (`Sandbox` CR, agent-sandbox) | `hermes` Gitea token (git credential store), SSH host key | everything (`world`: internet and LAN; `cluster`: pods and Services) **except** the Kubernetes API and the Talos API (`egressDeny` on `:6443`, `:50000`, `:50001` to nodes, the API server and `172.16.20.10-.14`) |
 | `gitea-mcp` (app-template) | nothing — HTTP mode passes the caller's bearer through to Gitea | DNS, Gitea `:3000` |
+| `kubernetes-mcp` (app-template, kubernetes-mcp-server) | SA token `kubernetes-mcp` → ClusterRole `hermes-operator` | DNS, kube-apiserver |
+| `flux-mcp` (app-template, flux-operator-mcp) | SA token `flux-mcp` → ClusterRole `hermes-operator` | DNS, kube-apiserver |
+| `victoriametrics-mcp` (app-template, mcp-victoriametrics) | nothing | DNS, vmsingle `:8428` (it proxies alerts and rules to vmalert) |
 | `searxng` (app-template) | its own cookie-signing key only | DNS, public internet `:80`/`:443` with private ranges (LAN, pod/service CIDRs) excluded; ingress `:8080` from Hermes only |
+
+- **Cluster access** is the MCP servers only, never the sandbox. ClusterRole
+  `hermes-operator` (`kubernetes/apps/hermes/kubernetes-mcp/app/rbac.yml`) reads every API
+  group **except Secrets** (no verb at all) and may: delete pods and Jobs, evict pods,
+  patch apps workloads and their `/scale`, patch Flux objects. Admission policy
+  `hermes-operator-writes` holds those patches to restart/scale (`spec.replicas`, pod
+  template annotations) and suspend/reconcile (`spec.suspend`, metadata). No exec, no
+  port-forward, no Job create, no RBAC writes, no deletes of namespaces, PVs, PVCs or CNPG
+  clusters. Lasting change is git.
+- **Per channel:** `platform_toolsets` in `config.yaml`. Naming MCP servers there makes
+  the list an allowlist: `cli` (the dashboard and Hermes Desktop) gets kubernetes, flux,
+  victoriametrics, Context7 and gitea; `telegram` and `cron` get gitea and Context7 only.
 
 - **Model:** `model.provider: custom` → LiteLLM `/v1`, model name **`hermes`**, an alias
   in LiteLLM's config pinned to an OpenRouter `<vendor>/<model>:free` id (zero price, so
@@ -47,6 +73,18 @@ Four pods, split so that the one running commands holds nothing worth stealing:
   falls back to 256,000 (measured); set `model.context_length` once the model is chosen.
   Hermes refuses any model under 64,000 (`MINIMUM_CONTEXT_LENGTH`, enforced at startup),
   which is why the local CPU Qwen at 32K cannot drive it.
+- **Claude (desktop sessions):** Nous's official **Claude Subscription plugin**
+  (`claude-subscription-directsdk-experimental`) runs each turn through the real Claude
+  Code CLI on the owner's Pro/Max plan, as a bare model client. Its native tools, skills
+  and CLAUDE.md are disabled, so every tool call still goes through Hermes and the
+  sandbox. Both the CLI and the plugin are baked into `kubernetes/images/hermes-agent/`
+  (pinned version, pinned plugin sha). The `config` initContainer copies the plugin into
+  `/opt/data/plugins` on every start. Auth is `CLAUDE_CODE_OAUTH_TOKEN` from
+  `hermes-claude-secret` (`seal-secrets.sh claude`). Plugin settings in `config.yaml`:
+  `max_concurrent: 2` (about 250 MB per Claude Code process, sized into the 3Gi limit) and
+  `extra_usage: stop` (never bill paid extra usage). Hermes has no per-channel default
+  model, so pick the Claude provider in the desktop app's model picker; a chat keeps its
+  pick.
 - **Desktop app:** `HERMES_DASHBOARD=1` makes the image's s6 `dashboard` service run
   `hermes dashboard` on `:9119` beside the Telegram gateway, same `/opt/data`, same
   sandbox. It is what Hermes Desktop's *Remote gateway* talks to (REST plus the `/api/ws`
@@ -70,19 +108,45 @@ Four pods, split so that the one running commands holds nothing worth stealing:
   `Sandbox`'s headless Service). Shell commands, file tools **and `execute_code` scripts**
   all run there (checked in v0.23.4's `code_execution_tool.py`). The sandbox image is
   Debian slim with a **non-root sshd** on 2222 (key-only, `AllowUsers agent`, no
-  forwarding), git, mise, Python, Node; read-only root, all capabilities dropped.
-- **Approvals:** `mode: manual`, `approvers: []` (requester + admins; the allowlist admits
-  only the owner), `cron_mode: approve` (owner: a job they scheduled is pre-approved),
-  plus an `approvals.deny` glob list that applies in every mode. Memory writes are
-  automatic; **skill** writes need approval.
+  forwarding), git, mise, Python, Node, and pinned kubectl, flux, helm, kubeseal,
+  kubeconform and kustomize for offline repo work (render, validate, seal); read-only
+  root, all capabilities dropped, no cluster token.
+- **Approvals:** no prompts for normal work (owner decision). The mechanism:
+  - `mode: manual` stays, because `mode: off` (and `/yolo`) bypasses **plugin** approval
+    rules too (`tools/approval.py` `_run_approval_gate`), which would kill the LAN rule.
+  - Every built-in dangerous pattern is pre-approved instead: the `config`
+    initContainer appends a `command_allowlist` of every `DANGEROUS_PATTERNS`
+    description, read from the image (`config/render_allowlist.py`), to
+    `/opt/data/config.yaml`. Pattern keys match whole commands, pipes and chains
+    included; command-text globs would not.
+  - The `lan-approval` plugin (`config/lan-approval/`, a `pre_tool_call` hook) scans
+    every string in a tool call's arguments. A `172.16.20.x` address asks the owner, with
+    an "always" grain per address. In cron it **blocks** instead, because
+    `cron_mode: approve` would otherwise wave it through. A hostname that resolves to
+    the LAN does not match; the owner accepted that.
+  - What still prompts: that LAN rule, a command Hermes's scanner could not fully read,
+    and skill writes. Hardline floors (`rm -rf /` and the like) and the short
+    `approvals.deny` list (Talos, metadata IP, force/mirror/delete pushes, pushes to
+    `main`) block in every mode.
+  - `approvers: []` (the Telegram allowlist admits only the owner). Memory writes are
+    automatic.
 - **Config is rendered from git on every start:** the `config` initContainer installs
   `config/config.yaml` into `/opt/data`, so `/model`,
   "Always Approve" and `hermes config set` are lost on restart — edit the file in git.
-  It installs `config/SOUL.md` the same way: the stock Nous persona plus where the repos
+  It installs `config/SOUL.md` the same way: the stock Nous persona, where the repos
   live (Gitea, clone into `/home/agent/<repo>` over the in-cluster URL, PRs through the
-  Gitea tools, no domain in `homelab`). Without it the agent never clones anything —
-  nothing is pre-cloned in the sandbox — and small models answer "no repo found".
-  Edit it in git; a change made from the app is lost on restart.
+  Gitea tools, no domain in `homelab`), and the operator workflow:
+  1. look at live state first;
+  2. take short-lived actions only through MCP;
+  3. land every lasting change as a branch;
+  4. have a reviewer subagent check it against `AGENTS.md` and the routed design file;
+  5. open a PR the owner merges;
+  6. watch the reconcile.
+
+  Design questions go to the owner before any code is written. No secret material, and
+  no cluster work from Telegram. Without SOUL.md the agent never clones anything (nothing
+  is pre-cloned in the sandbox), and small models answer "no repo found". Edit it in git;
+  a change made from the app is lost on restart.
 - **State:** `hermes-data` PVC (`nfs-client`) at `/opt/data`: memories, `state.db`
   (journal mode pinned `delete` for NFS), sessions, cron jobs, skills.
 - **Server-side gates (configured by hand, the real enforcement):** the `hermes` Gitea
@@ -122,7 +186,13 @@ Done by hand, once, before the first deploy. Everything sealed goes through
 5. **Image:** push `.github/workflows/hermes-sandbox.yml` yourself (agent sessions have
    no `workflow` scope), run the image build, and make the
    `ghcr.io/lucid-void/hermes-sandbox` package **public** (new GHCR packages start
-   private and the cluster has no pull secret).
+   private and the cluster has no pull secret). Do the same for
+   `.github/workflows/hermes-agent.yml` and the `ghcr.io/lucid-void/hermes-agent` package.
+6. **Claude:** on your own machine, `claude setup-token` (Pro/Max login), then
+   `kubernetes/apps/hermes/seal-secrets.sh claude` and paste the token; commit
+   `hermes-claude-sealed.yml`. It writes only that file. The gateway does not start
+   without it (app-template strips `optional`). In the desktop app, pick the *Claude
+   Subscription DirectSDK* provider for operator chats.
 
 ## Rules
 
@@ -148,27 +218,50 @@ Done by hand, once, before the first deploy. Everything sealed goes through
 - **A `Sandbox` podTemplate change does not roll the pod** — after bumping the sandbox
   image, delete the pod (`kubectl -n hermes delete pod hermes-sandbox`); the controller
   recreates it and the `home` PVC survives.
+- **A Hermes bump is an image rebuild** — the gateway runs
+  `ghcr.io/lucid-void/hermes-agent`, not `nousresearch/hermes-agent`. Bump
+  `HERMES_VERSION` in `kubernetes/images/hermes-agent/Dockerfile` and `IMAGE_VERSION` in
+  `.github/workflows/hermes-agent.yml`, merge, wait for the build, then bump the tag in
+  the HelmRelease. Re-check the plugin's `requires_hermes` and the Claude Code version
+  floor for the model aliases (README) at the same time.
 - **On a Hermes image bump, copy `_config_version`** — boot the new image once, read
   `_config_version` from `/opt/data/config.yaml`, put it in `config/config.yaml`; otherwise
   Hermes migrates (rewrites) the rendered file on every boot.
+- **Never set `approvals.mode: off`, and never toggle "Approvals: off" or `/yolo` in the
+  app** — that bypasses plugin approval rules, and with them the LAN rule. "No prompts"
+  comes from the rendered `command_allowlist`.
+- **Never put `command_allowlist` in git's `config.yaml`** — the initContainer appends it;
+  a second key makes the rendered YAML invalid or one silently wins.
+- **Never give the sandbox a cluster token** — Telegram and cron share it, and its egress
+  is open. Cluster access stays with the MCP pods, scoped to `cli` by `platform_toolsets`.
+- **Never grant `hermes-operator` exec, port-forward, Job create or Secret reads** — exec
+  into a Flux or sealed-secrets controller pod reads a cluster-admin token or the sealing
+  key; a Job may run as any service account in its namespace. Widening a patch rule
+  means widening `hermes-operator-writes` deliberately, too.
+- **A new CRD API group is invisible to Hermes until it is added to `hermes-operator`** —
+  the read rule lists groups one by one, because `apiGroups: ["*"]` would include core
+  Secrets.
+- **A new cluster MCP server goes into `platform_toolsets.cli` only** — a server not
+  named in any channel's list would be offered to every channel. Each one runs in its own
+  pod with its own NetworkPolicy, never as a stdio subprocess of the gateway.
 - **Rotating the sandbox host key breaks the gateway's `known_hosts`** — Hermes uses
   `StrictHostKeyChecking=accept-new` with `~/.ssh/known_hosts` on `hermes-data`. After
   re-running `seal-secrets.sh`, delete `/opt/data/.ssh/known_hosts` in the gateway pod.
 - **"Unrelated to the task" is not enforced for cron jobs** — Hermes's `cron_mode` is
-  binary. The stand-ins are: the deny list, each job's prompt stating its scope, every
-  job delivering to Telegram, and the network and branch limits. A job reading
-  untrusted input (feeds, issues, pages) can be prompt-injected into an auto-approved
-  command inside the sandbox; a `pre_tool_call` plugin is the escalation if that bites.
-- **A new download host for the sandbox goes into its CiliumNetworkPolicy** — not
-  `toEntities: world`. `toFQDNs` needs the `dns` rule with `matchPattern: "*"` on the
-  DNS egress entry, or every FQDN rule silently matches nothing.
+  binary. The stand-ins are each job's prompt stating its scope, every job delivering to
+  Telegram, no cluster tools in cron, lan-approval blocking LAN addresses, and branch
+  protection. A job reading untrusted input (feeds, issues, pages) can be
+  prompt-injected into any command inside the sandbox, which now has open egress.
+- **The sandbox's network is open by owner decision** — `world` and `cluster`, with only
+  the Kubernetes and Talos APIs denied. Keep the `egressDeny` entries: they are what
+  keeps Talos out of reach.
 - **gitea-mcp needs `command: ["/app/gitea-mcp"]`** — the image sets only `CMD`, no
   `ENTRYPOINT`, so `args` alone replace the binary and the pod fails with
   `exec: "-t": executable file not found`.
 - **Hermes parks an MCP server it cannot reach at boot** — `failed initial connection
   after 3 attempts, parking` in `/opt/data/logs/errors.log`, and the Gitea tools stay
   missing until the gateway restarts (`kubectl -n hermes rollout restart deploy/hermes`).
-  Expect it on a cold start, when gitea-mcp comes up after Hermes.
+  Expect it on a cold start, when an MCP pod comes up after Hermes.
 - **`TERMINAL_CWD does not exist: /home/agent` in the gateway log is harmless** — Hermes
   checks the path on its own filesystem; with the SSH backend commands still run in
   `/home/agent` on the sandbox.
@@ -186,16 +279,32 @@ kubectl -n hermes logs deploy/hermes | grep -E "telegram|Gateway"
 kubectl -n hermes get cnp
 # desktop backend: gated, password provider offered
 curl -s https://hermes.<domain>/api/status | jq '.auth_required, .auth_providers'
-# the sandbox: Ready, and no route to the API server, the NAS or the internet at large
+# the sandbox: Ready; internet and LAN open; Kubernetes and Talos APIs closed
 kubectl -n hermes get sandbox hermes-sandbox
-kubectl -n hermes exec hermes-sandbox -- sh -c 'curl -sm5 https://kubernetes.default.svc || echo blocked'
-kubectl -n hermes exec hermes-sandbox -- sh -c 'curl -sm5 http://172.16.20.2 || echo blocked'
-kubectl -n hermes exec hermes-sandbox -- sh -c 'curl -sm5 https://example.com || echo blocked'
+kubectl -n hermes exec hermes-sandbox -- sh -c 'curl -sm5 -o /dev/null -w "%{http_code}\n" https://example.com'
+kubectl -n hermes exec hermes-sandbox -- sh -c 'curl -sm5 -o /dev/null -w "%{http_code}\n" http://172.16.20.2:5000'
+kubectl -n hermes exec hermes-sandbox -- sh -c 'curl -sm5 -k https://172.16.20.10:6443 || echo blocked'
+kubectl -n hermes exec hermes-sandbox -- sh -c 'curl -sm5 -k https://172.16.20.11:50000 || echo blocked'
 kubectl -n hermes exec hermes-sandbox -- sh -c 'git ls-remote http://gitea-http.gitea.svc.cluster.local:3000/<owner>/<repo>.git HEAD'
+# the operator role: reads all but Secrets, no exec, no namespace deletes
+for v in "get secrets -A" "create pods/exec -n media" "delete namespace media" \
+         "create jobs -n flux-system" "patch deployments -n media" "get pods/log -n media"; do
+  echo "$v: $(kubectl auth can-i $v --as=system:serviceaccount:hermes:kubernetes-mcp)"
+done   # expect no, no, no, no, yes, yes
+# MCP pods up and connected; plugins loaded
+kubectl -n hermes get pods
+kubectl -n hermes exec deploy/hermes -c app -- grep -iE "mcp|plugin" /opt/data/logs/errors.log | tail
 ```
 
 Desktop app: Settings → Gateways → Remote gateway → `https://hermes.<domain>` → Sign in →
-Save and reconnect; **Test** must pass both the HTTP and the WebSocket leg.
+Save and reconnect; **Test** must pass both the HTTP and the WebSocket leg. Then, on the
+Claude provider:
+- "show failing pods" answers from the Kubernetes MCP;
+- "get secret X" is refused;
+- "restart <harmless deployment>" works, and "change its image" is refused by the
+  admission policy;
+- `curl http://172.16.20.2` asks for approval.
 
-In Telegram: a plain question gets an answer; a dangerous command (`rm -rf ~/x`) asks
-for approval and `no` denies it; asking it to push to a protected `main` in Gitea fails.
+In Telegram: a plain question gets an answer; asking about cluster pods finds no cluster
+tools; `rm -rf ~/x` runs without asking; asking it to push to a protected `main` in Gitea
+fails.

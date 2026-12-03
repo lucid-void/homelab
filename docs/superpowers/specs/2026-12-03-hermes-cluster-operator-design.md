@@ -276,3 +276,22 @@ Other rules for SOUL.md:
      reviewer verdict.
   2. The owner merges.
   3. Hermes reports the reconcile.
+
+## Changes during implementation
+
+Recorded so the spec and the build agree; `design/decisions/hermes.md` is authoritative.
+
+- **RBAC narrower than §2:** no `pods/exec`, no `pods/portforward`, no Job create. Exec
+  into a Flux or sealed-secrets controller reads a cluster-admin token or the sealing key,
+  and a Job may name any service account. A ValidatingAdmissionPolicy
+  (`hermes-operator-writes`) holds workload patches to replicas and pod-template
+  annotations, and Flux patches to `spec.suspend` and metadata.
+- **Approvals (§6):** `mode: off` also bypasses plugin rules, so the LAN rule would never
+  ask. Instead, `mode: manual` stays on and every built-in dangerous pattern is
+  pre-approved through a `command_allowlist` rendered from the image at start.
+- **Per-channel scoping (§1):** native `platform_toolsets` MCP allowlists (`cli` for
+  desktop). The fallback second deployment was not needed.
+- **Models (§5):** Hermes has no per-channel default model. Desktop chats pick the Claude
+  provider in the model picker and keep it. Built-in Claude Code tools are disabled by
+  the plugin itself.
+- **Telegram** keeps gitea-mcp as well as Context7, as before.
