@@ -83,6 +83,13 @@ Gitea and Gitea Actions for the PR checks are in `design/TODO.md`.
 
 - **Never remove the push mirror's `main` branch filter** — the repo is public and the
   domain private; an unfiltered mirror publishes every pushed branch the moment it lands.
+- **Never re-enable the *Merge commit* or *Squash* merge styles on `homelab`** — both
+  write a new commit message, which can carry a `Reviewed-on: https://gitea.<domain>/…`
+  trailer, and the push mirror publishes it to GitHub within seconds. Only *Rebase then
+  fast-forward* and *Fast-forward only* are allowed; they keep each commit's own message.
+- **Pull requests must stay enabled on `homelab`** — the repo came out of the pull-mirror
+  conversion with the PR unit off, and Renovate reports such a repo as `blocked` and
+  skips it (`design/decisions/renovate.md`).
 - **Never merge on GitHub or let anything open PRs there** — the next mirror sync
   force-pushes Gitea `main` over it.
 - **The push mirror PAT needs `Workflows: read and write`, not just Contents** — GitHub
