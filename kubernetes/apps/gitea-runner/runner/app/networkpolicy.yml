@@ -1,11 +1,11 @@
 ---
 # The runner's whole reachable world. A PR's checks run that PR's own workflow
 # files, so treat everything this pod can reach as reachable by any PR author,
-# Hermes included. No ingress. Egress: DNS; Gitea's HTTP port (runner API and
-# git); the shared Gateway on 443 (jobs clone via Gitea's public ROOT_URL); and
-# the public internet for tool downloads, GitHub and the image registries grype
+# Hermes included. No ingress. Egress: DNS; Gitea's HTTP port (runner API, and
+# git: jobs get the instance URL the runner registered with, the in-cluster
+# Service, so the Gateway is not needed); and the public internet for tool downloads, GitHub and the image registries grype
 # pulls from (too many to list by name). Private ranges are excluded, so no LAN
-# (Synology, Proxmox, nodes, LoadBalancer IPs), no kube-apiserver, no other
+# (Synology, Proxmox, nodes, the Gateway and other LoadBalancer IPs), no kube-apiserver, no other
 # Service. See design/decisions/gitea-actions.md.
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
@@ -33,20 +33,6 @@ spec:
       toPorts:
         - ports:
             - port: "3000"
-              protocol: TCP
-    # Gitea's ROOT_URL resolves to the Gateway VIP; Cilium hands that traffic
-    # to its Envoy, which policy sees as the `ingress` entity.
-    - toEntities:
-        - ingress
-      toPorts:
-        - ports:
-            - port: "443"
-              protocol: TCP
-    - toCIDR:
-        - 172.16.20.50/32
-      toPorts:
-        - ports:
-            - port: "443"
               protocol: TCP
     - toCIDRSet:
         - cidr: 0.0.0.0/0
