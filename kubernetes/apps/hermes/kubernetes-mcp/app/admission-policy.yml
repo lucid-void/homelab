@@ -31,7 +31,10 @@ spec:
           - notification.toolkit.fluxcd.io
         apiVersions: ["*"]
         operations: [UPDATE]
-        resources: ["*"]
+        # "*/*" = every resource and subresource (admission's "*" alone matches
+        # no subresources). RBAC grants no Flux subresource; this refuses them
+        # anyway (status writes are the controllers' alone).
+        resources: ["*/*"]
   matchConditions:
     - name: hermes-service-accounts
       expression: >-
@@ -49,6 +52,8 @@ spec:
           oldObject.spec.all(k, k in object.spec)
         )
       message: Hermes may only restart or scale a workload; anything else goes through git.
+    - expression: request.resource.group == 'apps' || request.subResource == ''
+      message: Hermes may not write a Flux object's status or other subresources.
     - expression: >-
         request.resource.group == 'apps' || !has(object.spec) || (
           object.spec.all(k, k == 'suspend' ||

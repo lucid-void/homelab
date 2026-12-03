@@ -116,13 +116,29 @@ rules:
     resources: [jobs]
     verbs: [delete]
   # Flux reconcile (requestedAt annotation) and suspend/resume (spec.suspend).
+  # Named resources, never "*": in RBAC "*" also matches subresources, and a
+  # patched `<source>/status` artifact URL makes a Flux controller fetch and
+  # apply anything as cluster-admin. ExternalArtifact is left out (no suspend).
   - apiGroups:
       - kustomize.toolkit.fluxcd.io
       - helm.toolkit.fluxcd.io
       - source.toolkit.fluxcd.io
       - image.toolkit.fluxcd.io
       - notification.toolkit.fluxcd.io
-    resources: ["*"]
+    resources:
+      - kustomizations
+      - helmreleases
+      - gitrepositories
+      - ocirepositories
+      - helmrepositories
+      - helmcharts
+      - buckets
+      - imagerepositories
+      - imagepolicies
+      - imageupdateautomations
+      - alerts
+      - providers
+      - receivers
     verbs: [patch]
 ---
 apiVersion: v1

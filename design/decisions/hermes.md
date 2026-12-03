@@ -56,6 +56,11 @@ ones holding cluster power run no agent code:
 - **Per channel:** `platform_toolsets` in `config.yaml`. Naming MCP servers there makes
   the list an allowlist: `cli` (the dashboard and Hermes Desktop) gets kubernetes, flux,
   victoriametrics, Context7 and gitea; `telegram` and `cron` get gitea and Context7 only.
+  `platform_toolsets.cron` alone does **not** keep cron off the cluster. A job's own
+  `enabled_toolsets` may name a server, or by default inherits every enabled MCP server
+  (`cron/scheduler.py`), and a Telegram chat can schedule such a job. The `lan-approval`
+  plugin therefore also blocks every tool of the `mcp-kubernetes`, `mcp-flux` and
+  `mcp-victoriametrics` toolsets inside cron.
 
 - **Model:** `model.provider: custom` → LiteLLM `/v1`, model name **`hermes`**, an alias
   in LiteLLM's config pinned to an OpenRouter `<vendor>/<model>:free` id (zero price, so
@@ -241,8 +246,14 @@ Done by hand, once, before the first deploy. Everything sealed goes through
 - **A new CRD API group is invisible to Hermes until it is added to `hermes-operator`** —
   the read rule lists groups one by one, because `apiGroups: ["*"]` would include core
   Secrets.
-- **A new cluster MCP server goes into `platform_toolsets.cli` only** — a server not
-  named in any channel's list would be offered to every channel. Each one runs in its own
+- **A new cluster MCP server goes into `platform_toolsets.cli` only, and into the
+  plugin's `_CLUSTER_TOOLSETS`** — a server not named in any channel's list would be
+  offered to every channel, and cron jobs inherit every enabled server unless the plugin
+  blocks it.
+- **Flux RBAC names resources, never `"*"`** — in RBAC, `"*"` also matches `*/status`, and
+  a patched source `status.artifact.url` makes a Flux controller fetch and apply anything
+  as cluster-admin. For the same reason the admission policy matches Flux `*/*` and
+  refuses subresources. Each one runs in its own
   pod with its own NetworkPolicy, never as a stdio subprocess of the gateway.
 - **Rotating the sandbox host key breaks the gateway's `known_hosts`** — Hermes uses
   `StrictHostKeyChecking=accept-new` with `~/.ssh/known_hosts` on `hermes-data`. After

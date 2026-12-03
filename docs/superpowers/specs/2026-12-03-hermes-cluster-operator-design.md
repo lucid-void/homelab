@@ -295,3 +295,8 @@ Recorded so the spec and the build agree; `design/decisions/hermes.md` is author
   provider in the model picker and keep it. Built-in Claude Code tools are disabled by
   the plugin itself.
 - **Telegram** keeps gitea-mcp as well as Context7, as before.
+- **Cron and the cluster:** `platform_toolsets.cron` does not bind cron jobs: a job's own
+  toolset list can name, or by default inherit, every MCP server. The lan-approval plugin
+  therefore also blocks the cluster MCP tools in cron, so no second deployment is needed.
+- **Flux patch RBAC** names resources: `"*"` would include `*/status`, a cluster-admin
+  path through the source artifact URL.

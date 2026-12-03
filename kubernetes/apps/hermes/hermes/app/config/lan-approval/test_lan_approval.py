@@ -63,3 +63,26 @@ def test_other_ranges_pass(interactive):
 
 def test_missing_args_pass(interactive):
     assert lan.on_pre_tool_call(tool_name="terminal", args=None) is None
+
+
+@pytest.fixture
+def cluster_tool(monkeypatch):
+    monkeypatch.setattr(lan, "_toolset_of", lambda name: {"pods_list": "mcp-kubernetes",
+                                                          "reconcile_flux_kustomization": "mcp-flux",
+                                                          "query": "mcp-victoriametrics",
+                                                          "search_repos": "mcp-gitea"}.get(name))
+
+
+def test_cron_cluster_mcp_blocked(cron, cluster_tool):
+    for tool in ("pods_list", "reconcile_flux_kustomization", "query"):
+        r = lan.on_pre_tool_call(tool_name=tool, args={"namespace": "media"})
+        assert r["action"] == "block", tool
+        assert "desktop app" in r["message"]
+
+
+def test_cron_other_mcp_passes(cron, cluster_tool):
+    assert lan.on_pre_tool_call(tool_name="search_repos", args={"q": "homelab"}) is None
+
+
+def test_desktop_cluster_mcp_passes(interactive, cluster_tool):
+    assert lan.on_pre_tool_call(tool_name="pods_list", args={"namespace": "media"}) is None
