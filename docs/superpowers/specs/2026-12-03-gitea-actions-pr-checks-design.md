@@ -1,6 +1,6 @@
 # Gitea Actions for the PR checks — design
 
-Date: 2026-12-03. Status: proposed, awaiting the owner's approval.
+Date: 2026-12-03. Status: approved by the owner 2026-12-03.
 
 ## Intent
 
@@ -71,7 +71,8 @@ the image pin and the `act_runner` version (custom regex manager, like pgvector)
   do not register a new runner each time. It gets a `coverage-audit` exemption ("recovery
   is re-registering").
 - Work directories: `emptyDir`, wiped with the pod.
-- Capacity: `capacity: 1` (one job at a time); `image-scan`'s matrix just queues.
+- Capacity: `capacity: 2` (owner decision): two jobs at a time, so `manifest-scan` and
+  an `image-scan` matrix leg run side by side; further legs queue.
 
 ### Network (CiliumNetworkPolicy)
 
@@ -120,7 +121,7 @@ line in `AGENTS.md`; update `design/docs/gitops.md` and `design/decisions/images
 - `act_runner` version and config file shape (`config.yaml` via ConfigMap).
 - Exact Node.js and Python versions in the image.
 - Resource requests and limits: start from the GitHub runner's 2 CPU/7 GB budget, scaled
-  down for one job at a time; `image-scan` holds whole images in memory.
+  down for two concurrent jobs; `image-scan` holds whole images in memory.
 - The exact Gitea status-check context names.
 
 ## Owner steps
