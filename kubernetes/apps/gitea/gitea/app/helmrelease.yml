@@ -171,3 +171,10 @@ spec:
 
         log:
           LEVEL: warn
+
+        # Gitea Actions, for the PR checks in lucid-void/homelab's
+        # .gitea/workflows/, run by the in-cluster gitea-runner
+        # (design/decisions/gitea-actions.md). `uses:` actions resolve from
+        # github.com (DEFAULT_ACTIONS_URL keeps its default).
+        actions:
+          ENABLED: true
