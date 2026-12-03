@@ -66,6 +66,20 @@
     },
     {
       "customType": "regex",
+      "description": "gitea-runner (act_runner) binary baked into the gitea-runner image. Downloaded by version in the Dockerfile, so no manager sees it. The project moved from gitea/act_runner to gitea/runner on gitea.com.",
+      "managerFilePatterns": [
+        "/^kubernetes/images/gitea-runner/Dockerfile$/"
+      ],
+      "matchStrings": [
+        "ARG GITEA_RUNNER_VERSION=(?<currentValue>[0-9][^\\s]*)"
+      ],
+      "depNameTemplate": "gitea/runner",
+      "datasourceTemplate": "gitea-releases",
+      "registryUrlTemplate": "https://gitea.com",
+      "extractVersionTemplate": "^v(?<version>.*)$"
+    },
+    {
+      "customType": "regex",
       "description": "pgvector version in the postgres-cnpg-immich image. Built from source via a pinned tarball, so no manager sees it — without this it silently never updates. The Dockerfile ARG default and the workflow env are two sources of truth and must move together, hence both files. pgvector publishes git tags only, no GitHub releases, so the datasource is github-tags; github-releases finds nothing.",
       "managerFilePatterns": [
         "/^kubernetes/images/postgres-cnpg-immich/Dockerfile$/",
