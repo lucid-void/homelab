@@ -38,8 +38,17 @@ boxed:
   `0.0.0.0/0` minus `10/8`, `172.16/12`, `192.168/16`, `100.64/10`. Measured: the
   kube-apiserver, the Synology, node Talos ports, the Gateway VIP, Grafana and LiteLLM
   are unreachable; GitHub, Docker Hub and Gitea answer.
-- What a job can still read: its own job token (repo-scoped, expires with the job) and
-  the runner's `/data/.runner` credential (lets it poll jobs for this one repo).
+- What a job can still reach inside the pod: every job runs as the same uid in the same
+  pod, so a job can read another running job's environment (`/proc/<pid>/environ`,
+  including its job token), tamper with its workspace under `/work`, and leave a
+  process running that does the same to **later** jobs until the pod restarts. It can
+  also read the runner's `/data/.runner` credential. The job token of a same-repo PR
+  can likely **write** to the repository: branch protection keeps it out of `main`,
+  but other branches (Renovate's, Hermes's) are open to it.
+- So the verdicts guard against **mistakes, not malice**: one malicious PR can falsify
+  every check result until the pod restarts. What it cannot do is merge, reach `main`
+  or GitHub, or reach the cluster or the LAN. Review a PR's diff, not only its green
+  checks, above all a Hermes PR that touches `.gitea/` or `.github/scripts/`.
 
 **Branch protection on Gitea `main`.** Required status checks
 `Manifest Scan / Manifest Scan Passed (pull_request)` and
