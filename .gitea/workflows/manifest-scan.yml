@@ -80,7 +80,8 @@ jobs:
           # Skip non-manifest YAML that lives under kubernetes/ but has no
           # 'kind' key (Helm values, kustomize transformer configs, helmfile,
           # popeye config, app data files mounted through a configMapGenerator,
-          # and the Talos machine-config tree). kubeconform treats these as
+          # the Talos machine-config tree, and Hermes's app config rendered from
+          # git). kubeconform treats these as
           # parse errors ("missing 'kind' key"), which -ignore-missing-schemas
           # does NOT suppress.
           #
@@ -105,6 +106,7 @@ jobs:
             -ignore-filename-pattern 'coverage-audit/app/exemptions\.json$' \
             -ignore-filename-pattern 'kubernetes/talos/' \
             -ignore-filename-pattern '/tests/fixtures/' \
+            -ignore-filename-pattern 'hermes/hermes/app/config/' \
             -summary \
             -output json \
             kubernetes/ 2>&1)
@@ -112,9 +114,10 @@ jobs:
 
           echo "$output" > $RUNNER_TEMP/kubeconform-output.json
 
-          # Parse summary from JSON output
-          errors=$(echo "$output" | jq -r '[.[] | select(.status == "statusError")] | length' 2>/dev/null || echo "0")
-          invalid=$(echo "$output" | jq -r '[.[] | select(.status == "statusInvalid")] | length' 2>/dev/null || echo "0")
+          # With -summary the JSON is {"resources": [...], "summary": {...}},
+          # not a bare list; reading it as a list made jq fail and every count 0.
+          errors=$(echo "$output" | jq -r '[.resources[] | select(.status == "statusError")] | length' 2>/dev/null || echo "0")
+          invalid=$(echo "$output" | jq -r '[.resources[] | select(.status == "statusInvalid")] | length' 2>/dev/null || echo "0")
           total_errors=$(( errors + invalid ))
 
           if [ "$exit_code" -eq 0 ] && [ "$total_errors" -eq 0 ]; then
@@ -127,7 +130,7 @@ jobs:
 
           # Always save detailed errors for the comment
           echo "$output" | jq -r \
-            '.[] | select(.status == "statusError" or .status == "statusInvalid") | "\(.filename):\(.status): \(.msg // .err)"' \
+            '.resources[] | select(.status == "statusError" or .status == "statusInvalid") | "\(.filename):\(.status): \(.msg // .err)"' \
             > $RUNNER_TEMP/kubeconform-errors.txt 2>/dev/null || true
 
       # ── kube-linter on base branch ───────────────────────────────────────
