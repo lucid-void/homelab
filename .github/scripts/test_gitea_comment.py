@@ -1,0 +1,35 @@
+import sys
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from gitea_comment import ensure_marker, find_marker_comments  # noqa: E402
+
+
+class FindMarkerCommentsTest(unittest.TestCase):
+    def test_returns_ids_of_every_comment_carrying_the_marker(self):
+        comments = [
+            {"id": 1, "body": "x <!-- m -->"},
+            {"id": 2, "body": "y"},
+            {"id": 3, "body": "<!-- m -->"},
+        ]
+        self.assertEqual(find_marker_comments(comments, "<!-- m -->"), [1, 3])
+
+    def test_no_comments_gives_no_ids(self):
+        self.assertEqual(find_marker_comments([], "<!-- m -->"), [])
+
+    def test_comment_with_null_body_is_skipped(self):
+        self.assertEqual(find_marker_comments([{"id": 4, "body": None}], "<!-- m -->"), [])
+
+
+class EnsureMarkerTest(unittest.TestCase):
+    def test_body_without_marker_gets_it_as_first_line(self):
+        self.assertEqual(ensure_marker("## Report", "<!-- m -->"), "<!-- m -->\n## Report")
+
+    def test_body_with_marker_is_unchanged(self):
+        self.assertEqual(ensure_marker("x <!-- m --> y", "<!-- m -->"), "x <!-- m --> y")
+
+
+if __name__ == "__main__":
+    unittest.main()

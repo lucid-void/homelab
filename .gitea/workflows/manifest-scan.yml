@@ -1,5 +1,10 @@
 name: Manifest Scan
 
+# Runs on Gitea Actions (the in-cluster gitea-runner, host mode, non-root):
+# see design/decisions/gitea-actions.md. Runs on every PR — no paths filter,
+# because a required check that never reports blocks the merge — and skips
+# its work inside the job when the PR touches none of the scanned paths.
+#
 # Validates Kubernetes manifests on any PR touching kubernetes/.
 # Two checks:
 #
@@ -13,15 +18,7 @@ name: Manifest Scan
 
 on:
   pull_request:
-    paths:
-      - "kubernetes/**"
-      - ".github/workflows/manifest-scan.yml"
-      - ".github/kube-linter-config.yaml"
-      - ".github/kube-linter-run.sh"
     types: [opened, synchronize, reopened]
-
-permissions:
-  contents: read
 
 env:
   KUBECONFORM_VERSION: "v0.7.0"
@@ -34,6 +31,7 @@ jobs:
     name: Scan manifests
     runs-on: ubuntu-latest
     outputs:
+      relevant:           ${{ steps.changes.outputs.relevant }}
       kubeconform_errors: ${{ steps.kubeconform.outputs.errors }}
       kubeconform_ok:     ${{ steps.kubeconform.outputs.ok }}
       linter_base_count:  ${{ steps.linter-base.outputs.count }}
@@ -46,24 +44,37 @@ jobs:
         with:
           fetch-depth: 0
 
-      # ── Install tools ────────────────────────────────────────────────────
-      - name: Install kubeconform
+      - name: Check whether the PR touches scanned paths
+        id: changes
         run: |
+          git fetch origin "${{ github.base_ref }}"
+          if git diff --name-only "origin/${{ github.base_ref }}...HEAD" \
+               | grep -qE '^(kubernetes/|\.gitea/workflows/manifest-scan\.yml$|\.github/kube-linter-)'; then
+            echo "relevant=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "relevant=false" >> "$GITHUB_OUTPUT"
+            echo "No scanned paths changed — nothing to scan."
+          fi
+
+      # ── Install tools ────────────────────────────────────────────────────
+      # The runner is non-root with a read-only root filesystem: tools go into
+      # a per-job bin directory on the job's own temp space.
+      - name: Install kubeconform and kube-linter
+        if: steps.changes.outputs.relevant == 'true'
+        run: |
+          bin="$RUNNER_TEMP/bin"; mkdir -p "$bin"; echo "$bin" >> "$GITHUB_PATH"
           curl -sSLf \
             "https://github.com/yannh/kubeconform/releases/download/${KUBECONFORM_VERSION}/kubeconform-linux-amd64.tar.gz" \
-            | tar -xz -C /usr/local/bin kubeconform
-          chmod +x /usr/local/bin/kubeconform
-
-      - name: Install kube-linter
-        run: |
+            | tar -xz -C "$bin" kubeconform
           curl -sSLf \
             "https://github.com/stackrox/kube-linter/releases/download/${KUBE_LINTER_VERSION}/kube-linter-linux.tar.gz" \
-            | tar -xz -C /usr/local/bin kube-linter
-          chmod +x /usr/local/bin/kube-linter
+            | tar -xz -C "$bin" kube-linter
+          chmod +x "$bin/kubeconform" "$bin/kube-linter"
 
       # ── kubeconform ──────────────────────────────────────────────────────
       - name: Run kubeconform
         id: kubeconform
+        if: steps.changes.outputs.relevant == 'true'
         run: |
           set +e
           # Skip non-manifest YAML that lives under kubernetes/ but has no
@@ -99,7 +110,7 @@ jobs:
             kubernetes/ 2>&1)
           exit_code=$?
 
-          echo "$output" > /tmp/kubeconform-output.json
+          echo "$output" > $RUNNER_TEMP/kubeconform-output.json
 
           # Parse summary from JSON output
           errors=$(echo "$output" | jq -r '[.[] | select(.status == "statusError")] | length' 2>/dev/null || echo "0")
@@ -117,18 +128,19 @@ jobs:
           # Always save detailed errors for the comment
           echo "$output" | jq -r \
             '.[] | select(.status == "statusError" or .status == "statusInvalid") | "\(.filename):\(.status): \(.msg // .err)"' \
-            > /tmp/kubeconform-errors.txt 2>/dev/null || true
+            > $RUNNER_TEMP/kubeconform-errors.txt 2>/dev/null || true
 
       # ── kube-linter on base branch ───────────────────────────────────────
       - name: Run kube-linter on base branch
         id: linter-base
+        if: steps.changes.outputs.relevant == 'true'
         run: |
           git fetch origin "${{ github.base_ref }}" --depth=1
           git stash --include-untracked || true
           git checkout "origin/${{ github.base_ref }}" -- kubernetes/ 2>/dev/null || true
 
-          ./.github/kube-linter-run.sh /tmp/linter-base.json
-          count=$(jq '.Reports | length' /tmp/linter-base.json)
+          ./.github/kube-linter-run.sh $RUNNER_TEMP/linter-base.json
+          count=$(jq '.Reports | length' $RUNNER_TEMP/linter-base.json)
           echo "count=${count}" >> "$GITHUB_OUTPUT"
 
           # Restore PR state
@@ -138,30 +150,32 @@ jobs:
       # ── kube-linter on PR branch ─────────────────────────────────────────
       - name: Run kube-linter on PR branch
         id: linter-pr
+        if: steps.changes.outputs.relevant == 'true'
         run: |
-          ./.github/kube-linter-run.sh /tmp/linter-pr.json
-          count=$(jq '.Reports | length' /tmp/linter-pr.json)
+          ./.github/kube-linter-run.sh $RUNNER_TEMP/linter-pr.json
+          count=$(jq '.Reports | length' $RUNNER_TEMP/linter-pr.json)
           echo "count=${count}" >> "$GITHUB_OUTPUT"
 
           # Extract list of new issues (in PR but not in base, by check+object key)
           jq -r '.Reports[] | "\(.Object.Metadata.Namespace)/\(.Object.GroupVersionKind.Kind)/\(.Object.Metadata.Name): \(.Diagnostic.Message) [\(.Check)]"' \
-            /tmp/linter-pr.json 2>/dev/null | sort > /tmp/linter-pr-issues.txt || true
+            $RUNNER_TEMP/linter-pr.json 2>/dev/null | sort > $RUNNER_TEMP/linter-pr-issues.txt || true
 
           jq -r '.Reports[] | "\(.Object.Metadata.Namespace)/\(.Object.GroupVersionKind.Kind)/\(.Object.Metadata.Name): \(.Diagnostic.Message) [\(.Check)]"' \
-            /tmp/linter-base.json 2>/dev/null | sort > /tmp/linter-base-issues.txt || true
+            $RUNNER_TEMP/linter-base.json 2>/dev/null | sort > $RUNNER_TEMP/linter-base-issues.txt || true
 
-          comm -23 /tmp/linter-pr-issues.txt /tmp/linter-base-issues.txt > /tmp/linter-new-issues.txt || true
+          comm -23 $RUNNER_TEMP/linter-pr-issues.txt $RUNNER_TEMP/linter-base-issues.txt > $RUNNER_TEMP/linter-new-issues.txt || true
 
       # ── Compute delta ─────────────────────────────────────────────────────
       - name: Compute delta
         id: delta
+        if: steps.changes.outputs.relevant == 'true'
         run: |
           base_count="${{ steps.linter-base.outputs.count }}"
           pr_count="${{ steps.linter-pr.outputs.count }}"
           delta=$(( pr_count - base_count ))
           echo "delta=${delta}" >> "$GITHUB_OUTPUT"
 
-          new_issues=$(cat /tmp/linter-new-issues.txt 2>/dev/null || echo "")
+          new_issues=$(cat $RUNNER_TEMP/linter-new-issues.txt 2>/dev/null || echo "")
           # Encode for multiline output
           {
             echo 'new_issues<<EOF'
@@ -171,32 +185,32 @@ jobs:
 
       # ── Upload artifacts ─────────────────────────────────────────────────
       - name: Upload scan artifacts
-        if: always()
+        if: always() && steps.changes.outputs.relevant == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: manifest-scan-results
           retention-days: 14
           path: |
-            /tmp/kubeconform-output.json
-            /tmp/kubeconform-errors.txt
-            /tmp/linter-base.json
-            /tmp/linter-pr.json
-            /tmp/linter-new-issues.txt
+            ${{ runner.temp }}/kubeconform-output.json
+            ${{ runner.temp }}/kubeconform-errors.txt
+            ${{ runner.temp }}/linter-base.json
+            ${{ runner.temp }}/linter-pr.json
+            ${{ runner.temp }}/linter-new-issues.txt
 
   # ── Job 2: gate + PR comment ──────────────────────────────────────────────
   manifest-scan-passed:
     name: Manifest Scan Passed
     needs: scan
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      pull-requests: write
     if: always()
 
     steps:
+      - uses: actions/checkout@v4
+
       - name: Build and post PR comment
+        if: needs.scan.outputs.relevant == 'true'
         env:
-          GH_TOKEN: ${{ github.token }}
+          GITEA_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           KUBECONFORM_OK:    ${{ needs.scan.outputs.kubeconform_ok }}
           KUBECONFORM_ERRS:  ${{ needs.scan.outputs.kubeconform_errors }}
           LINTER_BASE:       ${{ needs.scan.outputs.linter_base_count }}
@@ -204,7 +218,6 @@ jobs:
           LINTER_DELTA:      ${{ needs.scan.outputs.linter_delta }}
           LINTER_NEW:        ${{ needs.scan.outputs.linter_new_issues }}
           PR_NUMBER:         ${{ github.event.pull_request.number }}
-          REPO:              ${{ github.repository }}
         run: |
           kubeconform_icon="✅"
           [ "$KUBECONFORM_OK" = "false" ] && kubeconform_icon="❌"
@@ -232,20 +245,23 @@ jobs:
           COMMENT
           )
 
-          # Upsert comment (delete previous manifest-scan comment if present)
-          existing_id=$(gh api "repos/${REPO}/issues/${PR_NUMBER}/comments" \
-            --jq '.[] | select(.body | contains("<!-- manifest-scan-result -->")) | .id' 2>/dev/null || echo "")
-          if [ -n "$existing_id" ]; then
-            gh api --method DELETE "repos/${REPO}/issues/comments/${existing_id}" || true
-          fi
-          gh pr comment "$PR_NUMBER" --repo "$REPO" --body "$body"
+          printf '%s\n' "$body" > "$RUNNER_TEMP/manifest-comment.md"
+          python3 .github/scripts/gitea_comment.py upsert \
+            --marker '<!-- manifest-scan-result -->' \
+            --body-file "$RUNNER_TEMP/manifest-comment.md"
 
       - name: Gate
         env:
+          SCAN_RESULT:    ${{ needs.scan.result }}
           KUBECONFORM_OK: ${{ needs.scan.outputs.kubeconform_ok }}
           LINTER_DELTA:   ${{ needs.scan.outputs.linter_delta }}
         run: |
           failed=false
+
+          if [ "$SCAN_RESULT" != "success" ]; then
+            echo "❌ the scan job did not succeed ($SCAN_RESULT)."
+            exit 1
+          fi
 
           if [ "$KUBECONFORM_OK" = "false" ]; then
             echo "❌ kubeconform found schema errors — fix before merging."

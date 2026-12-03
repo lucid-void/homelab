@@ -1,5 +1,10 @@
 name: Image Security Scan
 
+# Runs on Gitea Actions (the in-cluster gitea-runner, host mode, non-root):
+# see design/decisions/gitea-actions.md. Runs on every PR — no paths filter,
+# because a required check that never reports blocks the merge; a PR with no
+# image change yields an empty matrix and the verdict passes.
+#
 # Triggered by any PR that changes a container image reference under kubernetes/.
 # Renovate PRs hit this automatically; manual image bumps do too.
 #
@@ -19,15 +24,7 @@ name: Image Security Scan
 
 on:
   pull_request:
-    paths:
-      - "kubernetes/**"
-      - ".github/workflows/image-scan.yml"
-      - ".github/scripts/extract-images.py"
-      - ".github/scripts/scan-report.py"
     types: [opened, synchronize, reopened]
-
-permissions:
-  contents: read
 
 concurrency:
   group: image-scan-${{ github.event.pull_request.number }}
@@ -84,23 +81,22 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      # Both scanners pull a full copy of each image, and a pair means four
-      # pulls. Large app images (immich, paperless) can exhaust the runner's
-      # default free space, so reclaim the preinstalled toolchains first.
-      - name: Free disk space
-        run: |
-          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc \
-                      /usr/local/share/boost /usr/share/swift || true
-          df -h /
-
+      # The runner is non-root with a read-only root filesystem, and runs two
+      # jobs at once: tools, the grype DB and the scanners' temp files all live
+      # on this job's own temp space, so parallel jobs never share them.
       - name: Install grype and osv-scanner
         run: |
+          bin="$RUNNER_TEMP/bin"; mkdir -p "$bin" "$RUNNER_TEMP/grype-db" "$RUNNER_TEMP/tmp"
+          echo "$bin" >> "$GITHUB_PATH"
+          echo "GRYPE_DB_CACHE_DIR=$RUNNER_TEMP/grype-db" >> "$GITHUB_ENV"
+          echo "TMPDIR=$RUNNER_TEMP/tmp" >> "$GITHUB_ENV"
           curl -sSfL https://raw.githubusercontent.com/anchore/grype/main/install.sh \
-            | sh -s -- -b /usr/local/bin "v${GRYPE_VERSION}"
+            | sh -s -- -b "$bin" "v${GRYPE_VERSION}"
           curl -sSfL \
             "https://github.com/google/osv-scanner/releases/download/v${OSV_SCANNER_VERSION}/osv-scanner_linux_amd64" \
-            -o /usr/local/bin/osv-scanner
-          chmod +x /usr/local/bin/osv-scanner
+            -o "$bin/osv-scanner"
+          chmod +x "$bin/osv-scanner"
+          export PATH="$bin:$PATH"
           grype version
           osv-scanner --version
 
@@ -183,9 +179,6 @@ jobs:
     needs: [detect-images, scan]
     if: always()
     runs-on: ubuntu-latest
-    permissions:
-      pull-requests: write
-      contents: read
 
     steps:
       - uses: actions/checkout@v4
@@ -200,18 +193,15 @@ jobs:
       - name: Build and post PR comment
         if: needs.detect-images.outputs.has-images == 'true'
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITEA_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
           python3 .github/scripts/scan-report.py comment --artifacts artifacts \
-            > /tmp/pr-comment.md
-          cat /tmp/pr-comment.md
-
-          gh pr comment "${{ github.event.pull_request.number }}" \
-            --repo "${{ github.repository }}" \
-            --edit-last --body-file /tmp/pr-comment.md 2>/dev/null \
-            || gh pr comment "${{ github.event.pull_request.number }}" \
-                 --repo "${{ github.repository }}" \
-                 --body-file /tmp/pr-comment.md
+            > "$RUNNER_TEMP/pr-comment.md"
+          cat "$RUNNER_TEMP/pr-comment.md"
+          python3 .github/scripts/gitea_comment.py upsert \
+            --marker '<!-- image-scan-result -->' \
+            --body-file "$RUNNER_TEMP/pr-comment.md"
 
       - name: Gate check
         run: |
