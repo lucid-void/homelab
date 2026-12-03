@@ -51,6 +51,15 @@ if [[ -s "$RUN_DIR/STALE" ]]; then
   exit 3
 fi
 
+# --- 0b. This pod runs restored production apps: prove it is sealed ----------
+# Before any login, so a broken policy never sees the drill password used.
+open=$(egress_open)
+if [[ -n "$open" ]]; then
+  echo "[drill] ISOLATION BROKEN — this pod can reach: $(tr '\n' ';' <<<"$open")"
+  exit 1
+fi
+echo "[drill] isolation OK: no internet, no Kubernetes API, no cluster DNS"
+
 # Both apps serve their own throwaway certificate; trust exactly those two.
 cat "$TLS_DIR/sso.crt" "$TLS_DIR/gitea.crt" > "$CA"
 c() { curl -sS -m 30 --cacert "$CA" "$@"; }

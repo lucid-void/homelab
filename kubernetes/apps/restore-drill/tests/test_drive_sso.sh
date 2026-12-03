@@ -37,6 +37,9 @@ done
 echo "$url" >> "$STUB_DIR/curl.urls"
 body="" eff=$url code=200
 case "$url" in
+  # isolation probes: unreachable unless the test lists them in STUB_EGRESS
+  https://1.1.1.1/|https://10.96.0.1:443/)
+    [[ ",${STUB_EGRESS:-}," == *",$url,"* ]] && exit 0 || exit 7 ;;
   http://10.96.0.9/message) printf '%s\n' "$@" >> "$STUB_DIR/gotify.args"; exit 0 ;;
   */.well-known/openid-configuration) body='{"issuer":"https://sso.example.com/realms/homelab"}' ;;
   */api/healthz) body='{"status":"pass"}' ;;
@@ -64,6 +67,7 @@ case "$*" in
   *repository*) echo "${STUB_REPOS-7}" ;;
 esac
 EOF
+  printf '#!/usr/bin/env bash\nexit 2\n' > "$T/bin/getent"   # no cluster DNS
   chmod +x "$T/bin/"*
   export STUB_DIR="$T"
   : > "$T/curl.urls"; : > "$T/gotify.args"; : > "$T/login.args"
@@ -72,7 +76,25 @@ EOF
 run_script() {
   SCRATCH="$T/scratch" RUN_DIR="$T/run" TLS_DIR="$T/tls" USER_DIR="$T/user" TMP_DIR="$T/tmp" \
     LOG="$T/run.log" BOOT_TIMEOUT=2 GOTIFY_TOKEN=tok MIN_KEYCLOAK_USERS=5 MIN_GITEA_REPOS=3 \
+    EGRESS_PROBE_IP=1.1.1.1 KUBERNETES_SERVICE_HOST=10.96.0.1 KUBERNETES_SERVICE_PORT=443 \
     PATH="$T/bin:$PATH" bash "$SCRIPT" >"$T/stdout" 2>&1
+}
+
+test_isolation_broken_fails_before_any_login() {
+  setup
+  export STUB_EGRESS=https://1.1.1.1/
+  no run_script
+  local g; g=$(cat "$T/gotify.args")
+  contains "$g" '"title":"Restore drill: sso ✗"'
+  contains "$g" "ISOLATION BROKEN"
+  contains "$g" "the internet"
+  eq "$(cat "$T/login.args")" ""     # the drill password never left the pod
+}
+
+test_isolation_ok_is_logged() {
+  setup
+  yes run_script
+  contains "$(cat "$T/stdout")" "isolation OK"
 }
 
 test_pass_message() {

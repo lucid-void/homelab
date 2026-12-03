@@ -83,7 +83,14 @@ rebuild path, or an in-place restore into production.
 - **The drill namespace has no RBAC and mounts no production PVC**, and its network is
   default-deny (`networkpolicy.yml`, the only `CiliumNetworkPolicy` objects in the repo).
   Only `drill-restore` reaches the internet, and it runs no restored app. Never add
-  either to make something work.
+  either to make something work. Both boot drivers prove it every run (`egress_open` in
+  `lib.sh`): before any login they try the internet, the Kubernetes API and cluster DNS,
+  and fail with `ISOLATION BROKEN — this pod can reach: …` if any answers.
+- **A failed drill pod is kept for a week** — the drill Jobs use
+  `ttlSecondsAfterFinished: 604800`, not the backup jobs' 86400, and the K8s-Cleaner
+  `failed-pods` rule skips the `restore-drill` namespace. The failed pod holds every
+  app's log (`-c keycloak`, `-c gitea`, …); the Gotify body only has the driver's last
+  ten lines. Before this, a failed Saturday run was unreadable within 6 hours.
 - **Boot pods have no DNS.** Each app listens on a loopback address inside its pod, and
   `hostAliases` points `sso.<domain>` → `127.0.0.2` and `gitea.<domain>` →
   `127.0.0.3`, each serving HTTPS on 443 with a certificate generated at pod start. That

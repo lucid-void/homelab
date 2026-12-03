@@ -110,6 +110,49 @@ test_fail_body_keeps_only_the_tail() {
   lacks "$body" '20\n'
 }
 
+# egress stubs: curl reaches only the URLs listed in $T/open; getent resolves
+# only when $T/dns exists. Probes use EGRESS_PROBE_IP and the injected API env.
+egress_stubs() {
+  mkdir -p "$T/bin"; : > "$T/open"
+  cat > "$T/bin/curl" <<EOF
+#!/usr/bin/env bash
+for a in "\$@"; do case "\$a" in https://*) grep -qxF "\$a" "$T/open" && exit 0 ;; esac; done
+exit 7
+EOF
+  cat > "$T/bin/getent" <<EOF
+#!/usr/bin/env bash
+[[ -e "$T/dns" ]] && { echo "10.96.0.1 \$2"; exit 0; }
+exit 2
+EOF
+  chmod +x "$T/bin/"*
+}
+egress() {
+  EGRESS_PROBE_IP=1.1.1.1 KUBERNETES_SERVICE_HOST=10.96.0.1 KUBERNETES_SERVICE_PORT=443 \
+    PATH="$T/bin:$PATH" bash -c "source '$SCRIPTS/lib.sh'; egress_open"
+}
+
+test_egress_open_empty_when_sealed() {
+  egress_stubs
+  local out rc=0; out=$(egress) || rc=$?
+  eq "$rc" "0"
+  eq "$out" ""
+}
+
+test_egress_open_names_the_internet() {
+  egress_stubs; echo "https://1.1.1.1/" > "$T/open"
+  contains "$(egress)" "the internet"
+}
+
+test_egress_open_names_the_kubernetes_api() {
+  egress_stubs; echo "https://10.96.0.1:443/" > "$T/open"
+  contains "$(egress)" "the Kubernetes API"
+}
+
+test_egress_open_names_cluster_dns() {
+  egress_stubs; touch "$T/dns"
+  contains "$(egress)" "cluster DNS"
+}
+
 test_notify_gotify_posts_to_the_ip() {
   mkdir -p "$T/bin"
   printf '#!/usr/bin/env bash\nprintf "%%s\\n" "$@" > "%s/curl.args"\n' "$T" > "$T/bin/curl"

@@ -48,18 +48,23 @@ esac
 EOF
   cat > "$T/bin/curl" <<'EOF'
 #!/usr/bin/env bash
-url=""; for a in "$@"; do case "$a" in http://*) url=$a ;; esac; done
+url=""; for a in "$@"; do case "$a" in http://*|https://*) url=$a ;; esac; done
 case "$url" in
+  # isolation probes: unreachable unless the test lists them in STUB_EGRESS
+  https://1.1.1.1/|https://10.96.0.1:443/)
+    [[ ",${STUB_EGRESS:-}," == *",$url,"* ]] && exit 0 || exit 7 ;;
   http://10.96.0.9/message) printf '%s\n' "$@" >> "$STUB_DIR/gotify.args" ;;
   */api/server/ping) [[ "${STUB_PING:-ok}" == "ok" ]] && printf '{"res":"pong"}' || exit 7 ;;
 esac
 EOF
+  printf '#!/usr/bin/env bash\nexit 2\n' > "$T/bin/getent"   # no cluster DNS
   chmod +x "$T/bin/"*
   export STUB_DIR="$T"
   : > "$T/pg.log"; : > "$T/gotify.args"
 }
 
 env_run() {
+  EGRESS_PROBE_IP=1.1.1.1 KUBERNETES_SERVICE_HOST=10.96.0.1 KUBERNETES_SERVICE_PORT=443 \
   SCRATCH="$T/scratch" RUN_DIR="$T/run" TMP_DIR="$T/tmp" LOG="$T/run.log" BOOT_TIMEOUT=2 \
     GOTIFY_TOKEN=tok IMMICH_IMAGE_VERSION=v3.3.5 MIN_IMMICH_ASSETS=100 \
     MIN_SAMPLE_MATCHED="${MIN_SAMPLE_MATCHED:-4}" PATH="$T/bin:$PATH" bash "$1" >"$T/stdout" 2>&1 </dev/null
@@ -102,6 +107,23 @@ test_load_writes_stale_for_an_older_image() {
 }
 
 # --- drive-immich.sh ----------------------------------------------------------
+
+test_isolation_broken_fails_and_wipes() {
+  setup 6 6
+  export STUB_EGRESS=https://10.96.0.1:443/
+  no run_drive
+  local g; g=$(cat "$T/gotify.args")
+  contains "$g" '"title":"Restore drill: immich ✗"'
+  contains "$g" "ISOLATION BROKEN"
+  contains "$g" "the Kubernetes API"
+  yes scratch_is_empty
+}
+
+test_isolation_ok_is_logged() {
+  setup 6 6
+  yes run_drive
+  contains "$(cat "$T/stdout")" "isolation OK"
+}
 
 test_pass() {
   setup 6 6

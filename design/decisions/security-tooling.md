@@ -23,6 +23,9 @@ Falcosidekick routes to Gotify via `GOTIFY_TOKEN` from `security/falco-gotify-se
 a separate `k8s-cleaner-rules` Flux Kustomization that depends on `k8s-cleaner`, so the
 CRDs exist before any Cleaner resource is applied. Two rules: `succeeded-pods` (every
 6h on the hour) and `failed-pods` (every 6h at :30) delete pods by phase cluster-wide.
+`failed-pods` skips the `restore-drill` namespace, whose failed pods are the only record
+of why a weekly drill failed (`backups.md`, "Restore drill"); add a namespace to its
+`keep` table rather than writing a second rule.
 
 **kubent** — weekly CronJob (Monday 08:00, alongside `security-report`),
 `activeDeadlineSeconds` `900`. Two containers: initContainer `scan` runs the scratch

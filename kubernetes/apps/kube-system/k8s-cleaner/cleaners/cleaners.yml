@@ -41,11 +41,16 @@ spec:
         group: ""
         version: v1
     # See the note on succeeded-pods above — entries must be `{resource = <obj>}`.
+    # restore-drill is skipped: a failed drill pod holds every container's log
+    # (keycloak, gitea, immich-server, ...) and is the only evidence of why a
+    # weekly run failed. Its Jobs delete themselves after a week instead.
     aggregatedSelection: |
       function evaluate(resources)
+        local keep = {["restore-drill"] = true}
         local toDelete = {}
         for _, resource in ipairs(resources) do
-          if resource.status ~= nil and resource.status.phase == "Failed" then
+          if resource.status ~= nil and resource.status.phase == "Failed"
+             and not keep[resource.metadata.namespace] then
             table.insert(toDelete, {resource = resource})
           end
         end

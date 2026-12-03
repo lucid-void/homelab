@@ -51,6 +51,14 @@ if [[ -s "$RUN_DIR/STALE" ]]; then
   exit 3
 fi
 
+# --- 0b. This pod runs a restored production app: prove it is sealed ---------
+open=$(egress_open)
+if [[ -n "$open" ]]; then
+  echo "[drill] ISOLATION BROKEN — this pod can reach: $(tr '\n' ';' <<<"$open")"
+  exit 1
+fi
+echo "[drill] isolation OK: no internet, no Kubernetes API, no cluster DNS"
+
 # --- 1. The restored database is not empty ------------------------------------
 assets=$(psql "$${PG[@]}" -Atc "SELECT count(*) FROM asset" immich)
 floor "Immich assets" "$assets" "$MIN_IMMICH_ASSETS"

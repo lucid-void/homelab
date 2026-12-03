@@ -1169,6 +1169,7 @@ Start from the title of the message; the body carries the last ten log lines.
 | `Restore drill: restore ✗` | Stage 1 could not pull from Filen, or the newest snapshot is over 48 h old | Check last night's backup of the app the log names; a stale snapshot means the **backup** is failing |
 | `Restore drill: sso ✗` | Keycloak or Gitea did not boot on the restored data, or the login / repository check failed | Read the body: `login stopped at:` names the page it got stuck on |
 | `Restore drill: immich ✗` | Immich did not boot, or a sampled photo does not match the database | Read the body: `checksum mismatch:` names the file |
+| `ISOLATION BROKEN` in an `sso ✗` / `immich ✗` body | A boot pod could reach the internet, the Kubernetes API or cluster DNS; it stopped before any login | Check `networkpolicy.yml` and `kubectl get cnp -n restore-drill`; do not re-run until the policy is fixed |
 | `… stale — bump the image` | The drill's pinned image is older than production; nothing was tested | Raise the tag and the matching `*_IMAGE_VERSION` env in `cronjob-sso.yml` / `cronjob-immich.yml` |
 | alert `RestoreDrillNotPassing` / `RestoreDrillNeverPassed` | No ✓ for 9 days | `kubectl get cronjob,job -n restore-drill` — is it suspended, or failing before it can report? |
 
@@ -1187,7 +1188,8 @@ mise exec -- kubectl -n restore-drill logs -f job/drill-immich-manual -c driver
 Each app runs as its own container in the boot pod, so its log is one `-c` away:
 `-c keycloak`, `-c gitea`, `-c load-sso`, `-c fsck`, `-c immich-server`, `-c load-immich`,
 `-c postgres`. A boot pod that fails in an init container (`load-sso`, `load-immich`)
-never starts its driver; the loader reports to Gotify itself.
+never starts its driver; the loader reports to Gotify itself. A failed run's pod and logs
+stay for a week (until the next scheduled run).
 
 Common causes that are **not** a broken backup:
 

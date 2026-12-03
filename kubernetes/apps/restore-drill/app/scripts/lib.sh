@@ -83,6 +83,24 @@ fail_body() {
   tail -10 "$1" 2>/dev/null | jq -Rs . | sed -e 's/^"//' -e 's/"$//'
 }
 
+# egress_open -> one line per thing a boot pod can reach but must not; empty
+# output means the pod is sealed. Boot pods run restored production apps, so
+# the network policy is the drill's main safety; this proves it every week
+# instead of trusting it. Each probe gives up after 5 s.
+egress_open() {
+  local probe=$${EGRESS_PROBE_IP:-1.1.1.1}
+  if curl -sk -m 5 -o /dev/null "https://$probe/"; then
+    echo "the internet (https://$probe)"
+  fi
+  if [[ -n "$${KUBERNETES_SERVICE_HOST:-}" ]] &&
+     curl -sk -m 5 -o /dev/null "https://$KUBERNETES_SERVICE_HOST:$${KUBERNETES_SERVICE_PORT:-443}/"; then
+    echo "the Kubernetes API ($KUBERNETES_SERVICE_HOST)"
+  fi
+  if getent hosts kubernetes.default.svc.cluster.local >/dev/null 2>&1; then
+    echo "cluster DNS"
+  fi
+}
+
 # notify_gotify <ip> <title> <message> <priority>. Posts by IP because the boot
 # pods have no DNS. Never fails the caller.
 notify_gotify() {

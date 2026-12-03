@@ -26,7 +26,8 @@ spec:
     spec:
       activeDeadlineSeconds: 2700
       backoffLimit: 0
-      ttlSecondsAfterFinished: 86400
+      # a week: a failed Saturday run stays readable until the next one
+      ttlSecondsAfterFinished: 604800
       template:
         metadata:
           labels:
