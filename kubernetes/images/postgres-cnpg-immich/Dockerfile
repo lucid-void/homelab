@@ -1,6 +1,6 @@
 ARG PG_MAJOR=17
 ARG PG_BASE_TAG=bookworm
-ARG PGVECTOR_VERSION=0.8.2
+ARG PGVECTOR_VERSION=0.8.7
 ARG VECTORCHORD_VERSION=1.1.1
 
 # Build pgvector from source (pinned version, no apt version drift)
