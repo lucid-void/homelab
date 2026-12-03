@@ -114,11 +114,13 @@ rebuild path, or an in-place restore into production.
   HelmRelease values and Renovate moves that pin together with the drill's (the `gitea`
   group in `.github/renovate.json`), so the two always land in one PR at the same
   version — see `gitea.md`.
-- **The Immich drill's Postgres tag equals `imagecatalog.yml`'s, and both move by hand
-  together** — the drill runs the production `postgres-cnpg-immich` image so the dump is
-  checked on the same vchord/pgvector build. Renovate is off for that package in both
-  places (`.github/renovate.json`); a drill-only bump (#346) once had the drill testing
-  a build production does not run.
+- **Both drills' Postgres tags equal `imagecatalog.yml`'s, and all three move by hand
+  together** — the Immich and SSO drills run the production `postgres-cnpg-immich` image
+  (Keycloak and Gitea live on the same shared CNPG cluster), so each dump is checked on
+  the exact build production runs, not a stock `postgres` of a different minor. Renovate
+  is off for that package in all three places (`.github/renovate.json`); a drill-only
+  bump (#346) once had the drill testing a build production does not run. The image has
+  no entrypoint: start it with `initdb` + `postgres` as uid 26, as both CronJobs do.
 - **Never override `SECRET_KEY`, `INTERNAL_TOKEN` or the JWT secrets on the drill's
   Gitea** — they come from the restored `app.ini`, and the stored login-source secret is
   encrypted with them.

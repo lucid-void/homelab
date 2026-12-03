@@ -157,22 +157,27 @@ spec:
                 requests: {cpu: 50m, memory: 64Mi}
                 limits: {memory: 512Mi}
             # Throwaway Postgres: loopback only, trust auth, data on emptyDir.
-            # Never the production cluster.
+            # Never the production cluster. Keycloak and Gitea live on the shared
+            # CNPG cluster, so this is the exact image imagecatalog.yml pins: the
+            # dumps are checked on the build production runs. Renovate does not
+            # move this tag; move it by hand together with imagecatalog.yml.
+            # A CNPG image has no entrypoint of its own, hence initdb by hand;
+            # uid 26 is its postgres user (initdb needs a passwd entry).
             - name: postgres
-              image: postgres:17.11-bookworm
+              image: ghcr.io/lucid-void/postgres-cnpg-immich:v1.1.0
               restartPolicy: Always
-              args: ["-c", "listen_addresses=127.0.0.1"]
-              env:
-                - name: POSTGRES_HOST_AUTH_METHOD
-                  value: trust
-                - name: PGDATA
-                  value: /var/lib/postgresql/data/pgdata
+              command: ["/bin/sh", "-c"]
+              args:
+                - >-
+                  /usr/lib/postgresql/17/bin/initdb -D /pgdata/data --auth=trust -U postgres
+                  && exec /usr/lib/postgresql/17/bin/postgres -D /pgdata/data
+                  -c listen_addresses=127.0.0.1
               volumeMounts:
                 - name: pgdata
-                  mountPath: /var/lib/postgresql/data
+                  mountPath: /pgdata
               securityContext:
-                runAsUser: 999
-                runAsGroup: 999
+                runAsUser: 26
+                runAsGroup: 26
                 allowPrivilegeEscalation: false
                 capabilities:
                   drop: ["ALL"]
