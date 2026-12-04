@@ -115,16 +115,6 @@ data:
         alerts:
           - type: gotify
 
-      - name: Goldilocks
-        group: infrastructure
-        url: https://goldilocks.${CLUSTER_DOMAIN}
-        interval: 1m
-        conditions:
-          - "[STATUS] == 200"
-          - "[CERTIFICATE_EXPIRATION] > 360h"
-        headers:
-          Connection: close
-
       # /api/health answers without a login and reports Grafana's own database state.
       - name: Grafana
         group: infrastructure

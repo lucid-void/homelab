@@ -24,12 +24,12 @@ Deliberately no memory limit on cilium-agent, cilium-envoy and the two democrati
 `driver` containers — OOMKilling the CNI or a CSI driver mid-mount is worse than the
 overrun it would prevent.
 
-Goldilocks lives in the `goldilocks` namespace via Fairwinds charts
-(`https://charts.fairwinds.com/stable`) with VPA (`fairwinds-stable/vpa`) in
-recommender-only mode — admission controller and updater both disabled.
-`controller.flags.on-by-default: true` monitors all namespaces except
-`kube-system,flux-system,kube-public,kube-node-lease,default,goldilocks`. Dashboard at
-`goldilocks.<domain>` → `goldilocks-dashboard:80`.
+Goldilocks and the VPA recommender were removed on 2026-12-04. With no metrics-server
+the recommender had no input, so every recommendation was a configured floor. Meanwhile
+the controller re-reconciled a whole namespace on every pod event: ~5,000 VPA updates
+an hour, and 40-65% CPU throttling at its 100m limit. Size workloads from cAdvisor
+history in VictoriaMetrics instead (`container_memory_working_set_bytes` peak and
+`container_cpu_usage_seconds_total` p95 over 7d, `metrics_path="/metrics/cadvisor"`).
 
 ### coverage-audit — what is missing its standard wiring
 
@@ -146,9 +146,9 @@ sends nothing when there are no gaps. Deliberate gaps are listed with a reason i
     `[CERTIFICATE_EXPIRATION]` condition: the `Jellyfin` endpoint already asserts that
     same host's `shared-tls` certificate every minute, and two endpoints asserting one
     certificate alert twice for one condition.
-- **Never size a request or limit from Goldilocks/VPA output** — there is no
-  metrics-server in this cluster, so the recommender ingests nothing and emits only
-  its configured floors; treat every recommendation as fabricated.
+- **Never reinstall Goldilocks/VPA without metrics-server** — the recommender ingests
+  nothing without it and emits only its configured floors, so every recommendation is
+  fabricated. That is why both were removed.
 - **Treat `kubelet_volume_stats_*` as reporting the backing filesystem, never the
   PVC, for both storage classes** — `openebs-hostpath` claims all report the node's
   `/var` (a plain directory, no quota; PSA `baseline` forbids `hostPath` on most

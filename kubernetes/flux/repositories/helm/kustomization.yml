@@ -25,7 +25,6 @@ resources:
   - ./aquasecurity.yml
   - ./reflector.yml
   - ./descheduler.yml
-  - ./fairwinds.yml
   - ./falcosecurity.yml
   - ./k8s-cleaner.yml
   - ./victoria-metrics.yml

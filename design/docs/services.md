@@ -34,8 +34,6 @@ Every service is reachable only on the internal network or via Netbird VPN.
 | external-dns | network | HelmRelease | — | — | `gateway-httproute` + `gateway-grpcroute` sources; opt-in annotation |
 | blocky | network | HelmRelease | — | — | LAN DNS + ad blocking on `172.16.20.53:53`; second instance on the Pi (`design/decisions/dns.md`) |
 | Shared Gateway | gateway | Gateway (Cilium) | `*.<domain>` → 172.16.20.50 | — | Single HTTPS Gateway; wildcard cert `shared-tls` |
-| VPA | goldilocks | HelmRelease | — | — | Recommender-only mode (no mutation/admission) |
-| Goldilocks | goldilocks | HelmRelease | `goldilocks.<domain>` | **none** | VPA recommendation dashboard; monitors all namespaces except system ones. Not on SSO — it has never had an OIDC client or secret |
 
 ---
 
@@ -179,6 +177,6 @@ the `KeycloakOIDCClient`'s `metadata.name`.
 | Open WebUI | `https://chat.<domain>/oauth/oidc/callback` | `client_secret_post`, pinned client-side via `OAUTH_TOKEN_ENDPOINT_AUTH_METHOD`. **`ENABLE_OAUTH_SIGNUP` defaults to `false`** — without it the button renders and the first login fails with no account to create. **`OAUTH_MERGE_ACCOUNTS_BY_EMAIL` also defaults to `false`**, so a pre-existing account with the same email is orphaned rather than linked |
 | Grafana | `https://grafana.<domain>/login/generic_oauth` | Role from `role_attribute_path` over `grafana_roles`. **`oauth_allow_insecure_email_lookup` defaults false**, so Grafana matches only on `sub` — a pre-existing user with the same email collides instead of linking |
 
-Goldilocks and Gatus are **not** in this table and never have been — neither has an OIDC
-client or a secret. They are not on SSO.
+Gatus is **not** in this table and never has been — it has no OIDC client or secret.
+It is not on SSO.
 

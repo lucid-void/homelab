@@ -168,10 +168,6 @@ config:
             href: https://gatus.${CLUSTER_DOMAIN}
             description: Status monitoring
             icon: gatus.png
-        - Goldilocks:
-            href: https://goldilocks.${CLUSTER_DOMAIN}
-            description: VPA recommendations
-            icon: goldilocks.png
 
 resources:
   requests:

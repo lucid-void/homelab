@@ -332,7 +332,7 @@ next restart, which can be days later.
   by `admin`, so the Secret no longer logs in to anything. `spec.bootstrapAdmin` could
   point at a SealedSecret if a known-in-advance recovery credential is wanted.
 - The operator's default requests/limits (1700Mi/2Gi per instance) are overridden. Note
-  that there is no metrics-server, so do not resize from Goldilocks.
+  that there is no metrics-server; size from cAdvisor history in VictoriaMetrics.
 
 ## Verify
 

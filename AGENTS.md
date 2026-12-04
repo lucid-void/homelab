@@ -26,7 +26,7 @@ cluster workloads (Flux, from `main`). A tiny compose remnant survives only for 
 - **Never install rclone from Alpine apk** where the filen backend is needed — it needs v1.69+, from `downloads.rclone.org`
 - **Never trust `optional: true` on an app-template `envFrom`** — chart 3.7.3 strips it silently
 - **Never assume a Helm values path took effect** — a wrong path is a silent no-op; render or check the live object
-- **Never size a workload from Goldilocks/VPA** — there is no metrics-server, so its numbers are fabricated floors
+- **Size a workload from cAdvisor history in VictoriaMetrics** (7d working-set peak, CPU p95) — there is no metrics-server, so `kubectl top` and VPA have no data
 - **Never push to or merge on GitHub** — the primary repo is Gitea `lucid-void/homelab`; GitHub gets `main` only, by a force-pushing push mirror, so anything landed there directly is wiped at the next sync. Open and merge PRs on Gitea; merging into Gitea `main` publishes the commit to public GitHub within seconds
 
 ## Tools
@@ -76,7 +76,7 @@ large file whole (`design/runbook.md` above all).
 - Sealed Secrets, OIDC bootstrap secrets: design/docs/secrets.md
 - HelmRelease values, app-template, Reloader: helm-charts.md
 - restic, rclone offsite copies, etcd snapshots, backup schedules, the weekly restore drill: backups.md
-- VictoriaMetrics, Grafana, VMRule alert rules, Goldilocks, Gatus, coverage-audit: monitoring.md
+- VictoriaMetrics, Grafana, VMRule alert rules, workload sizing, Gatus, coverage-audit: monitoring.md
 - Minecraft metrics, mc-monitor, world-size alerts: minecraft-monitoring.md
 - Gotify, its app tokens, the Telegram alerts module: gotify.md
 - Telegram bot (core, modules, commands), flight tracker, AeroDataBox: flight-tracker.md

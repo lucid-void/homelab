@@ -138,7 +138,6 @@ case "$P" in
   # --- monitoring (repo-wide claim; more specific monitoring subdirs above
   #     still add their own file via the shared ;;& fallthrough) ---
   kubernetes/apps/monitoring/*)          emit design/decisions/monitoring.md ;;&
-  kubernetes/apps/goldilocks/*)          emit design/decisions/monitoring.md ;;&
 
   # --- cilium / gateway ---
   kubernetes/apps/kube-system/cilium/*)  emit design/decisions/cilium-gateway.md ;;&

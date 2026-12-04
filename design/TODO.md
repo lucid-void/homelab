@@ -96,12 +96,6 @@ topic rather than reading it whole; owner-only items are at the top.
   longer manages. Delete it (`kubectl delete daemonset kube-proxy -n kube-system`) and
   verify service connectivity from all three control planes — no Flux/git rollback path
   for this one, so it wants a maintenance window.
-- **Goldilocks/VPA recommendations are fabricated.** There is no metrics-server in the
-  cluster, so the VPA recommender ingests nothing and every VPA object emits its
-  configured floor rather than a measurement — `lowerBound == target == upperBound` is
-  the tell. Either deploy metrics-server (needs proper kubelet serving certs on Talos)
-  or delete Goldilocks + VPA outright; the 91-day `container_*` history already in
-  VictoriaMetrics answers the same sizing questions via PromQL.
 - **Control-plane leader-election flapping investigation was never closed.**
   kube-controller-manager/kube-scheduler intermittently lost their lease and restarted
   (~1 per 17–20 min at the worst). CPU contention and etcd disk I/O (the TSDB sharing

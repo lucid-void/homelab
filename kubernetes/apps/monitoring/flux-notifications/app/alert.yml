@@ -66,9 +66,6 @@ spec:
       namespace: gitea
     - kind: HelmRelease
       name: "*"
-      namespace: goldilocks
-    - kind: HelmRelease
-      name: "*"
       namespace: hermes
     - kind: HelmRelease
       name: "*"
