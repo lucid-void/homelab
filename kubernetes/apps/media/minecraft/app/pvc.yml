@@ -10,6 +10,10 @@ kind: PersistentVolumeClaim
 metadata:
   name: matcha-data
   namespace: media
+  annotations:
+    # The world lives only here. Never let Flux garbage-collect it, even if
+    # this file is dropped from the Kustomization (servers may sit at 0).
+    kustomize.toolkit.fluxcd.io/prune: disabled
 spec:
   accessModes:
     - ReadWriteOnce
@@ -23,6 +27,9 @@ kind: PersistentVolumeClaim
 metadata:
   name: vanilla-data
   namespace: media
+  annotations:
+    # See matcha-data above.
+    kustomize.toolkit.fluxcd.io/prune: disabled
 spec:
   accessModes:
     - ReadWriteOnce

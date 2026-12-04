@@ -32,6 +32,10 @@ spec:
       vulnerabilityScannerEnabled: true
       configAuditScannerEnabled: true
       infraAssessmentScannerEnabled: false
+      # SBOM reports are off: nothing reads them (vulnerability reports do not
+      # need them, CI scans with grype), and at ~580 reports they were most of
+      # etcd's live data and of each kube-apiserver's ~5 GiB watch cache.
+      sbomGenerationEnabled: false
       scanJobTimeout: 5m
       scanJobsConcurrentLimit: 2
       # Scan user workloads only; exclude kube-system and flux-system noise

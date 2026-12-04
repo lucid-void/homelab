@@ -14,7 +14,9 @@ identical for Paper and vanilla and unaffected by MC version upgrades. It also p
 `172.16.20.52`) as a third target, since Velocity exports no Prometheus metrics of its
 own; pinging the backends directly separates a proxy fault from a backend fault
 (`MinecraftServerDown` excludes the proxy target; `MinecraftProxyDown` matches only
-it).
+it). `MinecraftServerDown` also joins on `kube_deployment_spec_replicas > 0`, mapping
+`server_host` `<name>-app.media…` to Deployment `<name>`, so a server scaled to 0 on
+purpose is not an outage. A new server must keep the `<name>-app` Service naming.
 
 World data lives on `openebs-hostpath`, never NFS — so `kubelet_volume_stats_*` for
 these claims reports the node filesystem, not the world, which is why a dedicated

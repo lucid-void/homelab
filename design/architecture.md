@@ -22,6 +22,11 @@ cluster. Deep dives live in `design/docs/`; per-service gotchas live in
 control plane keeps etcd quorum (2 of 3); the rebuilt node rejoins automatically, no
 snapshot needed for a single-node loss.
 
+kube-apiserver requests `6Gi` memory (the `controlPlane` patch in `talconfig.yaml`),
+not Talos' default `512Mi`, which it outgrew roughly tenfold and was first to be
+evicted under memory pressure. It has no memory limit, so a growing watch cache is
+never OOMKilled. Size it from its 7-day working-set peak.
+
 `llm-1` is the one worker: a non-etcd node dedicated to LLM inference, tainted
 `workload=llm:NoSchedule` and labelled `workload=llm`. It exists because a large
 mmap'd model on an etcd member evicts etcd's page cache, and etcd is

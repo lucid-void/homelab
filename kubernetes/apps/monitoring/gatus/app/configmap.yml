@@ -424,7 +424,12 @@ data:
       # inside the server JVM (so it dies with the server), while filebrowser is
       # a sidecar with publishNotReadyAddresses and stays up when the server is
       # down. 5m interval — these are conveniences, not the game itself.
+      #
+      # All four are `enabled: false` while both servers sit at replicas: 0
+      # (see helmrelease-matcha.yml); no pod means no map and no file manager.
+      # Re-enable with the server.
       - name: Minecraft map (matcha)
+        enabled: false
         group: media
         url: https://matcha-map.${CLUSTER_DOMAIN}
         interval: 5m
@@ -435,6 +440,7 @@ data:
           Connection: close
 
       - name: Minecraft map (vanilla)
+        enabled: false
         group: media
         url: https://vanilla-map.${CLUSTER_DOMAIN}
         interval: 5m
@@ -447,6 +453,7 @@ data:
       # filebrowser serves its login page unauthenticated at 200, so no
       # credentials are needed to prove it is alive.
       - name: Minecraft files (matcha)
+        enabled: false
         group: media
         url: https://matcha-files.${CLUSTER_DOMAIN}
         interval: 5m
@@ -457,6 +464,7 @@ data:
           Connection: close
 
       - name: Minecraft files (vanilla)
+        enabled: false
         group: media
         url: https://vanilla-files.${CLUSTER_DOMAIN}
         interval: 5m

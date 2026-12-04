@@ -10,7 +10,7 @@ kubent and security-report all schedule fine under it too.
 
 **Trivy Operator** — chart `aquasecurity/trivy-operator`, mode `standalone` (each scan
 job downloads its own ~300 MB vuln DB), `scanJobsConcurrentLimit: 2`, memory limit
-`2Gi`, `operator.infraAssessmentScannerEnabled: false`.
+`2Gi`, `operator.infraAssessmentScannerEnabled: false`, `operator.sbomGenerationEnabled: false`.
 
 **Falco** — chart `falcosecurity/falco` (`https://falcosecurity.github.io/charts`),
 `driver.kind: modern_ebpf`, `allowSchedulingOnControlPlanes: true` (removes the
@@ -59,6 +59,12 @@ with default policies. Depends on the `cilium` Flux Kustomization.
   set in memory while reconciling and pins to the ceiling during a full scan sweep even
   though steady state is far lower. Re-check with
   `max_over_time(container_memory_working_set_bytes{namespace="security",container="trivy-operator",metrics_path="/metrics/cadvisor"}[7d])`.
+- **Leave `operator.sbomGenerationEnabled` at `false`** — nothing reads SBOM reports
+  (vulnerability reports do not need them; CI scans images with grype), and they are
+  huge: ~580 of them were most of etcd's live data, `media`'s alone listed at 66 MB, an
+  all-namespace `kubectl get sbomreports -A -o json` returned nothing, and every
+  kube-apiserver held them in a ~5 GiB watch cache. Turning the flag off does not delete
+  existing reports; clear them with `kubectl delete sbomreports -A --all`, then defrag etcd.
 - **Leave `operator.infraAssessmentScannerEnabled` at `false`** — node-collector tries
   to `mkdir /etc/systemd`, which fails on Talos's read-only root filesystem.
 - **Falco must use `driver.kind: modern_ebpf` on Talos, never the kernel module or

@@ -24,7 +24,11 @@ spec:
   values:
     controllers:
       app:
-        replicas: 1
+        # Scaled to 0 on 2026-12-04: no player online in the 30 days before,
+        # while the pod held a 6Gi request and ~7 GiB of RAM. The world stays
+        # on vanilla-data (pvc.yml, prune-protected). Set back to 1 to play;
+        # MinecraftServerDown only fires while desired replicas are > 0.
+        replicas: 0
         strategy: Recreate
         annotations:
           reloader.stakater.com/auto: "true"

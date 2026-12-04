@@ -25,7 +25,14 @@ spec:
           # Protocol-level: the server is not answering a Server List Ping, which
           # is exactly what a player's client sees. Catches a wedged JVM that the
           # pod's own probes might still call alive.
-          expr: minecraft_status_healthy{server_host!~".*minecraft-proxy.*"} == 0
+          #
+          # Only for servers meant to be running: a backend scaled to 0 on
+          # purpose (replicas: 0 in its HelmRelease) is not an outage. The
+          # server_host `<name>-app.media...` maps to Deployment `<name>`.
+          expr: >
+            label_replace(minecraft_status_healthy{server_host!~".*minecraft-proxy.*"} == 0,
+              "deployment", "$1", "server_host", "(.+)-app[.].*")
+            and on(deployment) kube_deployment_spec_replicas{namespace="media"} > 0
           for: 5m
           labels:
             severity: critical

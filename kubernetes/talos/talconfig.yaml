@@ -102,6 +102,17 @@ controlPlane:
         scheduler:
           extraArgs:
             bind-address: "0.0.0.0"
+        # Talos' default request is 512Mi, but each kube-apiserver peaked at
+        # 4.6-5.3 GiB over the 7 days to 2026-12-04 (cAdvisor working set). At
+        # 10x over its request it is the kubelet's first eviction pick under
+        # node memory pressure. Request covers the observed peak; no limit, so
+        # a growing watch cache is never OOMKilled. Revisit once Trivy SBOM
+        # reports (most of that cache) are gone.
+        apiServer:
+          resources:
+            requests:
+              cpu: 200m
+              memory: 6Gi
 
 nodes:
   - hostname: cp-1

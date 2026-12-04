@@ -31,6 +31,12 @@ edits, local auth from `minecraft-secret` — not SSO. Each server exposes
 three Services: `{name}-app` 25565, `{name}-files` 8081, `{name}-map` 8080 (squaremap
 binds `0.0.0.0:8080` from inside the JVM, so filebrowser moved to 8081).
 
+**Both servers are scaled to 0** (`replicas: 0` in each HelmRelease) since 2026-12-04,
+after 30 days with no player online. Velocity stays up. The worlds stay on
+`matcha-data`/`vanilla-data`, which carry `kustomize.toolkit.fluxcd.io/prune: disabled`.
+To play again, set `replicas: 1` and re-enable the four `Minecraft map/files` Gatus
+endpoints. `MinecraftServerDown` re-arms by itself.
+
 Sizing: `MEMORY=6G`, container memory limit `9Gi`. `terminationGracePeriodSeconds: 120`
 + `STOP_DURATION: 90` (the 30s default SIGKILLs the JVM mid-save).
 
