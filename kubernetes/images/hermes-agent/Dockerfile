@@ -8,7 +8,7 @@
 #
 # Bump HERMES_VERSION together with the tag in the HelmRelease, and IMAGE_VERSION
 # in .github/workflows/hermes-agent.yml.
-ARG HERMES_VERSION=v0.23.5
+ARG HERMES_VERSION=v0.23.6
 FROM nousresearch/hermes-agent:${HERMES_VERSION}
 
 ARG CLAUDE_CODE_VERSION=2.1.336
