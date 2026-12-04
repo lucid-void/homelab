@@ -2,7 +2,8 @@
 # Grouped UPS shutdown. Design: Homelab repo, design/decisions/ups.md
 #   1. talosctl shutdown --force on every node (no drain), then FSD on
 #      ups-cluster as the backup (nut-client: normal shutdown, drains)
-#   2. wait for 0 clients on ups-cluster (max GROUP1_TIMEOUT s)
+#   2. wait until every node stops answering ping, + POST_DOWN_GRACE s
+#      (max GROUP1_TIMEOUT s)
 #   3. upsmon -c fsd       -> Synology + Proxmox, then this Pi, then killpower
 # Once started it always finishes, even if mains returns.
 # DRY_RUN=1 logs actions instead of performing FSD / upsmon -c fsd.
@@ -10,6 +11,7 @@ set -u
 EVENT="${1:-}"
 DRY_RUN="${DRY_RUN:-0}"
 GROUP1_TIMEOUT="${GROUP1_TIMEOUT:-360}"
+POST_DOWN_GRACE="${POST_DOWN_GRACE:-20}"   # ping stops a few s before the VM is off
 LOCK=/run/ups-shutdown.lock
 log() { logger -t ups-shutdown "$*"; [ -t 1 ] && echo "$*"; return 0; }
 
@@ -68,15 +70,28 @@ else
   fsd_name ups-cluster || log "FSD ups-cluster failed, continuing (nodes still see LB later)"
 fi
 
-waited=0
+# Wait for the nodes to stop answering ping, not for 0 NUT clients: the FSD
+# makes every nut-client log out within seconds, while the VMs need up to
+# ~2.5 min to power off. A Synology that goes first takes Postgres's disk away.
+alive() {
+  local ip up=""
+  for ip in $TALOS_NODES; do ping -c1 -W1 "$ip" >/dev/null 2>&1 && up="$up $ip"; done
+  echo "${up# }"
+}
+start=$SECONDS
 while :; do
-  n=$(clients)
-  if [ "$n" -eq 0 ]; then log "0 clients on ups-cluster after ${waited}s"; break; fi
-  if [ "$waited" -ge "$GROUP1_TIMEOUT" ]; then
-    log "timeout, $n client(s) still on ups-cluster: $(upsc -c ups-cluster 2>/dev/null | tr '\n' ' ')- continuing"
+  up=$(alive)
+  waited=$((SECONDS - start))
+  if [ -z "$up" ]; then
+    log "all Talos nodes stopped answering ping after ${waited}s ($(clients) nut client(s) left)"
+    if [ "$DRY_RUN" != 1 ]; then sleep "$POST_DOWN_GRACE"; fi
     break
   fi
-  sleep 5; waited=$((waited + 5))
+  if [ "$waited" -ge "$GROUP1_TIMEOUT" ]; then
+    log "timeout after ${waited}s, still answering ping: $up - continuing"
+    break
+  fi
+  sleep 5
 done
 
 if [ "$DRY_RUN" = 1 ]; then

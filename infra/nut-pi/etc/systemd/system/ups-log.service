@@ -1,0 +1,11 @@
+[Unit]
+Description=Copy NUT/UPS log lines to SD (DietPi keeps /var/log in RAM)
+After=systemd-journald.service
+
+[Service]
+ExecStartPre=/bin/mkdir -p /var/lib/ups-log
+ExecStart=/bin/sh -c "exec journalctl -f -n 0 -o short-iso-precise -t ups-shutdown -t upsmon -t upssched -t upsd -t usbhid-ups >> /var/lib/ups-log/ups.log"
+Restart=always
+
+[Install]
+WantedBy=multi-user.target

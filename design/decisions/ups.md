@@ -4,16 +4,21 @@
 
 ## Current state
 
-An Eaton Ellipse PRO 850 is connected over USB to a Raspberry Pi 4 (`nut-server`, 172.16.20.7, Debian).
-The Pi also runs the LAN's out-of-cluster DNS resolver, capped at 256 MB so it can't starve the shutdown (`design/decisions/dns.md`). The Pi runs NUT in `netserver` mode. It powers the UniFi switch, the Synology, the Proxmox host and
-itself. **The Pi config is hand-managed.** A redacted copy lives in `infra/nut-pi/` (same paths as
+An APC Smart-UPS C 1500 (pure sine wave, replaced the Eaton on 2026-12-04) is connected over USB to
+a Raspberry Pi 4 (`nut-server`, 172.16.20.7, DietPi). The Pi also runs the LAN's out-of-cluster DNS resolver, capped at 256 MB so it can't starve the shutdown (`design/decisions/dns.md`). The Pi runs NUT in `netserver` mode. The UPS powers the UniFi switch, the Synology and the Proxmox host;
+the Pi gets PoE from the switch. **The Pi config is hand-managed.** A redacted copy lives in `infra/nut-pi/` (same paths as
 on the Pi), so re-copy it there after changing it on the Pi. The passwords are only on the Pi, in
-`/root/nut-credentials.txt`. Logs persist across power loss (`/var/log/journal`, capped at 200 MB).
-The original Debian configs are in `/etc/nut/*.orig`; the
+`/root/nut-credentials.txt`. The original Debian configs are in `/etc/nut/*.orig`; the
 pre-groups state is in `/etc/nut.bak-2026-11-07/`.
 
-The UPS's outlets **cannot be switched individually** (`outlet.*.switchable: no`). The only power
-control is cutting the whole output (`shutdown.return`, 20 s delay, 30 s restart delay).
+**Logs:** DietPi keeps `/var/log` (the journal included) in RAM to spare the SD card, so it is lost
+at every power-off. `ups-log.service` copies only the NUT lines (`ups-shutdown`, `upsmon`,
+`upssched`, `upsd`, `usbhid-ups`) to `/var/lib/ups-log/ups.log` on the SD card. Read that file
+after a power event. The Pi has no RTC: lines logged before NTP syncs after a boot carry the
+last saved time, so they can look a few minutes early.
+
+The only power control used is cutting the whole output (`shutdown.return`). **`offdelay = 240`**
+in `ups.conf` makes the UPS wait 4 min after killpower (check `upsc ups ups.delay.shutdown`).
 
 ### Groups = NUT UPS names
 
@@ -23,7 +28,7 @@ FSD ("forced shutdown") is raised per UPS name, so each name works as a shutdown
 |---|---|---|---|
 | 1 — cluster | `ups-cluster` (`dummy-ups` repeater of `ups`) | cp-1/2/3, llm-1 (`siderolabs/nut-client`, user `upsmon-remote`) | the script raises FSD on `ups-cluster` |
 | 2 — storage + host | `ups` (`usbhid-ups`) | Synology (`monuser`), Proxmox (`upsmon-remote`) | the script runs `upsmon -c fsd` |
-| 3 — Pi + UPS | `ups` | the Pi's own upsmon (primary, `upsmon-local`) | after group 2 logs out (`HOSTSYNC 240`), then killpower |
+| 3 — Pi + UPS | `ups` | the Pi's own upsmon (primary, `upsmon-local`) | as soon as group 2 logs out (`HOSTSYNC 240` is only the cap), then killpower; the UPS cuts output 240 s later |
 
 ### Sequence
 
@@ -44,10 +49,15 @@ FSD ("forced shutdown") is raised per UPS name, so each name works as a shutdown
    **Why not a pod:** an in-cluster upsmon/talosctl would depend on Kubernetes being healthy
    during the outage. **Why not removing the PDBs:** the CNPG primary PDB is by design, and
    any future chart's PDB would silently bring the stall back.
-4. It polls `upsc -c ups-cluster` until there are 0 clients, for at most **360 s**, then moves on anyway.
-5. `upsmon -c fsd` → the Synology and Proxmox shut down → the Pi shuts down → Debian's
-   `nutshutdown` hook sends killpower → the UPS cuts its output 20 s later and restores it when mains
-   is back.
+4. It pings the 4 nodes every 5 s until none answers, then waits **20 s** more
+   (`POST_DOWN_GRACE`), for at most **360 s**, then moves on anyway. The NUT client count is
+   useless here: the FSD makes every node's nut-client log out within about 10 s, while the VMs
+   take up to about 2.5 min to power off.
+5. `upsmon -c fsd` → the Synology and Proxmox start shutting down → the Pi shuts down → Debian's
+   `nutshutdown` hook sends killpower → the UPS cuts its output **240 s** later and restores it
+   when mains is back. The Pi doesn't wait for group 2 to be *off*. A NUT client logs out when its
+   shutdown *starts* (the Synology goes into Safe Mode, Proxmox stops its services), so the Pi halts
+   within seconds of the FSD. The 240 s `offdelay` is what gives group 2 time to finish.
 6. **Once started, the sequence always finishes**, even if mains returns. The Talos VMs are
    already off, and only a power-cycle brings everything back in order. If the UPS ignores
    `shutdown.return` on mains, `POWEROFF_WAIT=5m` in `nut.conf` reboots the Pi.
@@ -64,9 +74,21 @@ The Pi boots whenever it has power. Synology: "Restart automatically when power 
 fixed". Proxmox: BIOS "Restore on AC power loss = Power On", plus a start-on-boot delay so the Talos
 VMs don't start before NFS is served.
 
-**Status (2026-11-08):** the Pi, the Talos nodes, the Synology and Proxmox clients, the BIOS
-setting and the boot delay are all done. **The current UPS can't carry the load, so none of this
-protects anything until it is replaced.** The end-to-end plug-pull test is still open.
+**Status (2026-12-05):** the APC is in, and the plug-pull test on 2026-12-04 ran the whole
+sequence and recovered unattended. It showed the step 4 bug, now fixed by the ping wait. That fix
+passed a dry run but still needs a real plug-pull.
+
+### What the 2026-12-04 tests showed
+
+- **The Pi's own power matters as much as the UPS's.** On the first try the Pi halted early and was
+  re-plugged by hand. The killpower delay (then the default 20 s) expired as it came back and cut
+  Proxmox and the Synology mid-shutdown. Hence `offdelay = 240`, and **never re-plug a halted
+  Pi during a test**: let the UPS cycle the power.
+- **The second run took 26 s from forced shutdown to FSD on group 2.** The script saw 0 clients on
+  `ups-cluster` 10 s after the FSD, while the Talos VMs were still powering off, so the Synology
+  stopped NFS under them. That is why step 4 now waits on ping.
+- With the 240 s delay, Proxmox shut down cleanly before the cut, and everything came back when
+  power returned.
 
 ### What the 2026-11-08 tests showed
 
@@ -84,8 +106,9 @@ protects anything until it is replaced.** The end-to-end plug-pull test is still
   and all Deployments and StatefulSets returned to ready. Boot load peaked at about 195 W.
 - **Sonarr and Radarr can start before Postgres and hang** at "waiting for user intervention". Their
   liveness probes restart them, which takes several minutes.
-- **`nut-client` disconnects about 2 s before a node stops answering ping**, so 0 clients on
-  `ups-cluster` is a good signal that the nodes are going down. It doesn't show every pod stopped.
+- **`nut-client` disconnected about 2 s before a node stopped answering ping** in this
+  test, but only because there was no FSD. With the FSD (the real sequence) it logs out within
+  seconds. See the 2026-12-04 results.
 
 ### Replacing the UPS
 
@@ -97,6 +120,11 @@ protects anything until it is replaced.** The end-to-end plug-pull test is still
 
 ## Rules
 
+- **Never use the NUT client count as "the nodes are off"** — the FSD on `ups-cluster` makes
+  every nut-client log out within seconds, minutes before the VMs are off. `ups-shutdown` waits
+  on ping plus a 20 s grace instead.
+- **Keep `offdelay` at 240 s or more** — the Pi halts as soon as group 2 *starts* shutting down,
+  and the killpower delay is all the time Proxmox and the Synology get to finish.
 - **Never trust a UPS's reported runtime or charge** — this one read 14–17 min and 98% and lasted
   seconds under real load. Both are estimates; only a plug-pull at the real load proves runtime.
 - **Never rename `ups` and never change `monuser`/`secret`** — Synology DSM hardcodes the UPS name
@@ -137,7 +165,9 @@ upsc -c ups-cluster              # .11 .12 .13 .14
 upsc -c ups                      # ::1 (Pi), .2 (Synology), .3 (Proxmox)
 DRY_RUN=1 GROUP1_TIMEOUT=10 /usr/local/sbin/ups-shutdown ups-shutdown   # logs only, checks Talos API
 systemctl is-active ups-shutdown.path   # must be active, or nothing shuts down
-journalctl -t ups-shutdown
+tail -40 /var/lib/ups-log/ups.log   # survives power loss; the journal is in RAM
+systemctl is-active ups-log
+upsc ups ups.delay.shutdown            # 240
 
 # a node
 mise exec -- talosctl -n 172.16.20.11 service ext-nut-client   # Running
