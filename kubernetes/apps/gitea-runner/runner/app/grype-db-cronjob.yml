@@ -67,7 +67,7 @@ spec:
                   echo "grype DB refreshed"
               env:
                 - name: GRYPE_VERSION
-                  value: "0.116.1"
+                  value: "0.122.1"
               securityContext:
                 allowPrivilegeEscalation: false
                 readOnlyRootFilesystem: true
