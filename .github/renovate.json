@@ -81,6 +81,32 @@
     },
     {
       "customType": "regex",
+      "description": "osv-scanner version in the image-scan workflow. Keep it current: an old release rejects new fields in OSV API responses (2.4.0 failed every scan with 'unknown field \"source\"').",
+      "managerFilePatterns": [
+        "/^\\.gitea/workflows/image-scan\\.yml$/"
+      ],
+      "matchStrings": [
+        "OSV_SCANNER_VERSION: \"(?<currentValue>[0-9][^\"]*)\""
+      ],
+      "depNameTemplate": "google/osv-scanner",
+      "datasourceTemplate": "github-releases",
+      "extractVersionTemplate": "^v(?<version>.*)$"
+    },
+    {
+      "customType": "regex",
+      "description": "crane version in the image-scan workflow (pulls each image to a tarball for osv-scanner).",
+      "managerFilePatterns": [
+        "/^\\.gitea/workflows/image-scan\\.yml$/"
+      ],
+      "matchStrings": [
+        "CRANE_VERSION: \"(?<currentValue>[0-9][^\"]*)\""
+      ],
+      "depNameTemplate": "google/go-containerregistry",
+      "datasourceTemplate": "github-releases",
+      "extractVersionTemplate": "^v(?<version>.*)$"
+    },
+    {
+      "customType": "regex",
       "description": "gitea-runner (act_runner) binary baked into the gitea-runner image. Downloaded by version in the Dockerfile, so no manager sees it. The project moved from gitea/act_runner to gitea/runner on gitea.com.",
       "managerFilePatterns": [
         "/^kubernetes/images/gitea-runner/Dockerfile$/"

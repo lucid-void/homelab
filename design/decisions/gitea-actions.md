@@ -110,6 +110,10 @@ merge its own PR.
   write to what jobs can write to.
 - **The CronJob's and the workflow's `GRYPE_VERSION` move together** (one Renovate
   package) — the DB schema follows the grype version.
+- **Every scanner pin in `image-scan.yml` needs a Renovate custom manager** —
+  `GRYPE_VERSION`, `OSV_SCANNER_VERSION`, `CRANE_VERSION` each have one. An old
+  osv-scanner rejects new fields in OSV API responses (`unknown field "source"`), prints
+  no JSON, and fails every scan that touches an affected advisory.
 - **`grype db status` exits 0 for an invalid DB** — read its `Status:` line.
 - **Download Gitea release binaries from `dl.gitea.com`**, not gitea.com's release
   pages, which reset connections from GitHub's hosted runners.

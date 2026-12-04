@@ -32,7 +32,7 @@ concurrency:
 
 env:
   GRYPE_VERSION: "0.116.1"
-  OSV_SCANNER_VERSION: "2.4.0"
+  OSV_SCANNER_VERSION: "2.7.1"
   # osv-scanner can only pull images through a Docker daemon, which the runner
   # does not have; crane pulls each image to a tarball it reads with --archive.
   CRANE_VERSION: "0.22.1"
