@@ -35,7 +35,8 @@ binds `0.0.0.0:8080` from inside the JVM, so filebrowser moved to 8081).
 after 30 days with no player online. Velocity stays up. The worlds stay on
 `matcha-data`/`vanilla-data`, which carry `kustomize.toolkit.fluxcd.io/prune: disabled`.
 To play again, set `replicas: 1` and re-enable the four `Minecraft map/files` Gatus
-endpoints. `MinecraftServerDown` re-arms by itself.
+endpoints. `MinecraftServerDown` and the `ScrapePoolHasNoTargets` exception for
+`minecraft-world-size` (`monitoring.md`) re-arm by themselves.
 
 Sizing: `MEMORY=6G`, container memory limit `9Gi`. `terminationGracePeriodSeconds: 120`
 + `STOP_DURATION: 90` (the 30s default SIGKILLs the JVM mid-save).

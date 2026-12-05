@@ -428,6 +428,27 @@ spec:
               by(cluster) -
               max(kube_node_status_allocatable{job="kube-state-metrics",resource="memory",node!="llm-1"})
               by(cluster)) > 0)) > 0)
+        ScrapePoolHasNoTargets:
+          spec:
+            # Upstream fires on any scrape pool with 0 discovered targets. The
+            # minecraft-world-size pool scrapes a sidecar inside the matcha and
+            # vanilla game pods, so when both servers are scaled to 0 on purpose
+            # (design/decisions/minecraft.md) the pool is empty by design, not
+            # misconfigured. Drop exactly that pool, and only while the summed
+            # spec replicas of both Deployments is 0: with either server up an
+            # empty pool is a real fault again and fires. If kube-state-metrics
+            # is missing, the right-hand side is empty and nothing is dropped
+            # (fails loud). The scrape_job value is
+            # serviceScrape/<namespace>/<VMServiceScrape name>/<endpoint index>;
+            # keep it in sync if the VMServiceScrape in minecraft-monitoring is
+            # renamed. Same MinecraftServerDown pattern: a server scaled to 0
+            # is not an outage.
+            expr: >-
+              (sum(vm_promscrape_scrape_pool_targets) without(status,instance,pod) == 0)
+              unless on(scrape_job)
+              label_replace(
+              sum(kube_deployment_spec_replicas{job="kube-state-metrics",namespace="media",deployment=~"matcha|vanilla"}) == 0,
+              "scrape_job", "serviceScrape/monitoring/minecraft-world-size/0", "", "")
 
     # Disable admission webhooks — operator validates CRs in-process without
     # webhooks; disabling avoids the chicken-and-egg where the webhook server

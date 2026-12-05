@@ -95,6 +95,15 @@ sends nothing when there are no gaps. Deliberate gaps are listed with a reason i
   `kubernetes-system-apiserver` group (`KubeAPIDown`, `KubeAPITerminatedRequests`,
   `KubeAggregatedAPIErrors`, `KubeClientCertificateExpiration`) uses metrics outside the
   drop regex.
+- **`ScrapePoolHasNoTargets` ignores the `minecraft-world-size` pool while both Minecraft
+  servers are scaled to 0** — overridden through `defaultRules.rules.<Alert>.spec.expr`
+  in the vm-stack HelmRelease (a `spec` override merges into the upstream rule; its
+  annotations, `for` and labels survive). The pool scrapes a sidecar in the game pods,
+  so with `replicas: 0` it is empty by design. The exception is keyed on the summed
+  `kube_deployment_spec_replicas` of `matcha`+`vanilla` being 0, so it re-arms the
+  moment either server is scaled up, and a missing kube-state-metrics drops nothing.
+  Never exempt a pool unconditionally: an empty pool is usually a broken selector or a
+  wrong port name.
 - **Validate rules with `promtool check rules` before pushing** — it also checks
   annotation templates, not just PromQL.
 - **Never combine `[BODY]` and `[CERTIFICATE_EXPIRATION]` on one gatus endpoint** — a
