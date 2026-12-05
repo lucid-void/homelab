@@ -36,7 +36,7 @@ spec:
     matchLabels:
       monitoring.${CLUSTER_DOMAIN}/scrape: minecraft-world-size
   endpoints:
-    - port: metrics
+    - port: 9109
       path: /metrics
       # The exporter rescans every 300s, so anything faster just re-serves the
       # same cached numbers. World growth is a days-to-weeks signal.
