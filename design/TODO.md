@@ -69,6 +69,14 @@ topic rather than reading it whole; owner-only items are at the top.
   reopens all ten clients to any realm user. The layout is written down in
   `design/decisions/keycloak.md`, which is a record, not a restore path. Decide whether
   to accept that or drive it from OpenTofu's Keycloak provider.
+- **Hermes has no Gatus check, no Homepage tile and no backup job** (coverage-audit, 4 gaps).
+  `hermes.<domain>` (`hermes/hermes`) is missing from Gatus and Homepage
+  (`design/docs/gitops.md` steps 9 and 10). Neither `hermes/hermes-data` (`nfs-client`, at
+  `/opt/data`: memories, `state.db`, skills, cron) nor `hermes/home-hermes-sandbox` (the
+  sandbox's `/home/agent`) is mounted by a backup CronJob. For each gap, either wire it in
+  or add an exemption with a reason to `coverage-audit`'s `exemptions.json`. The sandbox
+  home holds only re-clonable repos and scratch files, so it is likely an exemption;
+  `hermes-data` is not.
 - **`pve` and `synology` are on neither Gatus nor Homepage.** The add-a-service path now
   covers both surfaces (`design/docs/gitops.md` steps 9 and 10, plus step 8 for gating a
   new OIDC client), and the seven services that had drifted onto the cluster
