@@ -452,7 +452,9 @@ Only if the service has a web UI a human would open. Edit
             icon: myapp.png
 ```
 
-- Groups are `Media`, `AI`, `Games`, `Documents`, `Development`, `Infrastructure`.
+- Groups are `Media`, `AI`, `Games`, `Documents`, `Development`, `Infrastructure`, and
+  `Admin` (collapsed by default via `initiallyCollapsed: true` in its layout entry, for
+  endpoints that must be listed but are not opened day to day).
   Adding a **new** group also needs a `config.settings.layout` entry, or it renders
   with default columns.
 - `icon:` resolves against the homepage dashboard-icons set. When there is no icon for

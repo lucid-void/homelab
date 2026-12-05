@@ -25,6 +25,12 @@ config:
       Infrastructure:
         columns: 3
         style: row
+      # Endpoints that are reachable but not opened day to day. Folded by
+      # default so they stay out of sight; one click expands the group.
+      Admin:
+        columns: 2
+        style: row
+        initiallyCollapsed: true
 
   widgets:
     - datetime:
@@ -168,6 +174,22 @@ config:
             href: https://gatus.${CLUSTER_DOMAIN}
             description: Status monitoring
             icon: gatus.png
+    - Admin:
+        # The Hermes dashboard: the desktop app's remote-gateway backend, behind
+        # its own password gate.
+        - Hermes:
+            href: https://hermes.${CLUSTER_DOMAIN}
+            description: Agent dashboard & desktop-app backend
+            icon: mdi-robot
+        # The API VIP's DNS name (Terraform k8s_vip record + Blocky), held by the
+        # leading control plane. Not an HTTPRoute, so coverage-audit ignores it.
+        # The cert is from the cluster CA and does not carry this name, so the
+        # browser warns, and an anonymous request gets a 401/403 JSON body: a
+        # reference link, not a UI.
+        - Kubernetes API:
+            href: https://k8s.${CLUSTER_DOMAIN}:6443
+            description: API server (VIP)
+            icon: kubernetes.png
 
 resources:
   requests:
