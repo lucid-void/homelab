@@ -1,5 +1,7 @@
 # UPS and power-loss shutdown
 
+**Contents:** Current state · Rules · Verify
+
 **Read before editing:** `kubernetes/talos/talconfig.yaml` (the `nut-client` ExtensionServiceConfig), the Pi at 172.16.20.7 (`/etc/nut/`, `/usr/local/sbin/ups-shutdown`)
 
 ## Current state

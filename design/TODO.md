@@ -3,6 +3,8 @@
 Open work only. A finished item is deleted, not struck through. Grep this file for your
 topic rather than reading it whole; owner-only items are at the top.
 
+**Contents:** Planned · Accepted gaps
+
 ## Planned
 
 - **CRITICAL — needs the owner. Put the recovery keys somewhere that survives losing the rack.**
@@ -17,7 +19,7 @@ topic rather than reading it whole; owner-only items are at the top.
 - **CRITICAL — needs the owner. Restore-test one backup end to end.** No application snapshot
   and no etcd snapshot has ever been restored. Pick one app (Immich is the highest value),
   restore into a clean PVC and a fresh CNPG database, and write the procedure that worked into
-  `design/runbook.md` — today it only restores to a scratch directory. The etcd path
+  `design/runbook/recovery.md` — today it only restores to a scratch directory. The etcd path
   (`talosctl bootstrap --recover-from`) is equally unexercised.
   The weekly restore drill (`design/decisions/backups.md`) now covers restore-to-scratch
   and booting for Keycloak, Gitea and Immich's database; it never restores into
@@ -27,7 +29,7 @@ topic rather than reading it whole; owner-only items are at the top.
   source for re-sealing, and they are on one workstation.** If the controller key is lost,
   every SealedSecret has to be re-sealed from plaintext; some sealed files have no plaintext
   beside them at all (`design/docs/secrets.md`). Decide where the plaintext lives (password
-  manager, or SOPS-encrypted in git), then write the re-seal procedure in `design/runbook.md`.
+  manager, or SOPS-encrypted in git), then write the re-seal procedure in `design/runbook/recovery.md`.
 - **Needs the owner. Back up the OpenTofu state or move it to a remote backend.** It is the
   local gitignored `infra/terraform/terraform.tfstate`; the `backend "pg"` block in
   `infra/terraform/provider.tf` is commented out. Losing it means importing the existing VMs
@@ -275,7 +277,7 @@ topic rather than reading it whole; owner-only items are at the top.
   risk; private network, VPN-gated (see `design/architecture.md` → Key decisions).
 - 64 single-replica Deployments, 2 PDBs, and `postgres-primary` allows 0 disruptions —
   a Talos rolling upgrade blocks on it and takes most services down as it proceeds.
-  Reasonable homelab trade-off; design/runbook.md's upgrade section should state it
+  Reasonable homelab trade-off; design/runbook/operations.md's upgrade section should state it
   explicitly rather than let it be discovered mid-upgrade.
 - `openebs-hostpath` PVC `storage:` requests are fiction — there is no quota, so the
   real ceiling is node free space shared with containerd/etcd/logs. Accepted because

@@ -1,7 +1,7 @@
 # Installation — homelab-k8s
 
 The bootstrap procedure now lives in
-[design/runbook.md](design/runbook.md) → **"Bootstrap — New Cluster from Zero"**.
+[design/runbook/bootstrap.md](design/runbook/bootstrap.md).
 Recovery procedures and the troubleshooting reference are in the same file.
 For the stack overview, see [README.md](README.md).
 
@@ -13,7 +13,7 @@ Nodes, IPs and the API VIP are defined in
 
 ## Pending a move into the runbook
 
-The sections below are the only content of this file that `design/runbook.md` does not
+The sections below are the only content of this file that `design/runbook/` does not
 cover yet. They stay here until they are moved; do not add anything else to this file.
 
 ### Seal Flux bootstrap secrets (fresh cluster only)
@@ -88,4 +88,4 @@ others fail.
 Fix: `etcd.advertisedSubnets`/`listenSubnets` in `talconfig.yaml` — apply and
 reboot the affected nodes.
 Recovery if quorum is already broken: see
-[design/runbook.md](design/runbook.md) → "etcd force-new-cluster (quorum already broken)".
+[design/runbook/recovery.md](design/runbook/recovery.md) → "etcd force-new-cluster (quorum already broken)".

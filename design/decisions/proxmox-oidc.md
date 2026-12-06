@@ -16,7 +16,7 @@ it from `metadata.name`).
 Redirect URI is the Proxmox web UI base URL with no path
 (`https://pve.<domain>:8006` + `:443`); `auth_method_type = BASIC` (the
 `proxmox-openid` Rust crate uses `client_secret_basic`). Credentials are entered into a
-Proxmox OIDC realm manually via `pveum` (see design/runbook.md).
+Proxmox OIDC realm manually via `pveum` (see design/runbook/operations.md).
 
 Permissions follow the `proxmox_roles` claim through the realm's `--groups-claim`, with
 Administrator and PVEAuditor granted to the resulting groups. Both are set by hand on the

@@ -1,5 +1,7 @@
 # Image pinning
 
+**Contents:** Current state · Rules · Verify · Mutable upstream tags: how to confirm, and the Renovate rules · Release age · Image vulnerability scanning (CI)
+
 **Read before editing:** `.github/renovate.json` (read-only — do not modify it here), `.gitea/workflows/image-scan.yml`, `.github/scripts/`, any manifest carrying an image tag
 
 ## Current state

@@ -1,5 +1,7 @@
 # Backups
 
+**Contents:** Current state · Rules · Verify
+
 **Read before editing:** `kubernetes/apps/*/backup/`, `kubernetes/apps/kube-system/etcd-snapshot/`, `kubernetes/images/backup-tools/`
 
 ## Current state
@@ -36,7 +38,7 @@ archiving. `postgres-backup`'s logical dump is the only database backup.
 
 **There are no VM/PBS backups.** Recovery is `tofu apply` + talhelper + Flux
 reconciliation, with data restored from Filen. **Restore procedures are in
-`design/runbook.md`, not here** — per-app restic and etcd both.
+`design/runbook/recovery.md`, not here** — per-app restic and etcd both.
 
 `etcd-snapshot` takes `talosctl etcd snapshot` from the first reachable control plane
 (`.11` → `.12` → `.13`), downloading `talosctl` at runtime. Needs three SealedSecrets:
@@ -67,7 +69,7 @@ by `BACKUP_NAME`, `NAMESPACE` and `SCALE_DOWN`.
 `kubernetes/apps/restore-drill/` — a weekly proof that the Keycloak, Gitea and Immich
 backups restore into something that runs. Three CronJobs share one scratch PVC
 (`restore-drill-scratch`). Design: `docs/superpowers/specs/2026-11-14-restore-drill-design.md`.
-What to do when it fails: `design/runbook.md`, "The restore drill failed".
+What to do when it fails: `design/runbook/recovery.md`, "The restore drill failed".
 
 | Saturday (UTC) | Job | Network | What it proves |
 |---|---|---|---|
@@ -206,7 +208,7 @@ rebuild path, or an in-place restore into production.
   real data, not just metadata.
 - **Restore etcd with `talosctl bootstrap --recover-from <snap>` *instead of* plain
   `talosctl bootstrap`** — running both discards the snapshot. Procedure in
-  `design/runbook.md`.
+  `design/runbook/recovery.md`.
 - **Use the official rclone binary from `downloads.rclone.org` in any image that needs
   the `filen` backend** — it arrived in rclone v1.69 and Alpine's `apk add rclone`
   installs something older that lacks it.
@@ -228,7 +230,7 @@ rebuild path, or an in-place restore into production.
   `Warning: at least one source file could not be read` above it. Paperless's
   Tantivy search index writes `meta.json`/`.managed.json` mode `0600` as uid 1000, hence
   `--exclude=/data/index`; the index is derived data, rebuilt with
-  `document_index reindex` (`design/runbook.md`). Do not instead loosen the backup's
+  `document_index reindex` (`design/runbook/recovery.md`). Do not instead loosen the backup's
   uid — that couples it to the app image. This is Paperless-specific: it holds because
   only one derived path is unreadable there. When the unreadable set is nearly the
   whole tree and there's no PUID/PGID knob to fix it at the source, loosening the uid

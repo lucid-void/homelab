@@ -102,7 +102,7 @@ Homelab/
 │   └── blocky-pi/           # Blocky DNS resolver on the same Pi: install.sh, systemd units, blocky-sync
 ├── .github/workflows/       # CI: image builds, manifest + security scans
 ├── design/                  # design specs, runbook, decisions (operator-only)
-├── INSTALLATION.md          # stub — bootstrap procedure lives in design/runbook.md
+├── INSTALLATION.md          # stub — bootstrap procedure lives in design/runbook/bootstrap.md
 ├── justfile                 # task runner
 └── README.md                # this file
 ```
@@ -111,7 +111,7 @@ Homelab/
 
 ## Where to Find Things
 
-- **Bootstrap a fresh cluster** → [design/runbook.md](design/runbook.md) ("Bootstrap — New Cluster from Zero")
+- **Bootstrap a fresh cluster** → [design/runbook/bootstrap.md](design/runbook/bootstrap.md)
 - **Architecture, decisions, runbook** → [design/](design/)
 - **Per-application detail** → [design/docs/services.md](design/docs/services.md)
 - **Adding a new service end-to-end** → [design/docs/gitops.md](design/docs/gitops.md)

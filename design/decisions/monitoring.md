@@ -1,5 +1,7 @@
 # Monitoring
 
+**Contents:** Current state · Rules · Verify
+
 **Read before editing:** `kubernetes/apps/monitoring/`, any `VMRule` or `VMServiceScrape`, `kubernetes/apps/goldilocks/`
 
 ## Current state

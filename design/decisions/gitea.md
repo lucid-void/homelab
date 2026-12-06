@@ -1,5 +1,7 @@
 # Gitea
 
+**Contents:** Current state · Rules · Verify
+
 **Read before editing:** `kubernetes/apps/gitea/`
 
 ## Current state
@@ -91,7 +93,7 @@ Gitea and Gitea Actions for the PR checks are in `design/TODO.md`.
   Rotating Gitea's SSH host key breaks the fetch until the seal script is re-run.
 - **After any Gitea restore, push GitHub `main` into Gitea before the mirror syncs** —
   otherwise the mirror force-pushes the restored, older `main` over GitHub
-  (`design/runbook.md` → "Gitea restored from backup").
+  (`design/runbook/recovery.md` → "Gitea restored from backup").
 - **Never remove the push mirror's `main` branch filter** — the repo is public and the
   domain private; an unfiltered mirror publishes every pushed branch the moment it lands.
 - **Never re-enable the *Merge commit* or *Squash* merge styles on `homelab`** — both

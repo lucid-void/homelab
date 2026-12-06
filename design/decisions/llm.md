@@ -1,5 +1,7 @@
 # Local LLM
 
+**Contents:** Current state · Clef (decision model) · Rules · Verify
+
 **Read before editing:** `kubernetes/apps/ai/`, `kubernetes/apps/monitoring/ai-monitoring/`
 
 ## Current state

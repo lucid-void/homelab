@@ -4,6 +4,8 @@ Canonical topology and design-decision reference for the `homelab-k8s` Kubernete
 cluster. Deep dives live in `design/docs/`; per-service gotchas live in
 `design/decisions/`.
 
+**Contents:** Cluster Topology · Key decisions · Networking · Storage · Databases · Auth · GitOps · Secrets
+
 ---
 
 ## Cluster Topology

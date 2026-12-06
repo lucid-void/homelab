@@ -16,7 +16,7 @@ cluster workloads (Flux, from `main`). A tiny compose remnant survives only for 
 - **Never read or print secret material** — `recovery.key`, gitignored `*-secret.yml` plaintext, `kubernetes/flux/vars/cluster-secrets.yml`, `infra/terraform/terraform.tfstate*`, `kubernetes/talos/clusterconfig/`, decrypted SOPS output, `kubectl get secret -o yaml|json`; credentials have leaked into agent transcripts before, and each one then has to be rotated
 - **Never hardcode the domain** — use `${CLUSTER_DOMAIN}` (the app's `ks.yml` needs `postBuild.substituteFrom` with `cluster-secrets`, and any existing `${...}` in that path must become `$${...}`); in docs write `<domain>`
 - **Never use `Ingress`** — use `HTTPRoute`/`GRPCRoute` with `parentRefs: [{name: shared, namespace: gateway}]`
-- **Never `kubectl apply` a config change** — it goes through git and Flux; `kubectl` is for diagnostics only; the bootstrap and recovery procedures in `design/runbook.md` are the only sanctioned imperative steps
+- **Never `kubectl apply` a config change** — it goes through git and Flux; `kubectl` is for diagnostics only; the bootstrap and recovery procedures in `design/runbook/` are the only sanctioned imperative steps
 - **Never set `spec.targetNamespace`** on a Kustomization whose resources span namespaces — it overrides every explicit namespace field
 - **Never use `nfsvers=4.1`** in a static PV — the Talos kernel supports NFSv4 only
 - **Never use a rolling image tag** (`latest`, `3`) — and linuxserver.io images need the FULL tag, their short `X.Y.Z` is mutable
@@ -42,28 +42,17 @@ It takes ONE file: loop over files for more than one, a directory checks nothing
 Repo task runner: `justfile` — Packer, OpenTofu and SOPS helpers only, no Talos or
 Kubernetes recipes.
 
-## Network
+## Network and storage
 
-`172.16.20.0/24`, one flat subnet. Full IP plan and hardware: `design/docs/networking.md`.
-
-```
-172.16.20.2        Synology — NFS only (/volume2)
-172.16.20.10       API VIP
-172.16.20.11-.13   cp-1/2/3 — control planes, schedulable
-172.16.20.14       llm-1 — worker, tainted workload=llm
-172.16.20.50       Gateway VIP — every HTTPRoute lands here
-172.16.20.51-.54   pinned LoadBalancer IPs: Plex, Velocity, Blocky, Blocky log DB — must not drift
-```
-
-Storage: media lives on the Synology `media-nfs` RWX PVC, per-app config on `nfs-client`
-dynamic PVCs — CNPG database data is on `nfs-client` too (the Synology, via the
-democratic-csi share), never on the media share.
+One flat `172.16.20.0/24`; every HTTPRoute lands on the Gateway VIP `.50`, and the pinned
+LoadBalancer IPs `.51`–`.54` must not drift. IP plan and hardware: `design/docs/networking.md`;
+storage classes and which data lives where: `design/docs/storage.md`.
 
 ## Which file to read
 
 Read only the file for your task. A bare name is under `design/decisions/`. When a file
 opens with a **Contents** list, read that, then only the section you need — never a
-large file whole (`design/runbook.md` above all).
+large file whole.
 
 - adding or changing a service, Flux structure: design/docs/gitops.md
 - a pod stuck Running or at `Status: Error`, zero logs, `backoffLimit` never fires, exit 99: jobs-and-scripts.md
@@ -107,7 +96,7 @@ large file whole (`design/runbook.md` above all).
 - service inventory, hostnames, auth model: design/docs/services.md
 - UPS, NUT Pi, power-loss shutdown order: ups.md
 - topology, nodes, IP plan, Netbird, `talconfig.yaml`: design/architecture.md
-- bootstrap, upgrades, restore, recovery, VM provisioning (Packer, OpenTofu): design/runbook.md
+- bootstrap, upgrades, restore, recovery, VM provisioning (Packer, OpenTofu): design/runbook/CONTEXT.md
 - open work, known gaps: design/TODO.md
 
 ## Keeping docs in sync
@@ -120,3 +109,10 @@ authoritative and gets copied into manifests. Versions belong in a decision file
 durable constraints (`rclone v1.69+`, Gateway API `<1.7.0`, homebox `0.25.0`).
 `docs/superpowers/` holds historical plans and specs — not kept current, never the
 implemented state.
+
+After adding, renaming or removing a design file, run `.agents/scripts/check-doc-routing.sh`:
+every name routed above must exist, and every design file must have a route. A file over 150
+lines opens with a **Contents** list.
+
+This file breaks the usual ~60-line limit for an entry file on purpose: the hard rules must
+load every session, and the routing list is the catalog. Anything else goes to a design file.

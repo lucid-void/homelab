@@ -210,7 +210,7 @@ client's roles into one list, and `admin` on one app reads as `admin` on all of 
 | Paperless | `PAPERLESS_SOCIAL_ACCOUNT_SYNC_GROUPS_CLAIM`, `..._SYNC_SUPERUSER_GROUP` | **Superuser removed** |
 | LiteLLM | `GENERIC_USER_ROLE_ATTRIBUTE` (value must be a LiteLLM role name) | Created as `internal_user_viewer` |
 | RomM | `OIDC_CLAIM_ROLES`, `OIDC_ROLE_ADMIN`, `OIDC_ROLE_VIEWER` | Role left as it is |
-| Proxmox | `--groups-claim` on the realm, set by hand (`design/runbook.md`) | Not checked |
+| Proxmox | `--groups-claim` on the realm, set by hand (`design/runbook/operations.md`) | Not checked |
 
 **Roles apply at the next login, not immediately.** Removing someone from a group does not
 end a session they already hold in an app.

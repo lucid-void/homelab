@@ -9,7 +9,7 @@ spec:
   # The in-cluster Gitea, the primary repo. The headless gitea-ssh Service has no
   # port mapping, so this dials the pod's 2222. If Gitea is down, Flux keeps the
   # last fetched artifact and keeps applying it. Bootstrap and the "Gitea down"
-  # procedure repoint this at GitHub by hand: design/runbook.md.
+  # procedure repoint this at GitHub by hand: design/runbook/bootstrap.md, design/runbook/recovery.md.
   url: ssh://git@gitea-ssh.gitea.svc.cluster.local:2222/lucid-void/homelab.git
   ref:
     branch: main

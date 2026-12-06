@@ -1,5 +1,7 @@
 # Secrets
 
+**Contents:** Overview · Sealed Secrets · CNPG Database Passwords · OIDC Client Secrets · Backup CronJob Secrets · Talos Secrets (SOPS)
+
 ## Overview
 
 Two secret systems coexist, plus one substitution mechanism built on the first:

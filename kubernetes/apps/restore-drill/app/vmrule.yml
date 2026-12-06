@@ -21,7 +21,7 @@ spec:
             severity: warning
           annotations:
             summary: "Restore drill {{ $labels.cronjob }} has not passed in over 9 days"
-            description: "No backup restore has been proven since then. See 'The restore drill failed' in design/runbook.md."
+            description: "No backup restore has been proven since then. See 'The restore drill failed' in design/runbook/recovery.md."
         # last_successful_time does not exist until the first success, so the
         # rule above can never fire for a drill that has never passed.
         - alert: RestoreDrillNeverPassed
@@ -33,4 +33,4 @@ spec:
             severity: warning
           annotations:
             summary: "Restore drill {{ $labels.cronjob }} has existed for over 9 days and never passed"
-            description: "See 'The restore drill failed' in design/runbook.md."
+            description: "See 'The restore drill failed' in design/runbook/recovery.md."
