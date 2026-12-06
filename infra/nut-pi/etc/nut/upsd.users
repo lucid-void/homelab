@@ -14,3 +14,8 @@
 [monuser]
   password = secret
   upsmon secondary
+
+# Homey Pro NUT app (172.16.11.253): read-only, no upsmon role so it never
+# counts as a client or delays the shutdown sequence.
+[homey]
+  password = <see /root/nut-credentials.txt>

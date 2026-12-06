@@ -13,6 +13,12 @@ on the Pi), so re-copy it there after changing it on the Pi. The passwords are o
 `/root/nut-credentials.txt`. The original Debian configs are in `/etc/nut/*.orig`; the
 pre-groups state is in `/etc/nut.bak-2026-11-07/`.
 
+**Homey Pro** (172.16.11.253, on a separate subnet, routed by the UDM) shows the UPS as a device
+through the community app *Network UPS Tools (NUT)* (`se.nut`). Its NUT user is `homey`, with no
+privileges and no `upsmon` role. The app only sends `USERNAME`/`PASSWORD`, `LIST UPS` and
+`LIST VAR`, never `LOGIN`. So Homey is read-only, doesn't show up in `upsc -c`, and plays no part
+in the shutdown sequence. Power-cut notifications and plug flows live in Homey. Shutdown stays a NUT job.
+
 **Logs:** DietPi keeps `/var/log` (the journal included) in RAM to spare the SD card, so it is lost
 at every power-off. `ups-log.service` copies only the NUT lines (`ups-shutdown`, `upsmon`,
 `upssched`, `upsd`, `usbhid-ups`) to `/var/lib/ups-log/ups.log` on the SD card. Read that file
@@ -131,7 +137,13 @@ passed a dry run but still needs a real plug-pull.
   seconds under real load. Both are estimates; only a plug-pull at the real load proves runtime.
 - **Never rename `ups` and never change `monuser`/`secret`** — Synology DSM hardcodes the UPS name
   `ups` and that login. Because the password is public, `/etc/nftables.conf` on the Pi allows
-  TCP 3493 only from .2, .3, .11–.14 and localhost. Add any new NUT client's IP there.
+  TCP 3493 only from .2, .3, .11–.14, Homey (172.16.11.253) and localhost. Add any new NUT client's IP
+  there: in the file, and live with `nft add element inet nut allowed4 '{ <ip> }'`.
+- **Never give a monitoring-only consumer (Homey, an exporter) an `upsmon` role** — a logged-in
+  secondary on `ups` counts as a client, and the Pi's primary waits for it to log out (up to
+  `HOSTSYNC 240`) before killpower. Give it a privilege-less user instead.
+- **Reload upsd with `systemctl reload nut-server`, not `upsd -c reload`** — the PID file isn't at
+  the path `upsd -c` looks for. A reload keeps every client connected; a restart drops them.
 - **Never let the Pi's own upsmon `MONITOR ups-cluster`** — FSD on group 1 would then shut the Pi
   down too, before group 2.
 - **Clear a stray FSD with `systemctl restart nut-server`, not a driver restart** — upsd holds the
@@ -164,7 +176,7 @@ passed a dry run but still needs a real plug-pull.
 # on the Pi
 upsc -l                          # ups, ups-cluster
 upsc -c ups-cluster              # .11 .12 .13 .14
-upsc -c ups                      # ::1 (Pi), .2 (Synology), .3 (Proxmox)
+upsc -c ups                      # ::1 (Pi), .2 (Synology), .3 (Proxmox); Homey never listed
 DRY_RUN=1 GROUP1_TIMEOUT=10 /usr/local/sbin/ups-shutdown ups-shutdown   # logs only, checks Talos API
 systemctl is-active ups-shutdown.path   # must be active, or nothing shuts down
 tail -40 /var/lib/ups-log/ups.log   # survives power loss; the journal is in RAM
