@@ -19,6 +19,17 @@ privileges and no `upsmon` role. The app only sends `USERNAME`/`PASSWORD`, `LIST
 `LIST VAR`, never `LOGIN`. So Homey is read-only, doesn't show up in `upsc -c`, and plays no part
 in the shutdown sequence. Power-cut notifications and plug flows live in Homey. Shutdown stays a NUT job.
 
+**Limited data: `usbhid-ups` only.** Over USB HID the APC reports battery charge, runtime and
+battery voltage, status, model and firmware (`UPS 10.0 / ID=1005`). It does **not** report `ups.load`,
+input or output voltage, current, or temperature, so Homey and any exporter only get the basic
+values. The unit (made 2016) has no Modbus: `apc_modbus` finds the HID report IDs, then every
+register read times out, and the front panel has no Modbus option. It speaks APC **MicroLink**
+instead. On 2026-12-06 a one-off test run of `apcmicrolink`, built from NUT master, read the
+full set over USB: real power, load, voltage, current, temperature and the battery part (RBC6).
+That driver has **no driver-assisted shutdown** (no killpower), and its USB mode is experimental.
+It also can't share the USB port with `usbhid-ups`, so it isn't used. Re-check is in
+`design/TODO.md`.
+
 **Logs:** DietPi keeps `/var/log` (the journal included) in RAM to spare the SD card, so it is lost
 at every power-off. `ups-log.service` copies only the NUT lines (`ups-shutdown`, `upsmon`,
 `upssched`, `upsd`, `usbhid-ups`) to `/var/lib/ups-log/ups.log` on the SD card. Read that file
@@ -152,6 +163,13 @@ passed a dry run but still needs a real plug-pull.
 - **Expect `nut-driver@ups-cluster` to fail once at boot** — the repeater needs upsd, which
   starts after the drivers. systemd restarts it about 15 s later. Don't add `After=nut-server`
   (it would cycle with nut-server's `After=nut-driver.target`).
+- **`systemctl enable --now` every unit you add on the Pi** — `ups-log.service` was only started,
+  never enabled, so it was dead after the next boot and logged nothing from 2026-12-04 to
+  2026-12-06. Check `systemctl is-enabled ups-log ups-shutdown.path` after any change.
+- **Never let `apt` or `dietpi-update` run without a reboot straight after** — both can replace
+  the running kernel package (it happened on 2026-12-06). Modules that aren't already loaded
+  then can't load, so hardware that needs a new module (a USB replug, for example) may fail.
+  Reboot while on mains, then run the Verify block.
 - **Put the timer script in a systemd service, never directly in `CMDSCRIPT`** — upssched runs as
   `nut`, which can't read `/root/nut-credentials.txt` or run `upsmon -c fsd`.
 - **Create `/run/nut` on Proxmox yourself** — the PVE `nut-client` install lacks
@@ -180,7 +198,7 @@ upsc -c ups                      # ::1 (Pi), .2 (Synology), .3 (Proxmox); Homey 
 DRY_RUN=1 GROUP1_TIMEOUT=10 /usr/local/sbin/ups-shutdown ups-shutdown   # logs only, checks Talos API
 systemctl is-active ups-shutdown.path   # must be active, or nothing shuts down
 tail -40 /var/lib/ups-log/ups.log   # survives power loss; the journal is in RAM
-systemctl is-active ups-log
+systemctl is-active ups-log; systemctl is-enabled ups-log   # active, enabled
 upsc ups ups.delay.shutdown            # 240
 
 # a node

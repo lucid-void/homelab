@@ -34,8 +34,6 @@ topic rather than reading it whole; owner-only items are at the top.
   local gitignored `infra/terraform/terraform.tfstate`; the `backend "pg"` block in
   `infra/terraform/provider.tf` is commented out. Losing it means importing the existing VMs
   and DNS records by hand.
-- **Replace the UPS.** The Eaton Ellipse PRO 850 lasts seconds at real load, so a power cut still
-  hard-crashes everything. Requirements and the post-install test are in `design/decisions/ups.md`.
 - **Rotate the Sonarr Postgres password.** Sonarr prints it in its startup log, and it landed in an
   agent transcript on 2026-11-08.
 - **ZeroTier VM (.23) stayed down after both 2026-11-08 restarts.** Find out why it doesn't start
@@ -44,6 +42,16 @@ topic rather than reading it whole; owner-only items are at the top.
   end to end (`design/decisions/ups.md`). Still to do: a NUT exporter + VMRule alerts (on battery, FSD,
   a client missing from `ups-cluster`), Gatus/Homepage entries, a UniFi DHCP reservation and
   DNS name, and rotating the Pi's root password (it was shared in an agent session).
+- **Needs the owner. Plug-pull test of the APC with the ping-wait fix.** The 2026-12-04 run found
+  the step 4 bug; the ping-wait fix has only passed a dry run. Pull mains at real load, check the
+  shutdown order, the 240 s killpower and unattended recovery, then update the Status line in
+  `design/decisions/ups.md`.
+- **From February 2027: re-check NUT's `apcmicrolink` driver for the APC.** The SMC1500I only
+  reports battery, runtime and status over `usbhid-ups`; load, watts, voltage, current and
+  temperature need the MicroLink protocol (no Modbus on this unit). A test run of `apcmicrolink`
+  from NUT master read all of them over USB on 2026-12-06, but the driver had no killpower and its
+  USB mode was experimental, so it can't replace `usbhid-ups` yet. Swap only once a NUT release has
+  driver-assisted shutdown for it, then redo the plug-pull test. Details: `design/decisions/ups.md`.
 - **Public DNS records are wrong for two services.** `pi.<domain>` is `172.16.20.1` in
   Cloudflare (`ip_last = 1` in `infra/terraform/external.tf`; the Pi is `.7`). `matcha` and
   `vanilla.<domain>` have no public record despite the external-dns annotation. The LAN
