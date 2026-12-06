@@ -10,7 +10,7 @@ FROM debian:trixie-20261020-slim
 # checked against the release's own .sha256 asset, so a bump needs no hash edit.
 # Downloaded from dl.gitea.com, not gitea.com's release page: gitea.com resets
 # connections from GitHub's hosted runners.
-ARG GITEA_RUNNER_VERSION=6.1.0
+ARG GITEA_RUNNER_VERSION=6.2.0
 
 RUN apt-get -o Acquire::Retries=3 update && \
     DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=3 install -y --no-install-recommends \
