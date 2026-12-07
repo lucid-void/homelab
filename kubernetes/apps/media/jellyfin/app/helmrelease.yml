@@ -38,7 +38,7 @@ spec:
           youtube-dir:
             image:
               repository: alpine
-              tag: "3.24"
+              tag: "3.25"
             command: ["/bin/sh", "-c", "mkdir -p /share/YouTube || true"]
             securityContext:
               runAsUser: 2202

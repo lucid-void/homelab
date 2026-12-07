@@ -45,7 +45,7 @@ spec:
                 defaultMode: 0755
           containers:
             - name: reporter
-              image: alpine:3.24
+              image: alpine:3.25
               command: ["/bin/sh", "-c"]
               args:
                 # `timeout` bounds the install and the `&&` makes a failure exit
