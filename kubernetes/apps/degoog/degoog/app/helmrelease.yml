@@ -25,6 +25,8 @@ spec:
   values:
     controllers:
       app:
+        annotations:
+          reloader.stakater.com/auto: "true"
         replicas: 1
         containers:
           app:
@@ -73,3 +75,9 @@ spec:
         existingClaim: degoog-data
         globalMounts:
           - path: /app/data
+      currency-slot:
+        type: configMap
+        name: degoog-currency-slot
+        globalMounts:
+          - path: /app/data/plugins/currency-slot
+            readOnly: true

@@ -6,3 +6,18 @@ resources:
   - ./settings-sealed.yml
   - ./helmrelease.yml
   - ./route.yml
+# The currency converter slot, a custom Degoog plugin. Mounted over
+# /app/data/plugins/currency-slot; the fixed name lets the HelmRelease reference
+# it, and Reloader restarts Degoog when the plugin changes. Substitution is off
+# for it: the ks.yml substitutes cluster vars, which would eat the JS `${...}`.
+configMapGenerator:
+  - name: degoog-currency-slot
+    namespace: degoog
+    files:
+      - currency-slot/index.js
+      - currency-slot/style.css
+    options:
+      annotations:
+        kustomize.toolkit.fluxcd.io/substitute: disabled
+generatorOptions:
+  disableNameSuffixHash: true
