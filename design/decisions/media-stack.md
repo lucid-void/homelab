@@ -27,7 +27,7 @@ own (VPN-gated like the rest of the media stack). Suwayomi ships with no extensi
 (`["https://github.com/keiyoushi/extensions/tree/repo"]`) so sources are installable —
 installing a source and adding a manga is runtime app-state, done in the web UI, not
 GitOps. For licensed English titles use a source like ComicK/Bato/WeebCentral
-(Keiyoushi), not MangaDex (licensed-empty).
+(Keiyoushi), not MangaDex (licensed-empty). Degoog's Google engine also uses this FlareSolverr, so scaling Suwayomi to 0 breaks Google results in Degoog.
 
 Kavita's first admin is created by an idempotent `kavita-bootstrap` Job
 (POST `/api/account/register`; first user auto-becomes admin; creds from
