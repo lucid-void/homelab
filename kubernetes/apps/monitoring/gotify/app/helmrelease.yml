@@ -29,7 +29,7 @@ spec:
           app:
             image:
               repository: gotify/server
-              tag: "3.1.1"
+              tag: "3.2.0"
             env:
               TZ: Europe/Brussels
               GOTIFY_SERVER_PORT: "80"
