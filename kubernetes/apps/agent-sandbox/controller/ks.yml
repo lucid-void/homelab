@@ -37,4 +37,4 @@ spec:
             spec:
               containers:
                 - name: agent-sandbox-controller
-                  image: registry.k8s.io/agent-sandbox/agent-sandbox-controller:v1.0.13
+                  image: registry.k8s.io/agent-sandbox/agent-sandbox-controller:v1.0.14
