@@ -25,10 +25,12 @@ and mobile apps (owner decision 2026-12-10, spec
   an auth proxy would break the apps' pairing). Each paired device gets its own revocable
   token; a pairing link is the only credential. A hostname pairing address makes orcad
   accept any source address — reachability is the boundary.
-- **Agents** Claude Code with its own tools, skills and the repo's `CLAUDE.md` (unlike
-  Hermes, where Claude is a bare model). Auth `CLAUDE_CODE_OAUTH_TOKEN` from
-  `orca-claude-secret`: **the same token Hermes uses** (owner decision), so a leak means
-  rotating it for both and usage limits are shared on one plan.
+- **Agents** the Claude Code CLI with its own tools, skills and the repo's `CLAUDE.md`
+  (Hermes runs the same CLI but with those disabled, every tool call going through
+  Hermes). Auth is the subscription OAuth token from `claude setup-token`, not an API key,
+  in `CLAUDE_CODE_OAUTH_TOKEN` from `orca-claude-secret`: **the same token Hermes uses**
+  (owner decision), so a leak means rotating it for both and usage limits are shared on
+  one plan.
 - **Cluster access, two paths** (owner decision):
   - **MCP** (actions): Hermes's `kubernetes`, `flux`, `victoriametrics` and `gitea` MCP
     servers, whose policies admit the Orca pod on `:8080`, plus hosted Context7. Writes
@@ -71,7 +73,7 @@ through the admission-gated MCP servers.
    lists. Token (Settings → Applications, signed in as `orca`) with scopes
    `write:repository`, `write:issue`, `read:user`.
 2. **Seal:** `kubernetes/apps/orca/seal-secrets.sh` (Gitea token) and
-   `kubernetes/apps/orca/seal-secrets.sh claude` (the Hermes Claude token); commit both
+   `kubernetes/apps/orca/seal-secrets.sh claude` (the Claude Code OAuth token Hermes uses, from `claude setup-token`); commit both
    `*-sealed.yml`.
 3. **Make the image public** after the first build: GitHub → Packages →
    `orca` → Package settings → Change visibility → Public. New GHCR packages start
