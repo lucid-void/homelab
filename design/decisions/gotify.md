@@ -1,6 +1,6 @@
 # Gotify
 
-**Read before editing:** `kubernetes/apps/monitoring/gotify/`, `kubernetes/apps/monitoring/gotify-bootstrap/`, `kubernetes/apps/monitoring/gotify-telegram/`, `kubernetes/apps/monitoring/flight-tracker/`
+**Read before editing:** `kubernetes/apps/monitoring/gotify/`, `kubernetes/apps/monitoring/gotify-bootstrap/`, `kubernetes/apps/monitoring/gotify-telegram/`, `kubernetes/apps/monitoring/telegram-bot/`
 
 ## Current state
 
@@ -52,7 +52,7 @@ durable record — the TTL deletes the pod's logs an hour later.
 `activeDeadlineSeconds: 600` bounds the otherwise-unbounded `until curl .../health`
 wait.
 
-**Telegram alerts** are the `alerts` module of the bot in `monitoring/flight-tracker`: it
+**Telegram alerts** are the `alerts` module of the bot in `monitoring/telegram-bot`: it
 polls `GET /message?limit=100` every 10 s with the `gotify-client-secret` token, forwards
 messages newer than a persisted `last_id`, and drops them while muted with `/alerts off`
 (they stay in the Gotify UI). Polling replaced a WebSocket bridge to keep the bot stdlib-only,

@@ -30,7 +30,7 @@ spec:
               requiredDuringSchedulingIgnoredDuringExecution:
                 - labelSelector:
                     matchLabels:
-                      app.kubernetes.io/name: flight-tracker
+                      app.kubernetes.io/name: telegram-bot
                   topologyKey: kubernetes.io/hostname
           securityContext:
             runAsNonRoot: true

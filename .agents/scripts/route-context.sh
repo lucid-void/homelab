@@ -130,8 +130,8 @@ case "$P" in
   kubernetes/apps/monitoring/gotify-bootstrap/app/bootstrap.sh) emit design/decisions/changedetection.md ;;&
   kubernetes/apps/monitoring/gotify/*|kubernetes/apps/monitoring/gotify-bootstrap/*|kubernetes/apps/monitoring/gotify-telegram/*)
                                           emit design/decisions/gotify.md ;;&
-  kubernetes/apps/monitoring/flight-tracker/*)
-    emit design/decisions/flight-tracker.md
+  kubernetes/apps/monitoring/telegram-bot/*)
+    emit design/decisions/telegram-bot.md
     emit design/decisions/gotify.md ;;&
 
   # --- monitoring (repo-wide claim; more specific monitoring subdirs above

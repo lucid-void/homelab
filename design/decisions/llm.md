@@ -45,7 +45,7 @@ creates a new empty one rather than failing.
 `clef.ai.svc.cluster.local:8080`. It is **not** a `llama-swap` model and **not** behind LiteLLM:
 Clef is a Qwen backbone plus a trained `joint_head` and custom code, and it answers with one
 probability per option in a single forward pass (no text generation). The only client is the
-Telegram bot (`design/decisions/flight-tracker.md`).
+Telegram bot (`design/decisions/telegram-bot.md`).
 
 ## Rules
 

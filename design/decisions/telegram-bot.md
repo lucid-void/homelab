@@ -1,6 +1,6 @@
-# Telegram bot (`flight-tracker`)
+# Telegram bot
 
-**Read before editing:** `kubernetes/apps/monitoring/flight-tracker/`
+**Read before editing:** `kubernetes/apps/monitoring/telegram-bot/`
 
 **Contents** — read this list, then only the section you need:
 
@@ -11,9 +11,9 @@
 
 ## Current state
 
-Single-user Telegram bot in `monitoring`. It still carries the name `flight-tracker`, but the
-flight-tracking module (AeroDataBox) was removed on 2026-12-10; only the name, the PVC and
-the old `state.json` remain from it. `/alerts` mutes Gotify forwarding, `/status` summarises cluster health. `alerts.py` runs Clef triage on Gotify messages below priority 8, and `news.py` sends a twice-daily FreshRSS digest of articles scored against `news-profile.json`. Nine
+Single-user Telegram bot `telegram-bot` in `monitoring`. It began as `flight-tracker`; the
+flight module (AeroDataBox) was removed on 2026-12-10 and the app renamed after it. Its old
+`state.json` is still on the PVC as the offset seed (below). `/alerts` mutes Gotify forwarding, `/status` summarises cluster health. `alerts.py` runs Clef triage on Gotify messages below priority 8, and `news.py` sends a twice-daily FreshRSS digest of articles scored against `news-profile.json`. Nine
 stdlib-only Python files (`core.py`, `alerts.py`, `status.py`, `clef.py`, `triage.py`, `freshrss.py`, `interests.py`, `news.py`, `main.py`) plus the data file `news-profile.json` (10 entries in total) are delivered by one `configMapGenerator` `files:`; state is
 JSON on an `nfs-client` PVC.
 
@@ -38,9 +38,12 @@ on the class. The core needs no change.
 - **It is the only `getUpdates` consumer of the shared bot token.** `gotify-telegram` only
   sends. A second poller, or a webhook, on the same token makes Telegram answer `409` and
   the receiver loop will back off and log `getUpdates failed`.
-- **Do not rename the app, Kustomization, Deployment or `flight-tracker-data` PVC without
+- **Do not rename the app, Kustomization, Deployment or `telegram-bot-data` PVC without
   copying the state first.** A rename changes the Flux Kustomization name and `prune: true`
-  deletes the PVC holding the alerts, news and offset state.
+  deletes the PVC holding the alerts, news and offset state. The 2026-12 rename from
+  `flight-tracker` did it in two PRs: a stub old Kustomization kept the old PVC while a
+  `migrate-state` initContainer copied it (skipped once `core.json` exists), then the stub
+  and the initContainer were deleted.
 - **`core.json` is authoritative for the update offset; `state.json["offset"]` is only the
   first-start seed.** On the first start after the split the core reads the old offset from
   `state.json`, so Telegram does not replay old commands.
@@ -61,7 +64,7 @@ on the class. The core needs no change.
   (`gotk_resource_info` is absent); it needs kube-state-metrics custom resource state in the
   `vm-stack` HelmRelease first. Flux events still reach Telegram through the alerts module.
 - **Do not prune `gotify-telegram`** without sealing a separate `telegram-secret` for this
-  app: `flight-tracker` `dependsOn` it for that Secret.
+  app: `telegram-bot` `dependsOn` it for that Secret.
 - **The `configMapGenerator` must set `namespace: monitoring`**, as `gotify-bootstrap`
   does. Without it kustomize leaves the Deployment's volume pointing at the un-hashed
   ConfigMap name and the pod sticks in `ContainerCreating`.
@@ -189,9 +192,9 @@ on the class. The core needs no change.
 ## Verify
 
 ```bash
-mise exec -- kubectl get deploy,pvc -n monitoring | grep flight-tracker
-mise exec -- kubectl logs -n monitoring deploy/flight-tracker
-python3 -m unittest discover -s kubernetes/apps/monitoring/flight-tracker/tests
+mise exec -- kubectl get deploy,pvc -n monitoring | grep telegram-bot
+mise exec -- kubectl logs -n monitoring deploy/telegram-bot
+python3 -m unittest discover -s kubernetes/apps/monitoring/telegram-bot/tests
 ```
 
 Then send `/status` to the bot.

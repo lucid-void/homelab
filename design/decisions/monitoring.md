@@ -87,7 +87,7 @@ sends nothing when there are no gaps. Deliberate gaps are listed with a reason i
 - **The Telegram bot's `/status` reads `ALERTS`, `kube_pod_status_phase`,
   `kube_deployment_status_replicas_unavailable` and `kube_cronjob_*` from VMSingle** —
   renaming or dropping those series (a kube-state-metrics or vmalert change) turns its lines
-  red. Detail in `design/decisions/flight-tracker.md`.
+  red. Detail in `design/decisions/telegram-bot.md`.
 - **Pin `metrics_path="/metrics/cadvisor"` on every `container_*` selector** — the
   kubelet exports `container_memory_working_set_bytes`, `container_cpu_usage_seconds_total`
   and the rest from two scrape endpoints (`/metrics/cadvisor` and `/metrics/resource`),

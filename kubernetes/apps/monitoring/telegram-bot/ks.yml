@@ -1,0 +1,23 @@
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: &app telegram-bot
+  namespace: flux-system
+spec:
+  targetNamespace: monitoring
+  commonMetadata:
+    labels:
+      app.kubernetes.io/name: *app
+  dependsOn:
+    - name: sealed-secrets
+    - name: gotify-telegram   # owns telegram-secret, which this app reuses
+    - name: flight-tracker    # migration stub: owns the old PVC and freshrss-api-secret (remove in step 2)
+  path: ./kubernetes/apps/monitoring/telegram-bot/app
+  prune: true
+  sourceRef:
+    kind: GitRepository
+    name: home-kubernetes
+  wait: true
+  interval: 30m
+  timeout: 5m

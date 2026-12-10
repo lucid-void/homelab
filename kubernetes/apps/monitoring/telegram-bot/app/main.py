@@ -91,7 +91,7 @@ def main():
         core.log("FRESHRSS_USER or FRESHRSS_API_PASSWORD missing or empty, news module off")
     bot.register(status.Status(bot.ctx("status"), lambda promql: status.vm_query(vm_url, promql)))
     bot.start()
-    core.log("flight-tracker started")
+    core.log("telegram-bot started")
     bot.run()
 
 
