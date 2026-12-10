@@ -1,7 +1,8 @@
 locals {
   external = {
+    # The NUT Pi. Must match pi in kubernetes/apps/network/blocky/app/blocky.conf.
     pi = {
-      ip_last    = 1
+      ip_last    = 7
       dns_records= []
     }
     synology = {

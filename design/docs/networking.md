@@ -299,6 +299,13 @@ annotations:
 
 Because the annotation-filter applies to every source, adding `service` did not change any existing LoadBalancer — `plex-direct` is unannotated and stays unpublished.
 
+Hosts outside the cluster (`pi`, `synology` with its `nas` CNAME, `pve`) are not
+external-dns's: OpenTofu publishes them from `infra/terraform/external.tf`
+(`ip_last` is the last octet), applied by hand. Each must match its line in
+`kubernetes/apps/network/blocky/app/blocky.conf`. The LAN resolvers answer from Blocky,
+so a wrong Cloudflare record only shows up for Netbird clients (`pi` pointed at `.1`
+until 2026-12).
+
 No Cloudflare proxy. External access requires Netbird VPN.
 
 Manifests: `kubernetes/apps/network/external-dns/`

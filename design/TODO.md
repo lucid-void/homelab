@@ -52,10 +52,11 @@ topic rather than reading it whole; owner-only items are at the top.
   from NUT master read all of them over USB on 2026-12-06, but the driver had no killpower and its
   USB mode was experimental, so it can't replace `usbhid-ups` yet. Swap only once a NUT release has
   driver-assisted shutdown for it, then redo the plug-pull test. Details: `design/decisions/ups.md`.
-- **Public DNS records are wrong for two services.** `pi.<domain>` is `172.16.20.1` in
-  Cloudflare (`ip_last = 1` in `infra/terraform/external.tf`; the Pi is `.7`). `matcha` and
-  `vanilla.<domain>` have no public record despite the external-dns annotation. The LAN
-  resolvers mask both; Netbird clients still get them wrong.
+- **`matcha` and `vanilla.<domain>` have no public record** despite the external-dns
+  annotation on the Velocity Service. The LAN resolvers mask it; Netbird clients can't
+  resolve them. The annotations in git look right, so start with the external-dns logs
+  for the `service` source (`kubectl logs -n network deploy/external-dns`). (`pi` is
+  fixed in `infra/terraform/external.tf`; the owner runs `tofu apply`.)
 - **Find what makes Plex run out of memory overnight.** OOM-killed about every 28 minutes
   between 00:25 and 04:25 UTC at the old 4Gi limit; raised to 8Gi on 2026-11-09 without
   establishing the cause. If kills continue, find the job.
