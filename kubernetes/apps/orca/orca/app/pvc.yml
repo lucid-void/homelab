@@ -4,7 +4,8 @@
 # under ~/work. openebs-hostpath, not nfs-client: SQLite WAL needs local
 # locking (design/docs/storage.md). Node-local, so the pod stays on the node
 # that first bound it. Not backed up (coverage-audit exemption): recovery is a
-# re-pair, and the work lives in Gitea branches. The size is advisory on hostpath.
+# re-pair, and the work lives in Gitea branches. The size is advisory on hostpath:
+# it shares the node's EPHEMERAL partition with etcd (design/docs/storage.md).
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:

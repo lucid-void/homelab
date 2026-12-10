@@ -59,6 +59,9 @@ spec:
               tag: "v1.4.293-1"
             env:
               TZ: Europe/Brussels
+              # Claude Code stays at the version pinned in the image; its
+              # self-updater would install unpinned builds into $HOME (the PVC).
+              DISABLE_AUTOUPDATER: "1"
               ORCA_PAIRING_ADDRESS: wss://orca.${CLUSTER_DOMAIN}
               ORCA_PORT: "6768"
               # The same token Hermes uses (owner decision); seal-secrets.sh claude.
@@ -127,5 +130,7 @@ spec:
           - path: /home/orca
       tmp:
         type: emptyDir
+        # Node ephemeral storage on a control plane, next to etcd.
+        sizeLimit: 2Gi
         globalMounts:
           - path: /tmp

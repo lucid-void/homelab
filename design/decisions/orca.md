@@ -73,7 +73,11 @@ through the admission-gated MCP servers.
 2. **Seal:** `kubernetes/apps/orca/seal-secrets.sh` (Gitea token) and
    `kubernetes/apps/orca/seal-secrets.sh claude` (the Hermes Claude token); commit both
    `*-sealed.yml`.
-3. **Pair** once the pod runs (as the pod's own user; the link is a credential — do not
+3. **Make the image public** after the first build: GitHub → Packages →
+   `orca` → Package settings → Change visibility → Public. New GHCR packages start
+   private and the HelmRelease has no pull secret, so the pod sits in
+   `ImagePullBackOff` until then (same as `hermes-sandbox`).
+4. **Pair** once the pod runs (as the pod's own user; the link is a credential — do not
    paste it anywhere else):
    - desktop: `mise exec -- kubectl -n orca exec -it deploy/orca -- orca-ide pair --address wss://orca.<domain>`
      → Orca desktop: Settings → Remote Orca Servers → Add server → paste the link.
@@ -94,6 +98,10 @@ through the admission-gated MCP servers.
   existing tag. Renovate bumps `ORCA_VERSION` and `IMAGE_VERSION` together (one PR), and
   the HelmRelease tag in a second PR once the image is published. Claude Code, kubectl,
   flux, kubeconform and mise are bumped by hand: raise the `-<n>` suffix.
+- **Agents clone and push via the in-cluster URL**
+  `http://gitea-http.gitea.svc.cluster.local:3000/lucid-void/homelab.git` — the git
+  credential is stored for that URL only; a clone over `https://git.<domain>` gets no
+  credential and its push fails.
 - **Never put the state on `nfs-client`** — SQLite WAL (storage.md).
 - **Never add an auth proxy in front of the route** — owner decision; pairing tokens are
   the auth.
@@ -117,5 +125,9 @@ for v in "get secrets -A" "create pods/exec -n hermes" "delete pods -n orca" "pa
 mise exec -- kubectl -n orca exec deploy/orca -- claude mcp list       # kubernetes/flux/victoriametrics/gitea/context7 ✓
 ```
 
-Measured after deploy (fill in): peak memory with 4 agents ___; restart keeps sessions
-and pairing ___.
+Measured before deploy (local container, same volume): SIGKILL then restart of the same
+container (same hostname, orcad got the same PID 32 as the stale lock) starts cleanly
+three times out of three — no stale-lock refusal after an OOM kill.
+
+Measured after deploy (fill in): peak memory with 4 agents ___; pod restart keeps
+sessions and pairing ___.

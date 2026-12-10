@@ -162,6 +162,12 @@ Nodes are 100 GB (`EPHEMERAL` ≈ 105 GB after Talos claims the other partitions
 | cp-2 | ~30 GB | ~1.4 GB → ~2.5 GB (matcha world, pregenerated) |
 | cp-3 | ~28 GB | ~1.4 GB → ~2.5 GB (vanilla world, pregenerated) |
 
+`orca/orca-data` (the Orca server's `$HOME`: state, Claude Code config, mise tools, the
+agents' clones and worktrees) lands on whichever control plane first schedules it and
+grows with the agents' work; it is not quota-bound. Check its size with
+`kubectl -n orca exec deploy/orca -- du -sh /home/orca` and prune `~/work` if a node
+gets tight.
+
 `obsidian/couchdb-data` is pinned to **cp-1**, sharing the node with Plex's config. It
 is negligible in size — an Obsidian vault is text plus one header per chunk — so it
 does not change the capacity picture, but it is a fourth hostpath consumer and it means
