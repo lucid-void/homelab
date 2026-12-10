@@ -9,6 +9,7 @@ One job: routine changes to a running cluster. Tools and conventions: [CONTEXT.m
 - [Upgrade Talos](#upgrade-talos)
 - [Upgrade Kubernetes](#upgrade-kubernetes)
 - [Upgrade Flux](#upgrade-flux)
+- [Upgrade Postgres to a new major version (CNPG)](#upgrade-postgres-to-a-new-major-version-cnpg)
 - [Add a New Secret](#add-a-new-secret)
 - [Add a New Application](#add-a-new-application)
 - [Force Flux Reconciliation](#force-flux-reconciliation)
@@ -199,6 +200,73 @@ Verify:
 flux version          # distribution should match the new tag
 kubectl get pods -n flux-system
 ```
+
+## Upgrade Postgres to a new major version (CNPG)
+
+> **Untested.** Written 2026-12-10 from CloudNativePG's "Postgres major version upgrades"
+> page and the repo state. Never rehearsed here. Correct it on first use.
+
+The shared `postgres` cluster serves every app database at once (the `Database` CRs
+under `kubernetes/apps/*/database/`), so a major upgrade moves all of them together.
+CNPG does it **offline and in place**. Changing the major shuts down every instance, so
+every app on Postgres is down, and Keycloak with it: no SSO logins anywhere. A
+`<primary-pod>-major-upgrade` Job then runs `pg_upgrade --link`, the primary restarts on
+the new major, and the replica is re-cloned from it.
+
+**Before** (days ahead):
+
+1. **Check every app supports the new major.** Release notes for each database's app,
+   above all Immich: its `vector` and `vchord` extensions must exist for the new major
+   in the new image.
+2. **Build the new image.** `kubernetes/images/postgres-cnpg-immich/Dockerfile` with
+   `PG_MAJOR` raised and **the same `PG_BASE_TAG`**. CNPG only upgrades between images on
+   the same OS distribution (`bookworm` → `bookworm`). Keep pgvector's `OPTFLAGS` as the
+   Dockerfile has it (`design/decisions/immich.md`; a `-march=native` build SIGILLs here).
+3. **Rehearse on a copy, never first on production.** The restore drill already boots
+   the production image on restored dumps. Run the new image there by hand once, or
+   build a throwaway `Cluster` in a scratch namespace from the newest dumps, then raise
+   its major. Unknown which of the two is less work; neither exists yet.
+4. On 17.0–17.5, `max_slot_wal_keep_size` must be `-1` (the default) or `pg_upgrade` fails.
+   Move to 17.6+ first if the cluster sets it.
+   Check the data-checksum setting too: PostgreSQL 18's `initdb` enables checksums by
+   default, `pg_upgrade` needs old and new to match, and this cluster was initialised
+   on 17. Confirm in CNPG's major-upgrade docs how it handles that before the rehearsal.
+
+**Upgrade** (a quiet evening; expect tens of minutes down, unmeasured):
+
+5. Run `postgres-backup`, `immich-backup`, `paperless-backup` and `gitea-backup` by hand
+   (`kubectl create job --from=cronjob/<name> …`) and read each log. There is no PITR,
+   and a pre-upgrade dump is the only way back once the upgrade has succeeded.
+6. In git, add the new major to
+   `kubernetes/apps/postgres/cluster/app/imagecatalog.yml` (keep the old entry):
+   ```yaml
+   - major: 18
+     image: ghcr.io/lucid-void/postgres-cnpg-immich:<new tag>
+   ```
+   and set `imageCatalogRef.major: 18` in `cluster.yml`. Merge it and let Flux apply.
+7. Watch it:
+   ```bash
+   kubectl get cluster postgres -n postgres -w
+   kubectl get jobs -n postgres | grep major-upgrade
+   kubectl logs -n postgres job/<primary-pod>-major-upgrade
+   ```
+
+**If the Job fails:** revert `imageCatalogRef.major` in git. CNPG deletes the failed Job
+and starts the old major again. Nothing has been modified, so no restore is needed.
+**After it succeeds** there is no in-place way back. A rollback means a fresh cluster on
+the old major, re-seeded from the step-5 dumps (step 4 of "Disaster recovery: rebuild
+application data from Filen" in [recovery.md](recovery.md)).
+
+**After:**
+
+8. `pg_upgrade` doesn't carry optimizer statistics. Run `ANALYZE` in every database,
+   from the primary:
+   `kubectl exec -n postgres <primary-pod> -c postgres -- vacuumdb -U postgres --all --analyze-only`.
+9. If the Job's log mentions `update_extensions.sql`, run it on the primary:
+   `psql -U postgres -f /var/lib/postgresql/data/pgdata/update_extensions.sql`.
+10. Log in to each app; let the nightly backups and the weekly restore drill run. Move
+    the restore drill's Postgres image to the new tag too (it pins the same image,
+    `design/decisions/backups.md`).
 
 ## Add a New Secret
 

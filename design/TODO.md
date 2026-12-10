@@ -216,11 +216,16 @@ topic rather than reading it whole; owner-only items are at the top.
   the pods; if the old primary hangs in Terminating on `wal archive plugin is not
   available`, force-deleting that pod is safe. Finish with a restore into a new `Cluster`
   — an untested PITR is not a backup.
-- No tested Postgres major-version upgrade procedure for the shared CNPG cluster (7 app
-  databases must stay schema-compatible simultaneously).
-- Immich is pinned to `v2.7.5` (kysely migrations, fragile `oauthId` re-linking after
-  the Zitadel migration) with no defined upgrade criteria, rollback path, or validation
-  checklist for a future major bump.
+- **Rehearse the Postgres major-version upgrade before the first real one.** The
+  procedure is written (`design/runbook/operations.md`, "Upgrade Postgres to a new major
+version")
+  but has never been run. It needs a scratch copy of the shared cluster, so it can be tried
+  without taking down every app database at once. Include a check that the new major's
+`initdb` defaults (PostgreSQL 18 turns on data checksums) match what `pg_upgrade` needs.
+- **Try the Immich upgrade checklist on the next minor or major bump**
+  (`design/decisions/immich.md`, "Upgrading Immich", written 2026-12-10, untested). The
+  rollback
+  (restore the pre-upgrade `pg_dump`, previous tag) has never been run.
 - Obsidian LiveSync shares one CouchDB **admin** credential across every device — not
   revocable per-device, far more powerful than the vault it protects. Enable LiveSync's
   client-side E2EE passphrase (stops the server reading the vault at all — highest

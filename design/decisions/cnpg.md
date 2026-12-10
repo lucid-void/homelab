@@ -31,6 +31,12 @@ Gitea is the exception: its chart offers only `extraEnvFrom` (no per-key `valueF
 so a `gitea-db-bootstrap` Job remaps `password` → `GITEA__database__PASSWD` into a
 separate Secret consumed through `extraEnvFrom`.
 
+**Major-version upgrades** are CNPG's offline in-place `pg_upgrade --link`, triggered by
+a new `major` in the `ClusterImageCatalog` plus `imageCatalogRef.major`. Every database
+and every app on Postgres is down for its duration. The procedure is in
+`design/runbook/operations.md`, "Upgrade Postgres to a new major version". It is written but has
+never been rehearsed.
+
 ## Rules
 
 - **Leave `enableSuperuserAccess: true` on the shared cluster** — the backup CronJob
