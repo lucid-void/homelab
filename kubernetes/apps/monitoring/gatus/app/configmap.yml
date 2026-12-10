@@ -150,6 +150,19 @@ data:
         headers:
           Connection: close
 
+      # Orca's runtime is a WebSocket server: a plain GET / answers 404 from
+      # orcad itself (measured), while the Gateway answers 503 when the pod is
+      # down. So 404 is the healthy code here.
+      - name: Orca
+        group: apps
+        url: https://orca.${CLUSTER_DOMAIN}
+        interval: 1m
+        conditions:
+          - "[STATUS] == 404"
+          - "[CERTIFICATE_EXPIRATION] > 360h"
+        headers:
+          Connection: close
+
       - name: FreshRSS
         group: apps
         url: https://rss.${CLUSTER_DOMAIN}
