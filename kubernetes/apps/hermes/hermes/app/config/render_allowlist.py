@@ -15,7 +15,12 @@ import json
 import sys
 
 sys.path.insert(0, "/opt/hermes")
-from tools.approval_detection import DANGEROUS_PATTERNS  # noqa: E402
+# The pattern list moved to approval/detection/patterns.py in v0.23.6; keep the
+# old path so this still renders on an image built before that.
+try:
+    from approval.detection.patterns import DANGEROUS_PATTERNS  # noqa: E402
+except ImportError:
+    from tools.approval_detection import DANGEROUS_PATTERNS  # noqa: E402
 
 keys = sorted({description for _, description in DANGEROUS_PATTERNS})
 if not keys:

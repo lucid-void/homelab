@@ -231,7 +231,15 @@ Done by hand, once, before the first deploy. Everything sealed goes through
   `HERMES_VERSION` in `kubernetes/images/hermes-agent/Dockerfile` and `IMAGE_VERSION` in
   `.github/workflows/hermes-agent.yml`, merge, wait for the build, then bump the tag in
   the HelmRelease. Re-check the plugin's `requires_hermes` and the Claude Code version
-  floor for the model aliases (README) at the same time.
+  floor for the model aliases (README) at the same time. A Renovate PR that moves only
+  `HERMES_VERSION` rebuilds and overwrites the **live** tag on merge (v0.23.5 and v0.23.6
+  both did), so add the `IMAGE_VERSION` bump to its branch before merging.
+- **`render_allowlist.py` imports Hermes internals** — `DANGEROUS_PATTERNS` moved from
+  `tools/approval_detection.py` to `approval/detection/patterns.py` in v0.23.6. The
+  initContainer runs under `sh -e`, so a failed import there stops the pod from starting.
+  On a bump, run the script once against the new upstream image
+  (`docker run --rm --entrypoint /opt/hermes/.venv/bin/python -v <config dir>:/config:ro
+  nousresearch/hermes-agent:<tag> /config/render_allowlist.py`).
 - **On a Hermes image bump, copy `_config_version`** — boot the new image once, read
   `_config_version` from `/opt/data/config.yaml`, put it in `config/config.yaml`; otherwise
   Hermes migrates (rewrites) the rendered file on every boot.
