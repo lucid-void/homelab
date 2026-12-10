@@ -2,6 +2,13 @@
 
 **Read before editing:** `kubernetes/flux/`, `kubernetes/apps/*/*/ks.yml`, `kubernetes/apps/flux-system/flux-operator/`, `kubernetes/apps/monitoring/flux-notifications/`, `kubernetes/bootstrap/`
 
+**Contents** — read this list, then only the section you need:
+
+- Current state
+  - Flux Operator
+- Rules
+- Verify
+
 ## Current state
 
 FluxCD reconciles everything under `kubernetes/apps/`. Every `Kustomization` object
@@ -39,11 +46,29 @@ Kustomization applied and marks them `kustomize.toolkit.fluxcd.io/ssa: Ignore` a
 (`--events-addr` with the namespace written out, a `safe-to-evict` annotation), so
 each controller rolls once at cutover. The old `flux` Kustomization
 (`kubernetes/flux/config/flux.yml`) stays in git `suspend: true` + `prune: false` so
-nothing it applied is garbage-collected; un-suspending it (by reverting the cutover)
-is the rollback. The cleanup step deletes it with its `flux-manifests` OCIRepository
+nothing it applied is garbage-collected. The cleanup step deletes it with its `flux-manifests` OCIRepository
 and drops image-reflector, image-automation and source-watcher from `components`
 (unused here). Those three stay listed until then: the operator deletes only
 components it owns, so dropping them in the adopting change would have orphaned them.
+
+**Rollback is two commits, not a revert of the cutover.** The flux-operator and
+flux-instance Kustomizations are `prune: false`, so a plain revert leaves the operator
+and the FluxInstance running while the old `flux` Kustomization un-suspends. Both then
+server-side-apply the controller Deployments with different pod templates, and the
+controllers roll on every reconcile of either. The `ssa: Ignore` the operator writes
+does not stop this: kustomize-controller reads that annotation from the source
+manifests, not from the in-cluster object. Instead:
+
+1. Commit `fluxcd.controlplane.io/reconcile: disabled` as an annotation on the
+   FluxInstance and let `flux-instance` reconcile it; the operator then stops
+   reconciling the instance and leaves the controllers as they are.
+2. Commit `suspend: false` and `prune: true` back on the `flux` Kustomization; it
+   re-applies its v2.10.1 manifests over the controllers (one roll each, back to the
+   old args).
+
+The operator and the FluxInstance then stay on the cluster, inert, until the owner
+decides whether to remove them. Never delete the FluxInstance while the operator runs:
+its finalizer uninstalls Flux.
 
 Failure alerting is `kubernetes/apps/monitoring/flux-notifications/`
 (`dependsOn: gotify-bootstrap`; `Alert`/`Provider` are `notification.toolkit.fluxcd.io/v1`,
