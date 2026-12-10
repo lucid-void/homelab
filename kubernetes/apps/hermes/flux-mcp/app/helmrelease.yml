@@ -51,7 +51,7 @@ spec:
           app:
             image:
               repository: ghcr.io/controlplaneio-fluxcd/flux-operator-mcp
-              tag: "v0.64.1"
+              tag: "v0.65.0"
             args:
               - serve
               - --transport=http
