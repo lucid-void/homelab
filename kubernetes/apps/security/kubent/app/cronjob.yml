@@ -67,7 +67,7 @@ spec:
                   memory: 512Mi
           containers:
             - name: notify
-              image: curlimages/curl:8.23.0
+              image: curlimages/curl:8.24.0
               command: ["/bin/sh", "/scripts/notify.sh"]
               envFrom:
                 - secretRef:
