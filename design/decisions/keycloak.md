@@ -331,6 +331,9 @@ next restart, which can be days later.
   an empty database; it is not in git. That account (`temp-admin`) has since been replaced
   by `admin`, so the Secret no longer logs in to anything. `spec.bootstrapAdmin` could
   point at a SealedSecret if a known-in-advance recovery credential is wanted.
+- **Locked out of the master realm?** `design/runbook/recovery.md`, "Keycloak break-glass" (untested):
+  stop Keycloak, run `kc.sh bootstrap-admin user` against the same database for a
+  temporary admin, repair `admin`, then delete the temporary one.
 - The operator's default requests/limits (1700Mi/2Gi per instance) are overridden. Note
   that there is no metrics-server; size from cAdvisor history in VictoriaMetrics.
 

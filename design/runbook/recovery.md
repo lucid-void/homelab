@@ -11,7 +11,10 @@ One job: get back from a failure or data loss. Tools and conventions: [CONTEXT.m
 - [Recreate all control planes (full cluster wipe)](#recreate-all-control-planes-full-cluster-wipe)
 - [Restore etcd from a snapshot](#restore-etcd-from-a-snapshot)
 - [Restore an application backup from a given date](#restore-an-application-backup-from-a-given-date)
+- [Disaster recovery: rebuild application data from Filen](#disaster-recovery-rebuild-application-data-from-filen)
+- [The Synology is lost](#the-synology-is-lost)
 - [The restore drill failed](#the-restore-drill-failed)
+- [Keycloak break-glass: locked out of the admin console](#keycloak-break-glass-locked-out-of-the-admin-console)
 - [Rebuild the paperless search index](#rebuild-the-paperless-search-index)
 - [etcd force-new-cluster (quorum already broken)](#etcd-force-new-cluster-quorum-already-broken)
 
@@ -275,6 +278,142 @@ a single file to stdout — handy for piping a `.pgdump` straight into `pg_resto
 > that wrote them; a different value reads as an empty database. Restore into
 > `/opt/couchdb/data` with couchdb scaled to 0, then scale back up.
 
+## Disaster recovery: rebuild application data from Filen
+
+> **Untested.** Written 2026-12-10 from the repo state. It strings existing procedures
+> together and none of it has been run end to end. Correct it on first use.
+
+Use this when the app data is gone everywhere except the restic repositories on Filen:
+the cluster and the Synology are both lost, or the Synology alone is (then start from
+"The Synology is lost" below). **If the Synology survived, you don't need this.**
+democratic-csi derives each PVC's directory from its namespace and name
+(`design/docs/storage.md`, "Deleting a PVC does NOT delete the data"), so a cluster
+rebuilt from git re-attaches the old data. Stop after step 2 and check the apps.
+
+**Before you start, you need:** the Sealed Secrets controller key backup and the SOPS age
+key that decrypts it. The restic and rclone credentials for Filen exist only as
+SealedSecrets, so **without that key backup nothing on Filen can be decrypted** (the
+CRITICAL key-storage item in `design/TODO.md`). Gitea runs in-cluster, so the repo comes
+from GitHub.
+
+1. **Rebuild the cluster from git.** Follow "Recreate all control planes"; its step 5
+   restores the Sealed Secrets key. Gitea doesn't exist yet, so point Flux at GitHub
+   straight away ("Gitea down: point Flux at GitHub").
+2. **Stop the backups before they back up empty volumes.** Every app comes up on a new,
+   empty PVC and every database starts empty. A nightly job would push empty snapshots
+   into the repos you are about to restore from, and its `forget --prune` keeps counting
+   days. Suspend them all until step 6:
+   ```bash
+   kubectl get cronjob -A | grep -E 'backup|etcd-snapshot|drill'
+   kubectl patch cronjob <name> -n <ns> --type merge -p '{"spec":{"suspend":true}}'
+   ```
+   Git doesn't set `suspend`, so Flux should leave it alone. Check again after the next
+   reconcile.
+3. **Gitea first**, so Flux can move off GitHub. Restore `gitea-backup` (`/db/gitea.pgdump`
+   plus `/data`; steps 4 and 5 below show how), then follow "Gitea restored from backup"
+   and switch Flux back.
+4. **Re-seed Postgres, one database at a time, with its app scaled to 0.** Sources:
+   - `postgres-backup` → `/db/<db>.pgdump` for every name in
+     `kubernetes/apps/postgres/backup/app/databases.yml`;
+   - `immich-backup` → `/db/immich.pgdump`, `paperless-backup` → `/db/paperless.pgdump`,
+     `gitea-backup` → `/db/gitea.pgdump`.
+
+   The `Database` CRs have already created each database, empty and owned by its role,
+   and an app that has booted once has run its migrations into it. So restore with
+   `--clean` and give the objects back to the app's role. Use the restic pod from "Restore
+   an application backup from a given date" (in the app's namespace, where its
+   `restic-secret` is). There, `restic restore latest --target /tmp/r --include
+   /db/<db>.pgdump`. Then, from your workstation:
+   ```bash
+   kubectl cp <ns>/restic-restore:/tmp/r/db/<db>.pgdump ./<db>.pgdump
+   PRIMARY=$(kubectl get cluster postgres -n postgres -o jsonpath='{.status.currentPrimary}')
+   kubectl exec -i -n postgres "$PRIMARY" -c postgres -- \
+     pg_restore -U postgres --clean --if-exists --no-owner --role=<db-owner> -d <db> < ./<db>.pgdump
+   shred -u ./<db>.pgdump
+   ```
+   The restore drill loads the same dumps with `pg_restore --no-owner --no-acl` into an
+   empty database, and the dumps create their own extensions (`vector`, `vchord`). That
+   part is proven. `--role` and `--clean` against a live database aren't. If an extension
+   fails under `--role`, create it first as `postgres` and re-run.
+   Do **Keycloak's** database before Keycloak's first boot if you can. Hold it at 0 the
+   way step 2 of "Keycloak break-glass" does. Otherwise its `KeycloakRealmImport` builds
+   a fresh `homelab` realm, which `--clean` then replaces.
+5. **Restore each app's PVC content, app scaled to 0.** Extend the restic pod in "Restore an
+   application backup from a given date" with the app's PVC, mounted at the path the
+   backup script used (`restic backup … /library`, `/data`, `/media` and so on, in each
+   app's `backup/app/script-configmap.yml`). Then `restic restore latest --target /` puts
+   every file back at its own path. Mind the uid each app runs as (the backup jobs'
+   `securityContext`). Obsidian/CouchDB has the extra constraints listed in that section.
+6. **Check it, then turn the backups back on.**
+   - Logins: Keycloak's restored database holds the same users and the same `sub` claims,
+     so app SSO links stay valid. The re-linking in `design/decisions/keycloak.md`
+     ("Account re-linking") is needed only if the realm came from the import instead.
+   - Gatus all green; `coverage-audit` reports nothing new.
+   - Un-suspend every CronJob from step 2, run one backup by hand and read its log.
+   - Run the restore drill ("The restore drill failed" has the manual commands).
+
+Not covered: the Plex config, Gotify, Gatus, Grafana and Degoog are deliberately not
+backed up (`design/decisions/backups.md`), so they come back from git as fresh installs.
+Also not covered: anything on `openebs-hostpath` that has no backup job.
+
+## The Synology is lost
+
+> **Untested.** Written 2026-12-10 from the repo state. Never performed here. Correct it
+> on first use. Where the repo doesn't say, it says "unknown — owner to fill in".
+
+**What lives on it** (`design/docs/storage.md`, "Synology Share Layout"):
+`/volume2/Kubernetes` (every `nfs-client` PVC, including both CNPG instances),
+`/volume2/Media` (the static `media-nfs` PV) and `/volume2/backups/keys` (the Sealed
+Secrets key backup and a copy of the age key). **What doesn't:** etcd and the Talos VMs
+(Proxmox `local-lvm`), and every `openebs-hostpath` volume: Plex config, Minecraft
+worlds, CouchDB. Those keep running, so the cluster itself survives a dead NAS.
+
+1. **Back up the Sealed Secrets key somewhere else, now.** The only offsite-capable copy
+   of it was on the Synology, and the running cluster still holds the key. Follow
+   "Backing Up the Controller Key" (`design/docs/secrets.md`), but write the encrypted
+   file to a location that isn't the Synology. Without it the Filen backups can't be
+   decrypted once the cluster goes too.
+2. **Suspend the backup CronJobs** (step 2 of "Disaster recovery: rebuild application data
+   from Filen"). Every app and every database is down or empty until step 6.
+3. **Rebuild the NAS at the same address**, `172.16.20.2`, still answering as
+   `synology.<domain>` (Blocky's `blocky.conf` and `infra/terraform/external.tf` already
+   say so). Recreate the shared folders `Kubernetes`, `Media` and `backups` on `volume2`
+   with NFS (v4) exports to the Talos nodes. Export rules, squash setting and pool layout:
+   unknown — owner to fill in. DSM settings the rest of the lab depends on:
+   - network UPS client of the NUT Pi `172.16.20.7`, UPS name `ups`, login `monuser`
+     (`design/decisions/ups.md`, "Never rename `ups`");
+   - "Restart automatically when power supply issue is fixed" (same file, Recovery).
+4. **Re-attach storage.** democratic-csi mounts `synology.<domain>:/volume2/Kubernetes`
+   only at controller start (a `postStart` hook), so restart its controller
+   (`kubectl get deploy -n democratic-csi`, then `kubectl rollout restart`). The static
+   `media-nfs` PV points at `/volume2/Media` by path, so it works again once the export
+   exists. Restart the media pods. Existing `nfs-client` PVs point at subdirectories that
+   no longer exist, and whether a mount recreates them is unknown. If an app's mount
+   fails, scale it to 0, delete its PVC, and let Flux recreate it.
+   **Postgres:** both CNPG instances lost their data together. CNPG runs `initdb` only
+   when it creates a `Cluster`, so deleting the instance pods and PVCs of the existing one
+   leaves it stuck instead of bootstrapping it again. Recreate the `Cluster` itself. Its
+   PVCs carry an owner reference to it, so they go with it:
+   ```bash
+   flux suspend kustomization postgres-cluster
+   kubectl delete cluster postgres -n postgres
+   kubectl get pv | grep 'postgres/postgres-'   # Released (Retain): delete these PVs too
+   flux resume kustomization postgres-cluster
+   ```
+   Flux recreates the `Cluster`, CNPG initialises it empty, and the `Database` CRs create
+   each database again. Then re-seed it.
+5. **Restore the data from Filen.** Steps 4–6 of "Disaster recovery: rebuild application
+   data from Filen": Postgres per database (Keycloak first), then each PVC.
+   **`/volume2/Media` is not on Filen**: no job backs it up, and coverage-audit exempts
+   `media/media-nfs` as "the Synology media share itself". Films and series come back by
+   re-downloading through Sonarr and Radarr once their databases are restored. Anything
+   else under `Media` is gone.
+6. **Restore the key folder.** Put the age key copy and the new Sealed Secrets key backup
+   back in `/volume2/backups/keys/` and re-mount `/mnt/backups` on the workstation. How
+   that mount is set up: unknown — owner to fill in (`design/docs/secrets.md` says the
+   same).
+7. Un-suspend the backups and run each once (step 6 of the Filen section).
+
 ## The restore drill failed
 
 The weekly drill (`design/decisions/backups.md`, "Restore drill") reports to Gotify.
@@ -318,6 +457,88 @@ Common causes that are **not** a broken backup:
 - **`no restore from today`** — a boot job ran without `drill-restore` that day.
 - **Mirrored `restic-*` Secrets are empty** — Reflector's hourly resync has not run
   since the namespace was created; wait for it.
+
+## Keycloak break-glass: locked out of the admin console
+
+> **Untested.** Written 2026-12-10 from the repo state and Keycloak's `kc.sh
+> bootstrap-admin` command. Never performed here. Correct it on first use.
+
+Use this when nobody can log in to the **master** realm console
+(`https://sso.<domain>/admin/master/console/`): the `admin` password or its 2FA is lost,
+`admin` was deleted, or a realm change locked it out. It creates a temporary master-realm
+admin straight in the database. Every app gated on Keycloak keeps working throughout, apart
+from the minutes Keycloak is down in step 2. Jellyfin's local admin is the only other
+local login and doesn't help here. `keycloak-initial-admin` is no help either: its
+`temp-admin` no longer exists (`design/decisions/keycloak.md`, "Other gotchas").
+
+1. **Note the production image**, so the one-off pod runs the same Keycloak version:
+   ```bash
+   kubectl get statefulset keycloak -n keycloak -o jsonpath='{.spec.template.spec.containers[0].image}'
+   ```
+2. **Stop Keycloak** so nothing else writes to the realm tables while the admin is added.
+   Suspend Flux first, or it puts `instances: 1` straight back:
+   ```bash
+   flux suspend kustomization keycloak
+   kubectl patch keycloak keycloak -n keycloak --type merge -p '{"spec":{"instances":0}}'
+   kubectl get pods -n keycloak          # wait until no keycloak-0
+   ```
+3. **Create the temporary admin.** Generate the password in your own terminal. Never do
+   this in an agent session; the value would land in its transcript.
+   ```bash
+   BG_PASS=$(openssl rand -hex 24); echo "$BG_PASS"    # keep it for step 4
+   kubectl create secret generic keycloak-breakglass -n keycloak \
+     --from-literal=username=breakglass --from-literal=password="$BG_PASS"
+   cat > /tmp/kc-breakglass.yaml <<'EOF'
+   apiVersion: v1
+   kind: Pod
+   metadata: {name: keycloak-breakglass, namespace: keycloak}
+   spec:
+     restartPolicy: Never
+     containers:
+       - name: kc
+         image: <image from step 1>
+         args:
+           - bootstrap-admin
+           - user
+           - --username:env=BG_USER
+           - --password:env=BG_PASS
+           - --no-prompt
+         env:
+           - {name: KC_DB, value: postgres}
+           - {name: KC_DB_URL, value: "jdbc:postgresql://postgres-rw.postgres.svc.cluster.local:5432/keycloak?sslmode=disable"}
+           - {name: KC_DB_USERNAME, valueFrom: {secretKeyRef: {name: keycloak-role-secret, key: username}}}
+           - {name: KC_DB_PASSWORD, valueFrom: {secretKeyRef: {name: keycloak-role-secret, key: password}}}
+           - {name: KC_FEATURES, value: "client-admin-api:v2"}
+           - {name: BG_USER, valueFrom: {secretKeyRef: {name: keycloak-breakglass, key: username}}}
+           - {name: BG_PASS, valueFrom: {secretKeyRef: {name: keycloak-breakglass, key: password}}}
+   EOF
+   kubectl apply -f /tmp/kc-breakglass.yaml
+   kubectl logs -f -n keycloak keycloak-breakglass      # expect the user to be created in master
+   ```
+   The env and `KC_FEATURES` mirror `kubernetes/apps/keycloak/keycloak/app/keycloak.yml`.
+   The restore drill boots the same upstream image with plain `--db*` options
+   (`restore-drill/app/cronjob-sso.yml`), so the image needs no prior build step.
+   **Unverified:** whether this Keycloak version writes `--username:env=VAR` or
+   `--username:env VAR`. If the log shows a usage error, check
+   `kc.sh bootstrap-admin user --help` in the same image.
+4. **Bring Keycloak back and repair the real admin.**
+   ```bash
+   kubectl delete pod keycloak-breakglass -n keycloak
+   flux resume kustomization keycloak        # restores instances: 1
+   ```
+   Log in to the master console as `breakglass`, then fix `admin`: reset its password,
+   remove the lost OTP credential, or recreate it with the `admin` realm role. Log in
+   as `admin` to prove it works.
+5. **Remove the break-glass account and its traces.** In the master console delete
+   `breakglass`, then:
+   ```bash
+   kubectl delete secret keycloak-breakglass -n keycloak
+   rm /tmp/kc-breakglass.yaml; unset BG_PASS
+   ```
+
+If the database itself is gone, this is the wrong procedure: restore the `keycloak`
+database first ("Restore an application backup from a given date"; Keycloak's dump comes
+from `postgres-backup`).
 
 ## Rebuild the paperless search index
 

@@ -243,9 +243,6 @@ version")
   out. Enable restic append-only mode on a separate account, or add a second offsite
   target for the highest-value snapshots (Keycloak, SOPS age key, Sealed Secrets key,
   Immich/Paperless).
-- No disaster-recovery runbook for rebuilding application data from Filen into a
-  freshly-rebuilt cluster: CNPG re-seed from restic, PVC content restore, Keycloak
-  realm re-import, OIDC re-linking verification.
 - VictoriaLogs (`vlogs`) is disabled in the vm-stack HelmRelease — container logs are
   ephemeral on each node (`/var/log/pods/`) with no forensic trail beyond the real-time
   Gotify push for Falco events.
@@ -255,12 +252,9 @@ version")
   minimum.
 - UDM SE is still a single point of failure for the gateway and DHCP. DNS no longer depends
   on it (`design/decisions/dns.md`).
-- No documented Synology-loss recovery path (rebuild, re-export shares, re-mount PVs,
-  restore from Filen).
-- No Keycloak break-glass / account-recovery runbook. Jellyfin's local admin is the
-  only local-auth fallback that is meant to stay (its SSO plugin is a fork sitting on
-  the auth path). Every other app is fully gated on Keycloak SSO with no documented
-  path if the realm admin is locked out.
+- **Rehearse the Keycloak break-glass procedure once** (`design/runbook/recovery.md`,
+  written 2026-12-10, never run). The restore drill boots Keycloak on a restored copy, which
+  is a safe place to try `kc.sh bootstrap-admin` without touching production.
 - Matrix (Dendrite) deployment — homeserver on an `nfs-client` PVC, Keycloak OIDC/SSO
   wiring (client plus its own `browser-matrix` flow gate). Not yet built.
 - Karakeep deployment — bookmark/read-later archive: stores a full snapshot of each saved
