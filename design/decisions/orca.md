@@ -73,12 +73,16 @@ through the admission-gated MCP servers.
    lists. Token (Settings → Applications, signed in as `orca`) with scopes
    `write:repository`, `write:issue`, `read:user`.
 2. **Seal:** `kubernetes/apps/orca/seal-secrets.sh` (Gitea token) and
-   `kubernetes/apps/orca/seal-secrets.sh claude` (the Claude Code OAuth token Hermes uses, from `claude setup-token`); commit both
-   `*-sealed.yml`.
-3. **Make the image public** after the first build: GitHub → Packages →
-   `orca` → Package settings → Change visibility → Public. New GHCR packages start
-   private and the HelmRelease has no pull secret, so the pod sits in
-   `ImagePullBackOff` until then (same as `hermes-sandbox`).
+   `kubernetes/apps/orca/seal-secrets.sh claude` (the Claude Code OAuth token Hermes
+   uses, from `claude setup-token`); commit both `*-sealed.yml`.
+3. **Image first, app second.** The required `Image Scans Passed` check pulls every
+   image a PR references, and `ghcr.io/lucid-void/orca` only exists once GitHub builds
+   it from `main`. Merge the image-only PR (Dockerfile, entrypoint, build workflow,
+   Renovate rule) first, wait for the GitHub build, then make the image public:
+   GitHub → Packages → `orca` → Package settings → Change visibility → Public. New GHCR
+   packages start private and nothing has a pull secret, so both the scan and the pod
+   fail until then (same as `hermes-sandbox`). Then re-run the checks on the app PR and
+   merge it. Every later image change follows the same two steps (Rules).
 4. **Pair** once the pod runs (as the pod's own user; the link is a credential — do not
    paste it anywhere else):
    - desktop: `mise exec -- kubectl -n orca exec -it deploy/orca -- orca-ide pair --address wss://orca.<domain>`
