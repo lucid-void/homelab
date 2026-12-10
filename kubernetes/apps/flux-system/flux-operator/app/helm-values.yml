@@ -1,0 +1,7 @@
+---
+# Shared by the HelmRelease and kubernetes/bootstrap/helmfile.yml.
+web:
+  # Off until the Keycloak-backed Web UI lands (its own PR).
+  enabled: false
+serviceMonitor:
+  create: true

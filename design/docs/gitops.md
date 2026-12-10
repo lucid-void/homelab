@@ -42,15 +42,15 @@ failure behaviour and the mirror's rules: `design/decisions/gitea.md`.
 ```
 kubernetes/
 ├── bootstrap/
-│   ├── helmfile.yml              # Pre-Flux bootstrap: Cilium, Sealed Secrets, Spegel, prometheus-operator-crds
+│   ├── helmfile.yml              # Pre-Flux bootstrap: Cilium, Sealed Secrets, Spegel, prometheus-operator-crds, flux-operator
 │   └── flux/
-│       ├── kustomization.yml     # kubectl apply -k entrypoint
+│       ├── kustomization.yml     # kubectl apply -k entrypoint: the FluxInstance + GitHub deploy key
 │       └── github-deploy-key.sealed.yml
 ├── flux/
 │   ├── config/
 │   │   ├── kustomization.yml
 │   │   ├── cluster.yml           # GitRepository + root cluster Kustomization
-│   │   └── flux.yml              # flux-system Kustomization
+│   │   └── flux.yml              # old `flux` Kustomization, suspended — retired by flux-operator
 │   ├── apps.yml                  # Root apps Kustomization → kubernetes/apps/
 │   ├── repositories/
 │   │   ├── helm/                 # HelmRepository sources (one file per chart registry)
@@ -82,7 +82,11 @@ kubernetes/
 
 ### Entry Points
 
-Flux starts from two root Kustomizations (applied via `kubectl apply -k kubernetes/bootstrap/flux` during bootstrap):
+Flux's controllers are installed by flux-operator from the `FluxInstance` `flux`
+(`kubernetes/apps/flux-system/flux-operator/instance/`, applied at bootstrap by
+`kubectl apply -k kubernetes/bootstrap/flux`, managed by Flux afterwards). The
+FluxInstance has no `sync`: Flux starts from two root Kustomizations (applied via
+`kubectl apply -k kubernetes/flux/config` during bootstrap):
 
 1. **`cluster`** → `kubernetes/flux/` — loads repositories, vars, and `apps.yml`
 2. **`cluster-apps`** → `kubernetes/apps/` — root of all application Kustomizations

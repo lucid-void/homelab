@@ -1,37 +1,10 @@
-# Not tracked by Flux — only used to install the Flux CRDs and controllers
+# Not tracked by Flux — bootstrap only: `kubectl apply -k kubernetes/bootstrap/flux`
+# after helmfile.yml has installed flux-operator. Applies the FluxInstance (the same
+# file Flux manages afterwards, so the Flux version has one pin) and the GitHub
+# deploy key for the first fetch. See design/runbook/bootstrap.md, Phase 11.
 ---
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
-  - github.com/fluxcd/flux2/manifests/install?ref=v2.10.1
-patches:
-  - patch: |-
-      $patch: delete
-      apiVersion: networking.k8s.io/v1
-      kind: NetworkPolicy
-      metadata:
-        name: not-used
-    target:
-      group: networking.k8s.io
-      kind: NetworkPolicy
-  - target:
-      kind: ClusterRoleBinding
-      name: cluster-reconciler
-    patch: |
-      - op: replace
-        path: /metadata/name
-        value: cluster-reconciler-flux-system
-  - target:
-      kind: ClusterRoleBinding
-      name: crd-controller
-    patch: |
-      - op: replace
-        path: /metadata/name
-        value: crd-controller-flux-system
-  - target:
-      kind: ClusterRole
-      name: crd-controller
-    patch: |
-      - op: replace
-        path: /metadata/name
-        value: crd-controller-flux-system
+  - ../../apps/flux-system/flux-operator/instance
+  - ./github-deploy-key.sealed.yml

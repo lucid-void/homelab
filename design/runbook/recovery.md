@@ -169,9 +169,8 @@ sops -d /mnt/backups/keys/sealed-secrets-key.sops.yaml | kubectl apply -f -
 helmfile --file kubernetes/bootstrap/helmfile.yml apply --skip-diff-on-install --suppress-diff
 
 # 7. Install Flux (Phase 11)
-kubectl create namespace flux-system
-kubectl apply -f kubernetes/bootstrap/flux/github-deploy-key.sealed.yml
-kubectl apply -k kubernetes/bootstrap/flux
+kubectl apply -k kubernetes/bootstrap/flux   # FluxInstance + GitHub deploy key
+kubectl -n flux-system wait fluxinstance/flux --for=condition=Ready --timeout=10m
 kubectl apply -f kubernetes/flux/vars/cluster-secrets.sealed.yml
 kubectl apply -f kubernetes/flux/vars/cluster-settings.yml
 kubectl apply -k kubernetes/flux/config

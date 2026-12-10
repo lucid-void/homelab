@@ -31,6 +31,19 @@
   "customManagers": [
     {
       "customType": "regex",
+      "description": "The Flux version flux-operator installs: the FluxInstance's distribution.version, an exact pin. No built-in manager reads a FluxInstance. The same file is applied at bootstrap, so this is the only Flux pin.",
+      "managerFilePatterns": [
+        "/^kubernetes/apps/flux-system/flux-operator/instance/fluxinstance\\.yml$/"
+      ],
+      "matchStrings": [
+        "distribution:\\n(?:\\s+#[^\\n]*\\n)*\\s+version: \"(?<currentValue>[0-9][^\"]*)\""
+      ],
+      "depNameTemplate": "fluxcd/flux2",
+      "datasourceTemplate": "github-releases",
+      "extractVersionTemplate": "^v(?<version>.*)$"
+    },
+    {
+      "customType": "regex",
       "description": "The restore drill's loaders compare the restored database's app version with the image they boot, via an env var that repeats the image tag. Track those env values as the same package so they move in the same PR as the image line.",
       "managerFilePatterns": [
         "/^kubernetes/apps/restore-drill/app/cronjob-sso\\.yml$/"
@@ -161,6 +174,12 @@
   ],
 
   "packageRules": [
+    {
+      "description": "The flux-operator chart is pinned twice, in the HelmRelease and in the bootstrap helmfile; one PR moves both so a rebuild installs what runs.",
+      "matchPackageNames": ["flux-operator", "ghcr.io/controlplaneio-fluxcd/charts/flux-operator", "controlplaneio-fluxcd/charts/flux-operator"],
+      "groupName": "flux-operator",
+      "groupSlug": "flux-operator"
+    },
     {
       "description": "The restore drill boots its own pinned copy of Keycloak on restored data. Production's Keycloak version comes from the operator, so nothing ties this pin to it: a drill image OLDER than production cannot read the restored database (the drill then reports 'stale'), a newer one just migrates the throwaway copy. Labeled for manual review so a bump is a deliberate 'catch up with production'. Gitea is grouped on its own (rule below) so it can also cover the production pin. See design/decisions/backups.md.",
       "matchFileNames": ["kubernetes/apps/restore-drill/**"],

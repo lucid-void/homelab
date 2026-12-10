@@ -1,0 +1,7 @@
+---
+# Also the bootstrap entry point's source of the FluxInstance
+# (kubernetes/bootstrap/flux/kustomization.yml): keep it to the FluxInstance alone.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ./fluxinstance.yml

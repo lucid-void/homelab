@@ -1,6 +1,6 @@
 # Flux
 
-**Read before editing:** `kubernetes/flux/`, `kubernetes/apps/*/*/ks.yml`, `kubernetes/apps/monitoring/flux-notifications/`, `kubernetes/bootstrap/flux/`
+**Read before editing:** `kubernetes/flux/`, `kubernetes/apps/*/*/ks.yml`, `kubernetes/apps/flux-system/flux-operator/`, `kubernetes/apps/monitoring/flux-notifications/`, `kubernetes/bootstrap/`
 
 ## Current state
 
@@ -9,13 +9,41 @@ lives in `flux-system`. Only some set `wait: true` — 44 of the 98 in `ks.yml` 
 counted on 2026-11-13, mostly operators and infrastructure; the other 54, most app
 Kustomizations among them, do not, and none sets `healthChecks`.
 
-Flux's own version is pinned in **two** files that must be bumped together:
+### Flux Operator (since the 2026-12-10 cutover)
 
-- `kubernetes/flux/config/flux.yml` — the `OCIRepository` tag. Drives the running
-  cluster; Flux self-upgrades through the `flux` Kustomization.
-- `kubernetes/bootstrap/flux/kustomization.yml` — the `?ref=`. Bootstrap-from-zero only.
+flux-operator installs and upgrades the Flux controllers from the `FluxInstance` `flux`
+in `kubernetes/apps/flux-system/flux-operator/instance/fluxinstance.yml`. Two
+Kustomizations in `kubernetes/apps/flux-system/flux-operator/ks.yml`: `flux-operator`
+(the HelmRelease, chart from the `controlplaneio-fluxcd` OCI HelmRepository) and
+`flux-instance` (`dependsOn: flux-operator`, so the CRD exists first). Both are
+`prune: false`: pruning either would uninstall Flux.
 
-Renovate raises these as two separate PRs.
+- **No `spec.sync`.** The roots stay `home-kubernetes` + `cluster` in
+  `kubernetes/flux/config/cluster.yml`; the FluxInstance only owns the controllers.
+- **One Flux pin:** `spec.distribution.version`, exact. Bootstrap applies the same file
+  (`kubernetes/bootstrap/flux/kustomization.yml` includes the `instance/` directory),
+  so keep that directory to the FluxInstance alone. Renovate tracks it with a regex
+  manager (`fluxcd/flux2` releases).
+- **The operator is pinned twice**, HelmRelease and `kubernetes/bootstrap/helmfile.yml`;
+  Renovate groups them as `flux-operator`. Its values file is shared by both.
+- **Controller tuning lives in `spec.kustomize.patches`** (concurrency, QPS, 2 CPU/2Gi
+  limits, Helm OOMWatch), carried over from the old `flux` Kustomization.
+  `cluster.networkPolicy: false` replaces the old NetworkPolicy-delete patch.
+  `cluster.size` is left unset so the operator adds no sizing of its own on top.
+- **Why the operator:** FluxReport and `get_flux_instance` for the MCP and the bot,
+  upgrades as one field, and the Web UI.
+
+The adoption: the operator server-side-applies the same objects the old `flux`
+Kustomization applied and marks them `kustomize.toolkit.fluxcd.io/ssa: Ignore` and
+`prune: Disabled`. The operator's render differs in two pod-template fields
+(`--events-addr` with the namespace written out, a `safe-to-evict` annotation), so
+each controller rolls once at cutover. The old `flux` Kustomization
+(`kubernetes/flux/config/flux.yml`) stays in git `suspend: true` + `prune: false` so
+nothing it applied is garbage-collected; un-suspending it (by reverting the cutover)
+is the rollback. The cleanup step deletes it with its `flux-manifests` OCIRepository
+and drops image-reflector, image-automation and source-watcher from `components`
+(unused here). Those three stay listed until then: the operator deletes only
+components it owns, so dropping them in the adopting change would have orphaned them.
 
 Failure alerting is `kubernetes/apps/monitoring/flux-notifications/`
 (`dependsOn: gotify-bootstrap`; `Alert`/`Provider` are `notification.toolkit.fluxcd.io/v1`,
@@ -48,14 +76,14 @@ forwarded to Telegram).
   belongs in that namespace** — `spec.targetNamespace` overrides the namespace on ALL
   namespaced resources unconditionally, including resources carrying an explicit
   `metadata.namespace`.
-- **Bump both Flux pin files in the same change** — `kubernetes/flux/config/flux.yml`
-  drives the cluster and `kubernetes/bootstrap/flux/kustomization.yml` drives a rebuild
-  from zero, so leaving one behind means a from-scratch bootstrap installs a different
-  Flux than the one running.
+- **Never prune or delete the FluxInstance or the flux-operator HelmRelease** — deleting
+  the FluxInstance uninstalls Flux. Both Kustomizations are `prune: false` for this.
+- **Bump the flux-operator chart in the HelmRelease and the bootstrap helmfile together**
+  — otherwise a rebuild installs a different operator than the one running.
 - **Before a Flux minor upgrade that removes an API version, clear that version from
   every CRD's `status.storedVersions`** — the dry-run fails on a stored version even
-  with zero objects of that kind. Symptom is *only* the `flux` Kustomization going
-  NotReady with
+  with zero objects of that kind. Symptom is *only* the FluxInstance going NotReady
+  (and `flux-instance` with it) with
   `... missing from spec.versions; v1beta2 was previously a storage version`;
   controllers stay on the old version and nothing else breaks. Confirm no objects exist,
   then:
@@ -100,9 +128,14 @@ forwarded to Telegram).
 ## Verify
 
 ```bash
-# the two pins
-grep -n 'tag:' kubernetes/flux/config/flux.yml
-grep -n '?ref=' kubernetes/bootstrap/flux/kustomization.yml
+# the Flux pin and the operator's two pins
+grep -n 'version:' kubernetes/apps/flux-system/flux-operator/instance/fluxinstance.yml
+grep -n 'version:' kubernetes/apps/flux-system/flux-operator/app/helmrelease.yml
+grep -n -A3 'name: flux-operator' kubernetes/bootstrap/helmfile.yml
+
+# operator, instance and report
+mise exec -- kubectl -n flux-system get fluxinstance flux
+mise exec -- kubectl -n flux-system get fluxreport flux
 
 # stored versions on a CRD, before an upgrade that drops an API version
 mise exec -- kubectl get crd <name> -o jsonpath='{.status.storedVersions}'

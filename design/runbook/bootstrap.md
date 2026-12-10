@@ -148,7 +148,10 @@ in `design/TODO.md`).
 helmfile --file kubernetes/bootstrap/helmfile.yml apply --skip-diff-on-install --suppress-diff
 ```
 
-This installs in order: prometheus-operator-crds → Cilium → Spegel → Sealed Secrets.
+This installs in order: prometheus-operator-crds → Cilium → Spegel → Sealed Secrets →
+flux-operator (into `flux-system`, which it creates). flux-operator installs no Flux yet:
+that happens when Phase 11 applies the `FluxInstance`. Flux adopts both the release and
+the instance once it runs (`kubernetes/apps/flux-system/flux-operator/`).
 
 Wait for nodes Ready:
 ```bash
@@ -218,9 +221,10 @@ old key too: once Gitea is up, re-seal it with
 ### Install
 
 ```bash
-kubectl create namespace flux-system
-kubectl apply -f kubernetes/bootstrap/flux/github-deploy-key.sealed.yml
+# FluxInstance + GitHub deploy key; flux-system already exists (helmfile created it)
 kubectl apply -k kubernetes/bootstrap/flux
+# flux-operator installs the controllers and CRDs; wait before applying Flux objects
+kubectl -n flux-system wait fluxinstance/flux --for=condition=Ready --timeout=10m
 kubectl apply -f kubernetes/flux/vars/cluster-secrets.sealed.yml
 kubectl apply -f kubernetes/flux/vars/cluster-settings.yml
 kubectl apply -k kubernetes/flux/config

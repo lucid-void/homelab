@@ -165,8 +165,11 @@ See `design/docs/gitops.md` for the full reference. Summary:
 - No `infrastructure/` split — operators (Cilium, Sealed Secrets, CNPG,
   democratic-csi) live in `kubernetes/apps/kube-system/` and
   `kubernetes/apps/cnpg-system/` etc., ordered by `dependsOn` chains
+- Flux itself is installed and upgraded by flux-operator from a `FluxInstance`
+  (`kubernetes/apps/flux-system/flux-operator/`); see `design/decisions/flux.md`
 - Bootstrap (pre-Flux): `kubernetes/bootstrap/helmfile.yml` installs
-  prometheus-operator-crds, Cilium, Spegel, Sealed Secrets
+  prometheus-operator-crds, Cilium, Spegel, Sealed Secrets, flux-operator; then
+  `kubernetes/bootstrap/flux` applies the `FluxInstance`
 - All subsequent changes go through git → Flux reconciliation
 
 ---

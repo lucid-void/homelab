@@ -155,15 +155,11 @@ Update `kubernetesVersion` in `talconfig.yaml` after upgrading.
 
 ## Upgrade Flux
 
-Flux upgrades itself. Both pinned versions must be bumped **together**, or the
-bootstrap path drifts from the running cluster:
-
-| File | What it drives |
-|---|---|
-| `kubernetes/flux/config/flux.yml` | `OCIRepository` tag — the running cluster |
-| `kubernetes/bootstrap/flux/kustomization.yml` | `?ref=` — only used when bootstrapping from zero |
-
-The `flux` Kustomization then applies the new manifests over the live controllers.
+flux-operator upgrades Flux. The version is one exact pin, `spec.distribution.version`
+in `kubernetes/apps/flux-system/flux-operator/instance/fluxinstance.yml`; bootstrap
+applies the same file, so there is no second pin. Renovate raises the bump. The
+operator itself is pinned twice, in `kubernetes/apps/flux-system/flux-operator/app/helmrelease.yml`
+and `kubernetes/bootstrap/helmfile.yml` (Renovate groups them).
 
 **Before bumping across a minor version, check for removed APIs.** Flux v2.9.0
 removed `image.toolkit.fluxcd.io/v1beta2` and `notification.toolkit.fluxcd.io/v1beta2`.

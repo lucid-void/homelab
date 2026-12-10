@@ -16,9 +16,14 @@ metadata:
   name: flux
   namespace: flux-system
 spec:
+  # Retired: flux-operator's FluxInstance (kubernetes/apps/flux-system/flux-operator/)
+  # now owns the controllers. Kept suspended and non-pruning for the cutover so
+  # nothing it applied is garbage-collected; deleted in the cleanup PR. Rollback:
+  # revert the cutover PR, which un-suspends this. See design/decisions/flux.md.
+  suspend: true
   interval: 10m
   path: ./
-  prune: true
+  prune: false
   wait: true
   sourceRef:
     kind: OCIRepository
