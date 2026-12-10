@@ -1,0 +1,102 @@
+---
+# orca-readonly: what `kubectl`/`flux` inside the Orca pod may do — read only
+# (owner decision 2026-12-10). Writes go through Hermes's MCP servers and their
+# hermes-operator RBAC + admission policy instead.
+#
+# The rules below MUST stay identical to the `# --- read ---` rules of
+# ClusterRole hermes-operator (kubernetes/apps/hermes/kubernetes-mcp/app/rbac.yml):
+# every API group except the core group's Secrets. RBAC cannot subtract, so a new
+# CRD group goes into both lists. No pods/exec, pods/portforward, services/proxy
+# or any write verb. See design/decisions/orca.md.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: orca-readonly
+rules:
+  # --- read -------------------------------------------------------------------
+  - apiGroups: [""]
+    resources:
+      - bindings
+      - componentstatuses
+      - configmaps
+      - endpoints
+      - events
+      - limitranges
+      - namespaces
+      - nodes
+      - persistentvolumeclaims
+      - persistentvolumes
+      - pods
+      - pods/log
+      - pods/status
+      - podtemplates
+      - replicationcontrollers
+      - resourcequotas
+      - serviceaccounts
+      - services
+    verbs: [get, list, watch]
+  - apiGroups:
+      - acme.cert-manager.io
+      - admissionregistration.k8s.io
+      - agents.x-k8s.io
+      - apiextensions.k8s.io
+      - apiregistration.k8s.io
+      - apps
+      - apps.projectsveltos.io
+      - aquasecurity.github.io
+      - autoscaling
+      - autoscaling.k8s.io
+      - batch
+      - bitnami.com
+      - certificates.k8s.io
+      - cert-manager.io
+      - cilium.io
+      - coordination.k8s.io
+      - discovery.k8s.io
+      - events.k8s.io
+      - extensions.agents.x-k8s.io
+      - externaldns.k8s.io
+      - flowcontrol.apiserver.k8s.io
+      - gateway.networking.k8s.io
+      - gateway.networking.x-k8s.io
+      - helm.toolkit.fluxcd.io
+      - image.toolkit.fluxcd.io
+      - jaegertracing.io
+      - k8s.keycloak.org
+      - kustomize.toolkit.fluxcd.io
+      - monitoring.coreos.com
+      - monitoring.grafana.com
+      - networking.k8s.io
+      - node.k8s.io
+      - notification.toolkit.fluxcd.io
+      - operator.victoriametrics.com
+      - policy
+      - postgresql.cnpg.io
+      - rbac.authorization.k8s.io
+      - resource.k8s.io
+      - scheduling.k8s.io
+      - snapshot.storage.k8s.io
+      - source.extensions.fluxcd.io
+      - source.toolkit.fluxcd.io
+      - storage.k8s.io
+    resources: ["*"]
+    verbs: [get, list, watch]
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: orca
+  namespace: orca
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: orca-readonly
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: orca-readonly
+subjects:
+  - kind: ServiceAccount
+    name: orca
+    namespace: orca

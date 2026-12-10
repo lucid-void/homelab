@@ -1,0 +1,19 @@
+---
+# $HOME of the Orca pod: Orca's state (SQLite in WAL mode, pairing keys, paired
+# devices), Claude Code's config, mise tools and the agents' clones/worktrees
+# under ~/work. openebs-hostpath, not nfs-client: SQLite WAL needs local
+# locking (design/docs/storage.md). Node-local, so the pod stays on the node
+# that first bound it. Not backed up (coverage-audit exemption): recovery is a
+# re-pair, and the work lives in Gitea branches. The size is advisory on hostpath.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: orca-data
+  namespace: orca
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: openebs-hostpath
+  resources:
+    requests:
+      storage: 20Gi

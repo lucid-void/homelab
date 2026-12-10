@@ -1,0 +1,10 @@
+---
+# Orca: a headless Orca server (stablyai/orca) running Claude Code agents for
+# the owner, paired from the desktop and mobile apps. Own namespace so its
+# CiliumNetworkPolicy and RBAC stay apart from Hermes. Cluster-default
+# `baseline` pod security; the pod runs as uid 10000 anyway.
+# See design/decisions/orca.md.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: orca

@@ -1,0 +1,58 @@
+---
+# Orca pod. Ingress: the runtime port from the shared Gateway's Envoy (Cilium's
+# `ingress` identity) and kubelet probes. Egress open (owner decision
+# 2026-12-10): internet and LAN (`world`), every in-cluster pod and Service
+# (`cluster`, which includes Hermes's MCP servers and Gitea) and the Kubernetes
+# API for the read-only kubectl/flux. Still closed by egressDeny (wins over every
+# allow): the Talos node API — Orca does not manage Talos.
+# See design/decisions/orca.md.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: orca
+  namespace: orca
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: orca
+  ingress:
+    - fromEntities:
+        - ingress
+      toPorts:
+        - ports:
+            - port: "6768"
+              protocol: TCP
+    # kubelet tcpSocket probes.
+    - fromEntities:
+        - host
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: ANY
+    - toEntities:
+        - world
+        - cluster
+        - kube-apiserver
+  egressDeny:
+    # Nodes by entity, and by address in case a node IP is seen as `world`.
+    - toEntities:
+        - host
+        - remote-node
+      toPorts: &talos
+        - ports:
+            - port: "50000"
+              protocol: TCP
+            - port: "50001"
+              protocol: TCP
+    - toCIDR:
+        - 172.16.20.10/32
+        - 172.16.20.11/32
+        - 172.16.20.12/32
+        - 172.16.20.13/32
+        - 172.16.20.14/32
+      toPorts: *talos
