@@ -1,0 +1,13 @@
+---
+apiVersion: bitnami.com/v1alpha1
+kind: SealedSecret
+metadata:
+  name: orca-claude-secret
+  namespace: orca
+spec:
+  encryptedData:
+    token: AgDHQc9V2TJ2553BdTxLKyJhDYiS5gRgbarcjJ55tYIeTDwquVXwpxO/WKXCxFIrcYjBKqFs3Vq6hxXcA2GkDUrylgYYeq79PJtGpmceBTeW3wuZPAKEmFqfZ27m6J+3dXMB0kN0oN05aCaeUWjyUVUrQQPZC4PhDg0KNdIZQ5qKLLDDUWs4Mp/BiKZDTK1FgrjARpf2tvZ338WBr7+l2HOl/rvaOXGX/Bi6QJLW/xRAsuYeG9sjdJacgQI33nUAXgBJmDKt7UC8NgmQZGY8LD5RAW/A8eOxlfMEJ0kHq3tmJ54bo2SGgAjIBkNhVL7wfI4lUGZciDm4ZOLtW2m6mo7Go4/+tThW3uQ28ASw6hTdjzajEEr2nKSXr7T6aEcG7WkwvtUTWxRe1V0iD4ol6iEer8Xme9i40KOlBCY2Q4z/UszFLfbzKfrmnc0inwL9Iu1MOtx/VGzEJih+Li8IDrGg7izyPS0RFVn/UHAT4P3dJP8XdSGhHIcSiT2mard2DC3jqTIsToOnYkfM2nCZicSQH4c4JVuhAJfXH7qaGBhQXFU7MF3zjPJWbDzLUvR8prth0vGQlCFiuVhRq3wKH3n29oPNBbnCsa60mIOtyr5BvCG/2rFq9+NgMxb1StB2QmD8T4RoI5THOtocwDp3ZE88QeP7zQpQ0yfWdP1nS6p464WWBL7d+b2JqOYpk5XQl/lmtuTh4B+9OZ0Ob/CAO1OfZsnvFp34Ifrtufmuv2CluQ7dBueak8twqYne0xK3GF2x1xdL2cZEzwSSrAba7F1Er0jZ9l1QrcNURRS1JyFtp8fb2WUPH5208NuCzWpQ5C0/OZHqTAPQhMSlO/s=
+  template:
+    metadata:
+      name: orca-claude-secret
+      namespace: orca

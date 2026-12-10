@@ -1,0 +1,13 @@
+---
+apiVersion: bitnami.com/v1alpha1
+kind: SealedSecret
+metadata:
+  name: orca-secret
+  namespace: orca
+spec:
+  encryptedData:
+    GITEA_TOKEN: AgBndHtBQ6tiCV4LGSj5t/QgsO8nIJALh28gsJGkxsJ+LXCps4cD3xKfc/G6Ywold9QPDGPQkSFEpV77RbRTwVRi+HxQgJDAGdyodmKwwYIaX6U9sYsj9GkVpfYzSNBcxwS1WqC9X3/I9PP29RgwxanErIj554UKmA0uc0ZdtvcGaoPhkAMbG5xmR2n9MvX8Mm21o3S3PxVmL4DxOlSG/zXZVORA6mAMg01V6UoZ8XvhWc5Ll85G46CHRbaErqau2WSgvhiiBzVzZChc5TMNxG3qaemg6lkUc0N7ix8g9b2hJdxaHOisBkR366JGBb0NlT+MAz0ZAhcJp2TgnD3HtN/3PxN3rThaKTGlWR8drJT8DYPw1yi1DJwZ5pOoKgIV3kj2rGkYkfA6Na96GpY66ynskSqUbXCyuzPzX063gM8w4RMa2VFAg5C/Y0WqKbv3i55DC5Y8ayspu+2sT1GVYVu7FcCWlcKHZ9gYXa1AWCqC4tgsC1FvMDrgzkZynQM+GZUJg5YGjDOv34nbg3hm0sfEeJBtPWPFk8my8Z7pajzFgF/GGoBiOB+J5k4sh41FQcLvtRFyiA5XwoQyZyeaArQukZM94lqZhHPAWDeIGL4T31+VJ0LiJz4IgjvZvqOs7Ki1LHLPDK6IuESQ9Nuwz0wO91w7jyOM4LeYEk8xqR9c1EJY8fSuPNOaIR9UX/5cUPJFaCRNSJ98pH2o0nHwI8Fh2rx+GkjsA8g7gcDo61NQus1BK0iEeu0Z
+  template:
+    metadata:
+      name: orca-secret
+      namespace: orca
