@@ -1,5 +1,5 @@
 ---
-# PLACEHOLDER: replace before merging. Seal with the command in the PR body.
+# Sealed (strict scope: keycloak/flux-client-secret), value from `openssl rand -hex 32`.
 # The one copy of the Flux Web UI client secret: Reflector mirrors it to
 # flux-system/flux-client-secret, which the flux-web HelmRelease reads.
 apiVersion: bitnami.com/v1alpha1
@@ -9,7 +9,7 @@ metadata:
   namespace: keycloak
 spec:
   encryptedData:
-    secret: PLACEHOLDER-run-kubeseal
+    secret: AgCGpBmJT0v2Cigu9sqHRylJYUwsLrXa/hi5nxrMsWdI8DSO9mM+qbgkOpmEpMXrA38/Jh1kBw4P5tZ+mbcXNeJInJZddgU7Gqvd7q5VUGqrzFn2op/eLkTetVKKpxEv6beP9tYUTQA7pMIeKw4+DnzMfhbRvZ05hC4tvbx+y2zDNitXmZvV/ISgQ3XQgiTj+KWsvxVCgQbX4dSB0m69A5/t5Pyr9EGbGfygX8eV1i0AeoNLFv8WaexInJK+h3vYA8ZY+HdI7if5wTHJ6YCBzR7SsiHP9c2EcZaic8BmIxWWQtofwJtUlk5aFcoc2gK8ttb3ah+DOIiST1MwlXvLywLFFKzWaUwMNQHoB0HBbwM3LyR6ILjnbOH9exilLYdkWWjdXDfj9uzZDRDzeZRNTyQw5WHz5e1S2HwdVGnq0ej5Saa7CNw89Ck4bn9EtFhtwa8voX8T3DZyfJzWB52e/lAuRADeE7UOf79JiB6b6VLp9fge+0/+wgqqo0vWMnJajHCQIYLQj/eHHBDl3Ma4ojpCdTh8ZKqK4lXHx1qwFH3bXsVWiJTF5YKSwDyjEsZ+KkqMBP6FcW3iuiBt8NXvpbxW9AMrruWMbDgEiPiZ0kT7hjh94p/+GQY++eSi6/4ThHblPRJ3RdDdZUj8pwpIHNdaUL+XtpbdMyMTLad0Huc+PTqsY64Y9JzZ8T07esLngFHF6+Cg/vrACYW6z08hSuQi1CDQg61J/IGO5qZD+fRsTqLh7gaJQvV0LPWmL9nMnzkoIXHBFcnMo/XQy0dPa8ep
   template:
     metadata:
       name: flux-client-secret
