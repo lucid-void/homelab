@@ -4,6 +4,7 @@ kind: Kustomization
 resources:
   - ./pvc.yml
   - ./deployment.yml
+  - ./freshrss-api-sealed.yml
 configMapGenerator:
   - name: telegram-bot-script
     namespace: monitoring   # must match the Deployment's namespace or the hashed name is not propagated

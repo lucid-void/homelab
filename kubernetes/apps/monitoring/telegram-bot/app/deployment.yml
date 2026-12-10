@@ -32,36 +32,8 @@ spec:
         - name: data
           persistentVolumeClaim:
             claimName: telegram-bot-data
-        # Rename migration (step 1 of 2, remove in step 2): the old bot's state PVC.
-        - name: old-data
-          persistentVolumeClaim:
-            claimName: flight-tracker-data
-            readOnly: true
         - name: tmp
           emptyDir: {}
-      initContainers:
-        # Copies the old flight-tracker state once: skipped as soon as core.json
-        # exists on the new PVC, so a restart never overwrites live state.
-        - name: migrate-state
-          image: python:3.15.3-alpine3.24
-          command: ["/bin/sh", "-c", "[ -e /data/core.json ] || cp -R /old/. /data/"]
-          securityContext:
-            allowPrivilegeEscalation: false
-            readOnlyRootFilesystem: true
-            capabilities:
-              drop: ["ALL"]
-          volumeMounts:
-            - name: data
-              mountPath: /data
-            - name: old-data
-              mountPath: /old
-              readOnly: true
-          resources:
-            requests:
-              cpu: 10m
-              memory: 16Mi
-            limits:
-              memory: 64Mi
       containers:
         - name: bot
           image: python:3.15.3-alpine3.24

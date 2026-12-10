@@ -7,9 +7,8 @@ resources:
   - ./gotify-bootstrap/ks.yml
   - ./flux-notifications/ks.yml
   - ./gotify-telegram/ks.yml
-  - ./flight-tracker/ks.yml   # migration stub, removed in rename step 2
   - ./telegram-bot/ks.yml
-  - ./flight-tracker-backup/ks.yml
+  - ./telegram-bot-backup/ks.yml
   - ./gatus/ks.yml
   - ./am-gotify-bridge/ks.yml
   - ./vm-stack/ks.yml

@@ -43,7 +43,9 @@ on the class. The core needs no change.
   deletes the PVC holding the alerts, news and offset state. The 2026-12 rename from
   `flight-tracker` did it in two PRs: a stub old Kustomization kept the old PVC while a
   `migrate-state` initContainer copied it (skipped once `core.json` exists), then the stub
-  and the initContainer were deleted.
+  and the initContainer were deleted. The backup became `telegram-bot-backup` with a new restic repo
+  (`backups/restic/telegram-bot-backup`); snapshots from before the rename stay in
+  `backups/restic/flight-tracker-backup` on Filen.
 - **`core.json` is authoritative for the update offset; `state.json["offset"]` is only the
   first-start seed.** On the first start after the split the core reads the old offset from
   `state.json`, so Telegram does not replay old commands.

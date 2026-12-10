@@ -2,7 +2,7 @@
 apiVersion: v1
 kind: ConfigMap
 metadata:
-  name: flight-tracker-backup-script
+  name: telegram-bot-backup-script
   namespace: monitoring
 data:
   backup.sh: |

@@ -2,7 +2,7 @@
 apiVersion: batch/v1
 kind: CronJob
 metadata:
-  name: flight-tracker-backup
+  name: telegram-bot-backup
   namespace: monitoring
   annotations:
     # deliberate: the TTL always wins for a daily job, and the history limits remain a
@@ -38,9 +38,9 @@ spec:
             runAsGroup: 65534
             fsGroup: 65534
           volumes:
-            - name: flight-tracker-data
+            - name: telegram-bot-data
               persistentVolumeClaim:
-                claimName: flight-tracker-data
+                claimName: telegram-bot-data
                 readOnly: true
             - name: rclone-config
               secret:
@@ -48,7 +48,7 @@ spec:
                 defaultMode: 0440
             - name: script
               configMap:
-                name: flight-tracker-backup-script
+                name: telegram-bot-backup-script
                 defaultMode: 0755
           containers:
             - name: backup
@@ -61,9 +61,9 @@ spec:
                 # Overrides the RESTIC_REPOSITORY inside restic-secret, which is the
                 # Minecraft repo: the secret is shared, the repository is not.
                 - name: RESTIC_REPOSITORY
-                  value: rclone:filen:backups/restic/flight-tracker-backup
+                  value: rclone:filen:backups/restic/telegram-bot-backup
                 - name: BACKUP_NAME
-                  value: flight-tracker-backup
+                  value: telegram-bot-backup
                 - name: NAMESPACE
                   value: monitoring
                 - name: SCALE_DOWN
@@ -75,11 +75,11 @@ spec:
                 - name: GOTIFY_TOKEN
                   valueFrom:
                     secretKeyRef:
-                      name: flight-tracker-backup-gotify-secret
+                      name: telegram-bot-backup-gotify-secret
                       key: GOTIFY_TOKEN
                       optional: true
               volumeMounts:
-                - name: flight-tracker-data
+                - name: telegram-bot-data
                   mountPath: /data
                   readOnly: true
                 - name: rclone-config

@@ -12,7 +12,6 @@ spec:
   dependsOn:
     - name: sealed-secrets
     - name: gotify-telegram   # owns telegram-secret, which this app reuses
-    - name: flight-tracker    # migration stub: owns the old PVC and freshrss-api-secret (remove in step 2)
   path: ./kubernetes/apps/monitoring/telegram-bot/app
   prune: true
   sourceRef:

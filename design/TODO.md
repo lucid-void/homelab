@@ -173,7 +173,7 @@ topic rather than reading it whole; owner-only items are at the top.
   the `gitea/gitea-data` entry in `coverage-audit`'s `exemptions.json`. Do not repoint the
   chart at `gitea-data`.
 - **Run each new backup job once and read its log.** `media-config-backup`,
-  `open-webui-backup`, `freshrss-backup` and `flight-tracker-backup` (added 2026-11-14) have
+  `open-webui-backup`, `freshrss-backup` and `telegram-bot-backup` (added 2026-11-14 as `flight-tracker-backup`) have
   not completed a run yet. Watch for restic exit 3 (a file the job's uid cannot read) and
   for the shared-secret mirror in `ai`, `freshrss` and `monitoring`
   (`design/decisions/backups.md`).

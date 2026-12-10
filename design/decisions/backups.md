@@ -23,7 +23,7 @@ namespace running `ghcr.io/lucid-void/backup-tools`.
 | 05:00 | gitea-backup | scale to 0 |
 | 05:30 | open-webui-backup | scale to 0 |
 | 06:00 | freshrss-backup | none — the database is in Postgres |
-| 06:15 | flight-tracker-backup | none — small JSON state files |
+| 06:15 | telegram-bot-backup | none — small JSON state files |
 | 07:00 | minecraft-backup | quiesced |
 
 Scale-down jobs go to 0 replicas and come back via `trap cleanup EXIT`.
@@ -66,7 +66,7 @@ Gatus, Grafana and Degoog. Every PVC without a backup job carries its reason in
 `kubernetes/apps/monitoring/coverage-audit/app/exemptions.json`, and `coverage-audit`
 reports any PVC that has neither (`design/decisions/monitoring.md`).
 
-`media-config-backup`, `open-webui-backup`, `freshrss-backup` and `flight-tracker-backup`
+`media-config-backup`, `open-webui-backup`, `freshrss-backup` and `telegram-bot-backup`
 share one generic script (each job's `script-configmap.yml` holds the same text), driven
 by `BACKUP_NAME`, `NAMESPACE` and `SCALE_DOWN`.
 
