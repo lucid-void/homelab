@@ -68,7 +68,7 @@ large file whole.
 - VictoriaMetrics, Grafana, VMRule alert rules, workload sizing, Gatus, coverage-audit: monitoring.md
 - Minecraft metrics, mc-monitor, world-size alerts: minecraft-monitoring.md
 - Gotify, its app tokens, the Telegram alerts module: gotify.md
-- Telegram bot (core, modules, commands), flight tracker, AeroDataBox: flight-tracker.md
+- Telegram bot (core, modules, commands): flight-tracker.md
 - Trivy, Falco, kubent, kube-linter, k8s-cleaner: security-tooling.md
 - pinning an image tag, lscr tags, Renovate regexes, the image-scan CI gate: images.md
 - self-hosted Renovate, its Gitea account and tokens, its CronJob: renovate.md

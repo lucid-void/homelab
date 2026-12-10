@@ -1,4 +1,4 @@
-# Flight tracker
+# Telegram bot (`flight-tracker`)
 
 **Read before editing:** `kubernetes/apps/monitoring/flight-tracker/`
 
@@ -11,26 +11,23 @@
 
 ## Current state
 
-Single-user Telegram bot in `monitoring`. You send `/track LH123 2026-10-05`; it polls
-AeroDataBox (RapidAPI free plan, 400 units/month at 2 units per call) and messages gate,
-terminal, time and status changes. `/list`, `/untrack`, and `/fetch` (tappable list of
-tracked flights, or `/fetch LH123`) complete the flight interface; `/alerts` mutes Gotify forwarding, `/status` summarises cluster health. `alerts.py` runs Clef triage on Gotify messages below priority 8, and `news.py` sends a twice-daily FreshRSS digest of articles scored against `news-profile.json`. Ten
-stdlib-only Python files (`core.py`, `flights.py`, `alerts.py`, `status.py`, `clef.py`, `triage.py`, `freshrss.py`, `interests.py`, `news.py`, `main.py`) plus the data file `news-profile.json` (11 entries in total) are delivered by one `configMapGenerator` `files:`; state is
+Single-user Telegram bot in `monitoring`. It still carries the name `flight-tracker`, but the
+flight-tracking module (AeroDataBox) was removed on 2026-12-10; only the name, the PVC and
+the old `state.json` remain from it. `/alerts` mutes Gotify forwarding, `/status` summarises cluster health. `alerts.py` runs Clef triage on Gotify messages below priority 8, and `news.py` sends a twice-daily FreshRSS digest of articles scored against `news-profile.json`. Nine
+stdlib-only Python files (`core.py`, `alerts.py`, `status.py`, `clef.py`, `triage.py`, `freshrss.py`, `interests.py`, `news.py`, `main.py`) plus the data file `news-profile.json` (10 entries in total) are delivered by one `configMapGenerator` `files:`; state is
 JSON on an `nfs-client` PVC.
 
 It reuses the existing bot (`telegram-secret`, owned by the `gotify-telegram` Kustomization),
 also loads `gotify-client-secret` (provisioned by `gotify-bootstrap`) for the alerts module,
-and answers only `TELEGRAM_CHAT_ID`. Flight numbers are normalised, so `sk0486`, `SK 486`
-and `SK486` are the same flight.
+and answers only `TELEGRAM_CHAT_ID`.
 
 ## Layout and modules
 
 `core.py` owns the Telegram client, the owner-only check, the update offset (`/data/core.json`),
-and a registry of commands and inline-button prefixes. `flights.py` is the flight tracker as a
-module. `alerts.py` forwards Gotify messages to Telegram and owns `/alerts`. `status.py` answers `/status` from VictoriaMetrics. `main.py` builds the bot and registers modules. A module is any object with `name`,
+and a registry of commands and inline-button prefixes. `alerts.py` forwards Gotify messages to Telegram and owns `/alerts`. `status.py` answers `/status` from VictoriaMetrics. `main.py` builds the bot and registers modules. A module is any object with `name`,
 `help` (lines), `commands` (`name -> fn(args)`), `callbacks` (`prefix -> fn(parts)`) and an
 optional `start()`; the core hands it a `Ctx` with `send`, `log` and its own state path
-`/data/<name>.json`. Flights is the exception: it keeps its historical `/data/state.json`.
+`/data/<name>.json`.
 
 To add a feature: write `<feature>.py` with a module class, add it to `files:` in
 `app/kustomization.yml`, add one `bot.register(...)` line in `main.py`, and put its help lines
@@ -43,15 +40,13 @@ on the class. The core needs no change.
   the receiver loop will back off and log `getUpdates failed`.
 - **Do not rename the app, Kustomization, Deployment or `flight-tracker-data` PVC without
   copying the state first.** A rename changes the Flux Kustomization name and `prune: true`
-  deletes the PVC holding the live flight state.
+  deletes the PVC holding the alerts, news and offset state.
 - **`core.json` is authoritative for the update offset; `state.json["offset"]` is only the
   first-start seed.** On the first start after the split the core reads the old offset from
   `state.json`, so Telegram does not replay old commands.
-- **Callback data keeps the `f:NUMBER:DAY` format**, so buttons in old chat messages still work.
 - **Duplicate command names or callback prefixes across modules fail at startup.** That is
   intentional.
-- **`/alerts off` drops Gotify messages from Telegram** (they stay in the Gotify UI) and never
-  mutes flight messages. `/alerts off 4h` expires by itself; no duration lasts until `/alerts on`.
+- **`/alerts off` drops Gotify messages from Telegram** (they stay in the Gotify UI). `/alerts off 4h` expires by itself; no duration lasts until `/alerts on`.
 - **Missing or corrupt `alerts.json` means alerts ON**, never muted.
 - **First start with no `alerts.json` forwards nothing** and records the newest Gotify id, so
   old history is not replayed into Telegram.
@@ -67,37 +62,11 @@ on the class. The core needs no change.
   `vm-stack` HelmRelease first. Flux events still reach Telegram through the alerts module.
 - **Do not prune `gotify-telegram`** without sealing a separate `telegram-secret` for this
   app: `flight-tracker` `dependsOn` it for that Secret.
-- **Polling spends a small free quota (about 200 calls a month).** The schedule (48 h →
-  12 h → 6 h → 60 min → 15 min in the last 2 h → up to 120 min in flight, aiming at the
-  expected arrival → 15 min after arrival, about 27 calls a flight) and the 80%/95%
-  budget guard exist for that reason. **Each interval is cut at the next window boundary**
-  — without that, a poll made 7 h out lands 30 min before departure and the 6 h–2 h
-  window, when gates are published, is never polled. The counter is a local estimate by
-  calendar month, not RapidAPI's billing cycle; `/list` shows it, and the
-  `x-ratelimit-api-units-remaining` response header is the truth. Raising polling
-  frequency needs the arithmetic redone.
-- **Failed scheduled polls back off** (15 min, doubling, capped at the flight's normal
-  interval, reset by a success). Flat 15-minute retries on a flight the API no longer
-  knows would reach the 95% pause in about two days and silence every other flight.
-  Requests that never reached RapidAPI (DNS, refused, timeout) are not billed to the
-  counter; an HTTP error or an unreadable body is.
-- **Send a custom `User-Agent` on every AeroDataBox call.** Cloudflare in front of RapidAPI
-  answers Python's default agent with `403 error code 1010`, which looks like a bad key.
 - **The `configMapGenerator` must set `namespace: monitoring`**, as `gotify-bootstrap`
   does. Without it kustomize leaves the Deployment's volume pointing at the un-hashed
   ConfigMap name and the pod sticks in `ContainerCreating`.
-- **Time changes under 5 minutes are ignored** against a stored baseline, so drift still
-  alerts once it passes 5 minutes from the last alerted time.
-- **Never log request headers or Telegram/RapidAPI exception text** — both embed the
+- **Never log request headers or Telegram exception text** — it embeds the
   credential. Log the exception type only.
-- **Gate data is airport-dependent** and often appears only 1–3 h before departure; a
-  missing gate is not a bug. The API can also return a `revisedTime` and a different
-  `predictedTime` for the same arrival; the tracker follows `revisedTime`.
-- **A failed API call is one message per streak** (`Failed to fetch API`); `/track` and
-  `/fetch` always answer it. `/track` stores a flight only after a successful fetch.
-- **The API key is sealed in `aerodatabox-sealed.yml`.** To rotate it, regenerate on
-  RapidAPI, write a plaintext `aerodatabox-secret.yml` (gitignored) and re-seal it with the
-  repo's `kubeseal` command.
 - **Triage never drops priority >= 8, a message with no usable priority, or anything when Clef
   fails** (timeout 15 s, bad answer, service down; `clef.py` turns every transport error into
   `ClefError`, so `judge` never raises). Dropped messages stay in the Gotify UI; the last 20 are
@@ -225,4 +194,4 @@ mise exec -- kubectl logs -n monitoring deploy/flight-tracker
 python3 -m unittest discover -s kubernetes/apps/monitoring/flight-tracker/tests
 ```
 
-Then send `/list` to the bot.
+Then send `/status` to the bot.

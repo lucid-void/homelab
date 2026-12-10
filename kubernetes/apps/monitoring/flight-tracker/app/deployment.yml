@@ -55,8 +55,6 @@ spec:
             - secretRef:
                 name: telegram-secret
             - secretRef:
-                name: aerodatabox-secret
-            - secretRef:
                 name: gotify-client-secret
             - secretRef:
                 name: freshrss-api-secret

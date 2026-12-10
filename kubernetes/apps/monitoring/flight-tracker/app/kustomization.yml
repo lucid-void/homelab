@@ -4,7 +4,6 @@ kind: Kustomization
 resources:
   - ./pvc.yml
   - ./deployment.yml
-  - ./aerodatabox-sealed.yml
   - ./freshrss-api-sealed.yml
 configMapGenerator:
   - name: flight-tracker-script
@@ -13,7 +12,6 @@ configMapGenerator:
       - alerts.py
       - clef.py
       - core.py
-      - flights.py
       - freshrss.py
       - interests.py
       - main.py

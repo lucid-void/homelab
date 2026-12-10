@@ -8,7 +8,6 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 import alerts
 import clef
 import core
-import flights
 import freshrss
 import interests
 import news
@@ -64,7 +63,6 @@ def digest_tz():
 def main():
     token = os.environ["TELEGRAM_BOT_TOKEN"]
     chat_id = os.environ["TELEGRAM_CHAT_ID"]
-    key = os.environ["AERODATABOX_KEY"]
     gotify_token = os.environ["CLIENT_TOKEN"]
     gotify_host = os.environ.get("GOTIFY_HOST", "http://gotify.monitoring.svc.cluster.local")
     vm_url = os.environ.get("VM_URL", status.DEFAULT_VM_URL)
@@ -72,8 +70,6 @@ def main():
     data_dir = os.environ.get("DATA_DIR", os.path.dirname(state_path))
 
     bot = core.Bot(core.Telegram(token, chat_id), chat_id, data_dir, legacy_state=state_path)
-    bot.register(flights.Flights(
-        bot.ctx("flights"), lambda number, day: flights.fetch_flight(number, day, key), state_path))
     clef_url = os.environ.get("CLEF_URL", DEFAULT_CLEF_URL)
     clef_client = clef.Clef(clef_url)  # triage: fail fast, 15 s
     bot.register(alerts.Alerts(
