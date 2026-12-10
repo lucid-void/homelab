@@ -50,9 +50,12 @@ spec:
           config:
             # nousresearch/hermes-agent plus Claude Code and the Claude
             # Subscription plugin (kubernetes/images/hermes-agent/).
+            # Digest-pinned: the v0.23.5/v0.23.6 builds overwrote this tag (it now
+            # holds 0.23.6), so a restart on another node would pull different bytes.
+            # Moves to v1.0.0-claude.1 once that build is published.
             image: &image
               repository: ghcr.io/lucid-void/hermes-agent
-              tag: "v0.23.4-claude.1"
+              tag: "v0.23.4-claude.1@sha256:73f4df1bff3f70a8830985f8cb30c825de1bdf037eaada8ff1827399100124bd"
             # Bypasses the image entrypoint: plain sh as root, before s6.
             command:
               - /bin/sh
