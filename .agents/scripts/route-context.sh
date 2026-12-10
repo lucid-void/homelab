@@ -74,14 +74,13 @@ case "$P" in
                                           emit design/decisions/minecraft.md ;;&
   kubernetes/apps/media/minecraft/app/world-size-configmap.yml|kubernetes/apps/media/minecraft-events/*)
                                           emit design/decisions/minecraft-monitoring.md ;;&
-  # jellyfin, tdarr, youtube-queue and crosswatch also stay under the
+  # jellyfin, tdarr and crosswatch also stay under the
   # media-stack.md catch-all above: its shared media-NFS / app-template
   # conventions apply to them as well.
   kubernetes/apps/media/jellyfin/*|kubernetes/apps/keycloak/clients/app/jellyfin.yml)
                                           emit design/decisions/jellyfin.md ;;&
   kubernetes/apps/media/tdarr/*|kubernetes/apps/monitoring/tdarr/*)
                                           emit design/decisions/tdarr.md ;;&
-  kubernetes/apps/media/youtube-queue/*) emit design/decisions/youtube-queue.md ;;&
   kubernetes/apps/media/crosswatch/*|kubernetes/apps/keycloak/clients/app/crosswatch.yml)
                                           emit design/decisions/watch-sync.md ;;&
 

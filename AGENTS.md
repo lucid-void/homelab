@@ -80,7 +80,6 @@ large file whole.
 - Plex: plex.md
 - Jellyfin the deployment, its Keycloak wiring: jellyfin.md
 - Jellyfin plugins, its theme, the SSO plugin fork: jellyfin-ui.md
-- YouTube → Jellyfin downloads, ytdl-sub: youtube-queue.md
 - watch history sync between Plex and Jellyfin, CrossWatch: watch-sync.md
 - sonarr/radarr/prowlarr/sabnzbd/seerr/suwayomi/kavita: media-stack.md
 - Tdarr, transcoding, the `.tdarr-trash` directory, shrinking the media library: tdarr.md

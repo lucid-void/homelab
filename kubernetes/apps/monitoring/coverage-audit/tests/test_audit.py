@@ -62,7 +62,7 @@ class Claims(unittest.TestCase):
 
     def test_only_backup_cronjobs_count(self):
         got = audit.backed_up_claims([self.cj("gitea", "gitea-backup", ["gitea-data"]),
-                                      self.cj("media", "youtube-queue", ["media-nfs"])])
+                                      self.cj("media", "tdarr-trash-purge", ["media-nfs"])])
         self.assertEqual(got, {"gitea/gitea-data"})
 
     def test_cronjob_without_volumes(self):
