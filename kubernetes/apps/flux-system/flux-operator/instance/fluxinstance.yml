@@ -10,6 +10,8 @@ metadata:
   name: flux
   namespace: flux-system
   annotations:
+    # Never garbage-collected by Flux: deleting the FluxInstance uninstalls Flux.
+    kustomize.toolkit.fluxcd.io/prune: disabled
     fluxcd.controlplane.io/reconcileEvery: "1h"
     fluxcd.controlplane.io/reconcileTimeout: "5m"
 spec:

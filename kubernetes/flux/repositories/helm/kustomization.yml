@@ -27,7 +27,6 @@ resources:
   - ./descheduler.yml
   - ./falcosecurity.yml
   - ./k8s-cleaner.yml
-  - ./controlplaneio-fluxcd.yml
   - ./victoria-metrics.yml
   # - ./kubernetes-dashboard.yml
   # - ./twin.yml

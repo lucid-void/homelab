@@ -159,7 +159,7 @@ Update `kubernetesVersion` in `talconfig.yaml` after upgrading.
 flux-operator upgrades Flux. The version is one exact pin, `spec.distribution.version`
 in `kubernetes/apps/flux-system/flux-operator/instance/fluxinstance.yml`; bootstrap
 applies the same file, so there is no second pin. Renovate raises the bump. The
-operator itself is pinned twice, in `kubernetes/apps/flux-system/flux-operator/app/helmrelease.yml`
+operator chart itself is pinned twice, in `kubernetes/flux/repositories/oci/flux-operator.yml`
 and `kubernetes/bootstrap/helmfile.yml` (Renovate groups them).
 
 **Before bumping across a minor version, check for removed APIs.** Flux v2.9.0

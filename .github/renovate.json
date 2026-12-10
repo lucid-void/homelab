@@ -175,10 +175,17 @@
 
   "packageRules": [
     {
-      "description": "The flux-operator chart is pinned twice, in the HelmRelease and in the bootstrap helmfile; one PR moves both so a rebuild installs what runs.",
+      "description": "The flux-operator chart is pinned twice, in its OCIRepository and in the bootstrap helmfile; one PR moves both so a rebuild installs what runs.",
       "matchPackageNames": ["flux-operator", "ghcr.io/controlplaneio-fluxcd/charts/flux-operator", "controlplaneio-fluxcd/charts/flux-operator"],
       "groupName": "flux-operator",
       "groupSlug": "flux-operator"
+    },
+    {
+      "description": "The FluxInstance has no distribution.artifact, so flux-operator renders Flux from the manifests embedded in its own image: a Flux version newer than the running operator knows leaves the FluxInstance Stalled (the controllers keep running). Group Flux bumps with the operator chart and hold them a week, so the operator release that embeds the new Flux usually lands in the same PR. Read the PR: if it bumps fluxcd/flux2 without flux-operator, wait for the operator. See design/decisions/flux.md.",
+      "matchPackageNames": ["fluxcd/flux2"],
+      "groupName": "flux-operator",
+      "groupSlug": "flux-operator",
+      "minimumReleaseAge": "7 days"
     },
     {
       "description": "The restore drill boots its own pinned copy of Keycloak on restored data. Production's Keycloak version comes from the operator, so nothing ties this pin to it: a drill image OLDER than production cannot read the restored database (the drill then reports 'stale'), a newer one just migrates the throwaway copy. Labeled for manual review so a bump is a deliberate 'catch up with production'. Gitea is grouped on its own (rule below) so it can also cover the production pin. See design/decisions/backups.md.",

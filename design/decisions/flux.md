@@ -21,9 +21,14 @@ Kustomizations among them, do not, and none sets `healthChecks`.
 flux-operator installs and upgrades the Flux controllers from the `FluxInstance` `flux`
 in `kubernetes/apps/flux-system/flux-operator/instance/fluxinstance.yml`. Two
 Kustomizations in `kubernetes/apps/flux-system/flux-operator/ks.yml`: `flux-operator`
-(the HelmRelease, chart from the `controlplaneio-fluxcd` OCI HelmRepository) and
+(the HelmRelease, chart from the cosign-verified `flux-operator` OCIRepository in
+`kubernetes/flux/repositories/oci/`) and
 `flux-instance` (`dependsOn: flux-operator`, so the CRD exists first). Both are
-`prune: false`: pruning either would uninstall Flux.
+`prune: true`, so replaced values ConfigMaps and dropped RBAC are garbage-collected,
+while the HelmRelease and the FluxInstance themselves carry
+`kustomize.toolkit.fluxcd.io/prune: disabled`: deleting either would leave Flux
+unmanaged or uninstall it, so Flux never does it, not even when its Kustomization
+is removed.
 
 - **No `spec.sync`.** The roots stay `home-kubernetes` + `cluster` in
   `kubernetes/flux/config/cluster.yml`; the FluxInstance only owns the controllers.
@@ -31,8 +36,22 @@ Kustomizations in `kubernetes/apps/flux-system/flux-operator/ks.yml`: `flux-oper
   (`kubernetes/bootstrap/flux/kustomization.yml` includes the `instance/` directory),
   so keep that directory to the FluxInstance alone. Renovate tracks it with a regex
   manager (`fluxcd/flux2` releases).
-- **The operator is pinned twice**, HelmRelease and `kubernetes/bootstrap/helmfile.yml`;
+- **The operator chart is pinned twice**, the OCIRepository `ref.tag` and
+  `kubernetes/bootstrap/helmfile.yml`;
   Renovate groups them as `flux-operator`. Its values file is shared by both.
+- **No `distribution.artifact`:** the operator renders Flux from the manifests embedded
+  in its own image (the documented air-gapped default), so a Flux version newer than
+  the running operator knows leaves the FluxInstance Stalled, with the controllers
+  still running. Renovate therefore puts `fluxcd/flux2` in the `flux-operator` group
+  and holds it 7 days; a PR that bumps Flux without the operator waits for it.
+- **The chart is cosign-verified** on the OCIRepository (`spec.verify`, keyless,
+  subject `controlplaneio-fluxcd/charts/.github/workflows/release.yml@refs/tags/*`;
+  source-controller reads the v3 bundle the charts repo stores as an OCI referrer).
+  The OCIRepository and not `HelmRelease.chart.spec.verify`, because the datree CRD
+  catalog the local validator uses does not yet know `matchOIDCIdentity` there. A bad
+  signature fails the OCIRepository and leaves the running operator as it is. The
+  operator **image** is pinned by tag only, and the bootstrap helmfile install is not
+  verified.
 - **Controller tuning lives in `spec.kustomize.patches`** (concurrency, QPS, 2 CPU/2Gi
   limits, Helm OOMWatch), carried over from the old `flux` Kustomization.
   `cluster.networkPolicy: false` replaces the old NetworkPolicy-delete patch.
@@ -111,8 +130,9 @@ forwarded to Telegram).
   namespaced resources unconditionally, including resources carrying an explicit
   `metadata.namespace`.
 - **Never prune or delete the FluxInstance or the flux-operator HelmRelease** — deleting
-  the FluxInstance uninstalls Flux. Both Kustomizations are `prune: false` for this.
-- **Bump the flux-operator chart in the HelmRelease and the bootstrap helmfile together**
+  the FluxInstance uninstalls Flux. Both carry `kustomize.toolkit.fluxcd.io/prune:
+  disabled` for this; keep that annotation if you move or rewrite either file.
+- **Bump the flux-operator chart in the OCIRepository and the bootstrap helmfile together**
   — otherwise a rebuild installs a different operator than the one running.
 - **Before a Flux minor upgrade that removes an API version, clear that version from
   every CRD's `status.storedVersions`** — the dry-run fails on a stored version even
@@ -164,7 +184,7 @@ forwarded to Telegram).
 ```bash
 # the Flux pin and the operator's two pins
 grep -n 'version:' kubernetes/apps/flux-system/flux-operator/instance/fluxinstance.yml
-grep -n 'version:' kubernetes/apps/flux-system/flux-operator/app/helmrelease.yml
+grep -n 'tag:' kubernetes/flux/repositories/oci/flux-operator.yml
 grep -n -A3 'name: flux-operator' kubernetes/bootstrap/helmfile.yml
 
 # operator, instance and report

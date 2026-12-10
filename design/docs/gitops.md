@@ -54,7 +54,7 @@ kubernetes/
 │   ├── repositories/
 │   │   ├── helm/                 # HelmRepository sources (one file per chart registry)
 │   │   ├── git/                  # GitRepository sources (gateway-api, keycloak-operator)
-│   │   └── oci/                  # OCI repository sources — empty (`resources: []`)
+│   │   └── oci/                  # OCIRepository sources: the cosign-verified flux-operator chart
 │   ├── vars/
 │   │   ├── cluster-settings.yml  # ConfigMap: CLUSTER_NAME (CLUSTER_DOMAIN is in cluster-secrets)
 │   │   └── cluster-secrets.sealed.yml  # SealedSecret: SECRET_CLOUDFLARE_API_TOKEN, SECRET_CLOUDFLARE_EMAIL

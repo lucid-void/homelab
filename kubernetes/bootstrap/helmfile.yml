@@ -44,7 +44,8 @@ releases:
       - kube-system/cilium
 
   # Installs the FluxInstance CRD; Flux adopts this release afterwards
-  # (kubernetes/apps/flux-system/flux-operator/app — keep the version in step).
+  # (kubernetes/apps/flux-system/flux-operator/app; keep the version in step with
+  # kubernetes/flux/repositories/oci/flux-operator.yml).
   - name: flux-operator
     namespace: flux-system
     chart: oci://ghcr.io/controlplaneio-fluxcd/charts/flux-operator
