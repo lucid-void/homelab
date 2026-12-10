@@ -158,6 +158,61 @@ sops -d /mnt/backups/keys/sealed-secrets-key.sops.yaml | kubectl apply -f -
 kubectl rollout restart deployment sealed-secrets-controller -n kube-system
 ```
 
+### Rotating the Controller Key After a Compromise
+
+> **Untested.** Written 2026-12-10 from the repo state and the upstream sealed-secrets
+> README and chart `values.yaml`. Never performed here. Correct it on first use.
+
+Scheduled rotation stays off (`keyrenewperiod: "0"`). This is only for when the private
+key may have leaked: a stray `kubectl get secret … -o yaml`, a copy of the key backup, or
+a compromised workstation or Synology.
+
+**A new key doesn't protect old values.** Anyone with the old key can decrypt every
+SealedSecret ever committed, including all of git history. Upstream says renewal and
+re-encryption are "not a substitute" for rotating the secret values. So the real work is
+step 4: rotating each credential. Steps 1–3 only make sure the replacements are sealed
+with a key the attacker doesn't have.
+
+1. **Make the controller generate a new key, through git.** In
+   `kubernetes/apps/kube-system/sealed-secrets/app/helm-values.yml` set
+   `keycutofftime` to now, in RFC1123 (`date -R`, e.g. `"Thu, 10 Dec 2026 09:00:00 +0100"`).
+   Merge it. Flux upgrades the HelmRelease and the restarted controller creates a new key
+   because its newest key predates the cutoff. Old keys are kept and still decrypt, so
+   nothing breaks. Check that there are now two keys (names only, no `-o yaml`):
+   ```bash
+   kubectl get secret -n kube-system -l sealedsecrets.bitnami.com/sealed-secrets-key
+   ```
+2. **Refresh `kubernetes/flux/pub-cert.pem`** ("Refreshing the Public Cert" above) and
+   commit it. From now on `kubeseal --cert` seals with the new key.
+3. **Back up the new key** ("Backing Up the Controller Key" above), then delete the old
+   backup file. It holds the compromised key.
+4. **Rotate every credential, then re-seal it.** For each `*-sealed.yml`, issue a new value
+   at its source (Cloudflare token, Filen/restic, RapidAPI, OIDC client secrets with
+   `openssl rand -hex 32`, the `cluster-secrets` values, Flux's `gitea-deploy-key` and the
+   bootstrap `github-deploy-key`, and so on), write the plaintext `*-secret.yml`, seal it with the new cert and commit.
+   Start with whatever reaches outside the cluster. The files with no plaintext sibling
+   (see "The plaintext files are not a backup") need a new value from scratch.
+   `kubeseal --re-encrypt < x-sealed.yml > tmp && mv tmp x-sealed.yml` re-encrypts a
+   file with the newest key without changing the value. It needs the controller, so run
+   it against the cluster. That is acceptable only for a value that is not a credential;
+   for a credential it leaves the leaked value in place.
+5. **Retire the old key** once every SealedSecret in git is re-sealed and synced
+   (`kubectl get sealedsecrets -A` shows all `Synced=True`). Relabel it so the controller
+   stops loading it, then restart the controller:
+   ```bash
+   kubectl label secret -n kube-system <old-key-name> \
+     sealedsecrets.bitnami.com/sealed-secrets-key=compromised --overwrite
+   kubectl rollout restart deployment sealed-secrets-controller -n kube-system
+   ```
+   Any SealedSecret still sealed with the old key then stops decrypting, and its Secret
+   keeps the last value it had. That's how a missed file shows up: check
+   `kubectl get sealedsecrets -A` again.
+6. Drop `keycutofftime` from the values again in a later change, so it doesn't read like
+   an active setting.
+
+Steps 1, 2 and 6 go through git and Flux. Steps 3–5 are the sanctioned imperative ones
+here: kubeseal and the key backup.
+
 ---
 
 ## CNPG Database Passwords

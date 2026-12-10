@@ -41,7 +41,10 @@ topic rather than reading it whole; owner-only items are at the top.
 - **NUT Pi (`nut-server`, 172.16.20.7) integrations.** The grouped shutdown is configured
   end to end (`design/decisions/ups.md`). Still to do: a NUT exporter + VMRule alerts (on battery, FSD,
   a client missing from `ups-cluster`), Gatus/Homepage entries, a UniFi DHCP reservation and
-  DNS name, and rotating the Pi's root password (it was shared in an agent session).
+  DNS name, and rotating the Pi's root password (it was shared in an agent session). The
+  exporter + alerts are written but held back: `ghcr.io/druggeri/nut_exporter` (3.3.0) carries
+  Critical OpenSSL CVEs, which fail the image-scan gate for a new image. Wait for an upstream
+  image without Critical CVEs, then open the PR.
 - **Needs the owner. Plug-pull test of the APC with the ping-wait fix.** The 2026-12-04 run found
   the step 4 bug; the ping-wait fix has only passed a dry run. Pull mains at real load, check the
   shutdown order, the 240 s killpower and unattended recovery, then update the Status line in
@@ -138,13 +141,15 @@ topic rather than reading it whole; owner-only items are at the top.
   report (Saturday 12:00) or its pod logs, and check the "stale — bump the image" case in
   `design/decisions/backups.md` first: production Gitea records no app version, so a
   mismatched image shows only as "Gitea did not come up".
-- **Suppress the Trivy exposed-secret false positive on the drill's `postgres` image.**
-  `drill-sso`'s `postgres:17.x-bookworm` sidecar reports one High `private-key` finding:
-  `/etc/ssl/private/ssl-cert-snakeoil.key`, the snakeoil cert Debian's `ssl-cert` package
-  generates. It is unused (the drill's Postgres listens on loopback with trust auth), but
-  it is the only exposed-secret finding in the weekly `security-report`, so it would hide
-  a real one. Add a Trivy Operator exception for that path, or move the drill to an image
-  without `ssl-cert`.
+- **Confirm the Trivy snakeoil false positive is gone, then delete this entry.**
+  `drill-sso`'s old `postgres:17.x-bookworm` sidecar reported one High `private-key`
+  finding, `/etc/ssl/private/ssl-cert-snakeoil.key` (Debian's `ssl-cert` package). Since
+  `e43a208` (2026-12-03) the drill runs the production `postgres-cnpg-immich` image, which
+  the `postgres` namespace already runs without that finding, so it has most likely
+  closed itself. Check that the next Monday `security-report` lists no exposed-secret
+  finding; do not add a Trivy exception, which would hide a real one. Also find out how
+  the drill was scanned at all: `restore-drill` is not in trivy-operator's
+  `targetNamespaces` (`kubernetes/apps/security/trivy-operator/app/helmrelease.yml`).
 - **Watch `pve-msa2` memory (81%, flat for the week to 2026-11-27).** It is steady VM
   allocation, not growth, but it leaves little headroom for a new VM or a bigger `llm-1`.
   Re-check before resizing any VM; there is no alert on the Proxmox host's memory today.
@@ -260,9 +265,6 @@ version")
   only local-auth fallback that is meant to stay (its SSO plugin is a fork sitting on
   the auth path). Every other app is fully gated on Keycloak SSO with no documented
   path if the realm admin is locked out.
-- Sealed Secrets key rotation procedure is undocumented (rotation itself is
-  intentionally disabled). Write the "if forced by compromise" procedure without
-  performing it.
 - Matrix (Dendrite) deployment — homeserver on an `nfs-client` PVC, Keycloak OIDC/SSO
   wiring (client plus its own `browser-matrix` flow gate). Not yet built.
 - Karakeep deployment — bookmark/read-later archive: stores a full snapshot of each saved
@@ -274,7 +276,8 @@ version")
   API rather than a hosted provider.
 - Tdarr: manifests built, see `design/decisions/tdarr.md`. Still to do after deploy: the test-encode
   phase, creating the libraries and flow in the UI, the pilot and the full run. Open: the 3–6 Mbps
-  H.264 band (about 714 GB) is outside the v1 filter.
+  H.264 band (about 714 GB) is outside the v1 filter. A v2 design review drafted overnight on
+  2026-12-10 was dropped unmerged, so this question is still open.
 - Host firewall on the Talos nodes (default-deny inbound with an allowlist) — not yet
   implemented. Talos has no SSH and no nftables config of its own to edit, so this means
   `NetworkRuleConfig` documents in `talconfig.yaml`.
