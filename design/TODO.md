@@ -150,9 +150,6 @@ topic rather than reading it whole; owner-only items are at the top.
   finding; do not add a Trivy exception, which would hide a real one. Also find out how
   the drill was scanned at all: `restore-drill` is not in trivy-operator's
   `targetNamespaces` (`kubernetes/apps/security/trivy-operator/app/helmrelease.yml`).
-- **Watch `pve-msa2` memory (81%, flat for the week to 2026-11-27).** It is steady VM
-  allocation, not growth, but it leaves little headroom for a new VM or a bigger `llm-1`.
-  Re-check before resizing any VM; there is no alert on the Proxmox host's memory today.
 - Move Gitea's `valkey` cluster off NFS (`emptyDir` or `openebs-hostpath`) — the bundled
   chart persists AOF to `nfs-client` PVCs, the same fsync-locking trap RomM's embedded
   Valkey avoids by using `emptyDir`. Replica placement is also imperative runtime state

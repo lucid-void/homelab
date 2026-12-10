@@ -6,6 +6,7 @@ One job: routine changes to a running cluster. Tools and conventions: [CONTEXT.m
 
 - [Patch Talos machine config](#patch-talos-machine-config)
 - [Grow the node disks](#grow-the-node-disks)
+- [Before resizing or adding a VM: check host memory](#before-resizing-or-adding-a-vm-check-host-memory)
 - [Upgrade Talos](#upgrade-talos)
 - [Upgrade Kubernetes](#upgrade-kubernetes)
 - [Upgrade Flux](#upgrade-flux)
@@ -82,6 +83,20 @@ mid-session first — e.g. `rcon-cli list` for the Minecraft servers. Obsidian L
 (`obsidian/couchdb`) is on this class too; clients retry on their own, so the visible
 effect is sync stalling rather than data loss, but an edit made on two devices during
 the window will need conflict resolution afterwards.
+
+## Before resizing or adding a VM: check host memory
+
+`pve-msa2` holds every VM, and its memory is mostly committed (about 81% from steady
+VM allocation in 2026-11), so a bigger `llm-1` or one new VM can push the host into
+swapping its guests. Read the current figure first. This goes through the API server's
+service proxy, so it starts no pod:
+
+```bash
+mise exec -- kubectl get --raw "/api/v1/namespaces/monitoring/services/vmsingle-vm-stack-victoria-metrics-k8s-stack:8428/proxy/api/v1/query?query=$(python3 -c 'import urllib.parse; print(urllib.parse.quote("1 - node_memory_MemAvailable_bytes{job=\"proxmox-node\"} / node_memory_MemTotal_bytes{job=\"proxmox-node\"}"))')"
+```
+
+Add the VM's new `memory` (MiB, in `infra/terraform/kubernetes.tf`) minus its old one. The result
+should stay well under the 90% `ProxmoxHostMemoryHigh` alert.
 
 ## Upgrade Talos
 

@@ -19,6 +19,11 @@ Node-disk alerting lives in `vm-stack/vmrules.yml`: `NodeFilesystemAlmostFull` /
 routine image GC churn stays quiet and an alert means GC ran and did not reclaim
 enough.
 
+The Proxmox host (`pve-msa2`) has its own rules in `proxmox-monitoring`, including
+`ProxmoxHostMemoryHigh` (over 90% for 15m, from node_exporter's `MemAvailable`; the host
+sits near 81% from VM allocation, so it is the guard for resizing a VM; see
+"Before resizing or adding a VM" in `design/runbook/operations.md`).
+
 Certificate alerting lives in `cert-manager-monitoring`: a `VMServiceScrape` on the
 cert-manager controller's metrics Service (labelled through the chart's
 `serviceLabels`), and `CertManagerCertificateNotReady` (`Ready=False` for 1h),

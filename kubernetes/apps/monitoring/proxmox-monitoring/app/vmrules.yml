@@ -48,6 +48,26 @@ spec:
               {{ $labels.mountpoint }} on the Proxmox host is below 10% free
               ({{ $value | humanizePercentage }} available).
 
+        - alert: ProxmoxHostMemoryHigh
+          # The host sits at about 81% from steady VM allocation (2026-11), so
+          # 90% stays quiet today and fires before the host starts swapping
+          # guests. MemAvailable is honest here: XFS/LVM, no ZFS ARC to inflate
+          # "used".
+          expr: >
+            1 - node_memory_MemAvailable_bytes{job="proxmox-node"}
+            / node_memory_MemTotal_bytes{job="proxmox-node"}
+            > 0.90
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: Proxmox host memory above 90%
+            description: >
+              {{ $labels.instance }} has {{ $value | humanizePercentage }} of its
+              memory in use for 15m. Every Talos VM lives on this host, so the next
+              step is host swapping or the OOM killer taking a VM. Check VM
+              allocations before resizing or adding one (design/runbook/operations.md).
+
         - alert: ProxmoxDiskWriteLatencyHigh
           # Mean write service time per I/O. Sustained high write latency on the
           # host disk is exactly the condition that stalled etcd's WAL fsync
