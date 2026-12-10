@@ -102,7 +102,6 @@ Homelab/
 │   └── blocky-pi/           # Blocky DNS resolver on the same Pi: install.sh, systemd units, blocky-sync
 ├── .github/workflows/       # CI: image builds, manifest + security scans
 ├── design/                  # design specs, runbook, decisions (operator-only)
-├── INSTALLATION.md          # stub — bootstrap procedure lives in design/runbook/bootstrap.md
 ├── justfile                 # task runner
 └── README.md                # this file
 ```

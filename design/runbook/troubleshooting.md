@@ -35,6 +35,28 @@ kubectl get ciliumnodes -o wide   # all INTERNALIP must be 172.16.20.x (not 100.
 kubectl get endpointslices -n default   # all endpoints must be 172.16.20.x
 ```
 
+## Netbird IPs in cluster networking
+
+Netbird's `wt0` interface puts a `100.80.x.x` address on every node, and components
+that auto-detect the node IP can pick it. The three `talconfig.yaml` guards are in
+`design/docs/networking.md` → "Netbird IP Isolation"; these are the symptoms when one
+is missing or was bypassed.
+
+- **`kubernetes` Service endpoints use Netbird IPs** — containerd hands the Netbird IP
+  to the kube-apiserver static pod as `$(POD_IP)`, its default `--advertise-address`;
+  pods on a node that cannot route `100.80.x.x` get DNS/API timeouts.
+  Check: `kubectl get endpointslices -n default`. Fix: the per-node `advertise-address`
+  patch on `cp-1/2/3`; apply the config and restart the kube-apiserver pods.
+- **A CiliumNode has a Netbird InternalIP** — cross-node VXLAN tunnels go to the wrong
+  destination, so pods elsewhere cannot reach endpoints on that node.
+  Check: `kubectl get ciliumnodes -o wide`. Fix: `kubectl delete ciliumnode <node>`;
+  the agent recreates it from the node's InternalIP, which kubelet reports correctly
+  under `nodeIP.validSubnets`.
+- **etcd peers use Netbird IPs** — peers cannot reach each other and quorum is lost
+  (one node survives on the LAN). Fix: `etcd.advertisedSubnets`/`listenSubnets` in
+  `talconfig.yaml`, apply, reboot the affected nodes. If quorum is already broken:
+  [recovery.md](recovery.md) → "etcd force-new-cluster (quorum already broken)".
+
 ## CNPG pod stuck
 
 ```bash

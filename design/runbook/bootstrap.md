@@ -183,6 +183,40 @@ git push
 
 ## Phase 11 — Install Flux
 
+### Seal the Flux bootstrap secrets (fresh cluster only)
+
+Skip this on a restore with the backed-up Sealed Secrets key: the sealed files already
+in git still decrypt. On a fresh key, seal the two files the install below applies. The
+plaintext templates (`github-deploy-key.secret.yml`, `cluster-secrets.yml`) are
+gitignored: fill them in, seal, then delete the plaintext.
+
+```bash
+# Deploy key for the first fetch, which comes from GitHub (Gitea does not exist yet)
+ssh-keygen -t ed25519 -C "flux@homelab-k8s" -f /tmp/flux-deploy-key -N ""
+# Add /tmp/flux-deploy-key.pub as a read-only deploy key on the GitHub repo
+
+sed "s|<paste private key here>|$(cat /tmp/flux-deploy-key)|" \
+  kubernetes/bootstrap/flux/github-deploy-key.secret.yml \
+  | kubeseal --cert kubernetes/flux/pub-cert.pem --format yaml \
+  > kubernetes/bootstrap/flux/github-deploy-key.sealed.yml
+
+kubeseal --cert kubernetes/flux/pub-cert.pem --format yaml \
+  < kubernetes/flux/vars/cluster-secrets.yml \
+  > kubernetes/flux/vars/cluster-secrets.sealed.yml
+
+shred -u /tmp/flux-deploy-key
+git add kubernetes/bootstrap/flux/github-deploy-key.sealed.yml \
+        kubernetes/flux/vars/cluster-secrets.sealed.yml
+git commit -m "feat(k8s): sealed bootstrap secrets"
+git push
+```
+
+`gitea-deploy-key` (the key Flux uses once it fetches from Gitea) is sealed with the
+old key too: once Gitea is up, re-seal it with
+`kubernetes/flux/config/seal-gitea-deploy-key.sh` (see `design/decisions/gitea.md`).
+
+### Install
+
 ```bash
 kubectl create namespace flux-system
 kubectl apply -f kubernetes/bootstrap/flux/github-deploy-key.sealed.yml
