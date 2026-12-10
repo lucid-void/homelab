@@ -10,6 +10,7 @@ One job: routine changes to a running cluster. Tools and conventions: [CONTEXT.m
 - [Upgrade Talos](#upgrade-talos)
 - [Upgrade Kubernetes](#upgrade-kubernetes)
 - [Upgrade Flux](#upgrade-flux)
+- [Roll back the Flux Operator cutover](#roll-back-the-flux-operator-cutover)
 - [Upgrade Postgres to a new major version (CNPG)](#upgrade-postgres-to-a-new-major-version-cnpg)
 - [Add a New Secret](#add-a-new-secret)
 - [Add a New Application](#add-a-new-application)
@@ -211,6 +212,28 @@ Verify:
 flux version          # distribution should match the new tag
 kubectl get pods -n flux-system
 ```
+
+## Roll back the Flux Operator cutover
+
+Not a revert of the cutover PR: the `flux-operator` and `flux-instance` Kustomizations
+are `prune: false`, so a revert leaves the operator applying the controller
+Deployments while the old `flux` Kustomization applies them too, with different pod
+templates, and the controllers roll on every reconcile. Why: `design/decisions/flux.md`.
+
+1. **Disable the operator's reconcile.** Commit `fluxcd.controlplane.io/reconcile: disabled`
+   as an annotation on the FluxInstance
+   (`kubernetes/apps/flux-system/flux-operator/instance/fluxinstance.yml`) and let
+   `flux-instance` reconcile it. **If `flux-operator` or `flux-instance` is not Ready, that
+   commit never lands:** first annotate by hand, then commit the same annotation so git
+   matches:
+   `mise exec -- kubectl -n flux-system annotate fluxinstance flux fluxcd.controlplane.io/reconcile=disabled`
+2. **Hand the controllers back.** Commit `suspend: false` and `prune: true` on the `flux`
+   Kustomization (`kubernetes/flux/config/flux.yml`); it re-applies its v2.10.1 manifests
+   and each controller rolls once, back to the old args.
+
+The operator and the FluxInstance then stay on the cluster, inert, until the owner
+decides whether to remove them. Never delete the FluxInstance while the operator runs:
+its finalizer uninstalls Flux.
 
 ## Upgrade Postgres to a new major version (CNPG)
 

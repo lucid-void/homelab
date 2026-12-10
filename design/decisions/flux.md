@@ -44,7 +44,9 @@ The adoption: the operator server-side-applies the same objects the old `flux`
 Kustomization applied and marks them `kustomize.toolkit.fluxcd.io/ssa: Ignore` and
 `prune: Disabled`. The operator's render differs in two pod-template fields
 (`--events-addr` with the namespace written out, a `safe-to-evict` annotation), so
-each controller rolls once at cutover. The old `flux` Kustomization
+each controller rolls once at cutover — or twice, harmlessly, if the FluxInstance applies
+before the `cluster` reconcile has suspended the old `flux` Kustomization and that one
+re-applies its own render in between. The old `flux` Kustomization
 (`kubernetes/flux/config/flux.yml`) stays in git `suspend: true` + `prune: false` so
 nothing it applied is garbage-collected. The cleanup step deletes it with its `flux-manifests` OCIRepository
 and drops image-reflector, image-automation and source-watcher from `components`
@@ -57,14 +59,18 @@ and the FluxInstance running while the old `flux` Kustomization un-suspends. Bot
 server-side-apply the controller Deployments with different pod templates, and the
 controllers roll on every reconcile of either. The `ssa: Ignore` the operator writes
 does not stop this: kustomize-controller reads that annotation from the source
-manifests, not from the in-cluster object. Instead:
+manifests, not from the in-cluster object. Instead (also in `design/runbook/operations.md`, *Roll back the Flux Operator cutover*):
 
-1. Commit `fluxcd.controlplane.io/reconcile: disabled` as an annotation on the
-   FluxInstance and let `flux-instance` reconcile it; the operator then stops
-   reconciling the instance and leaves the controllers as they are.
-2. Commit `suspend: false` and `prune: true` back on the `flux` Kustomization; it
-   re-applies its v2.10.1 manifests over the controllers (one roll each, back to the
-   old args).
+1. **Disable the operator's reconcile.** Commit `fluxcd.controlplane.io/reconcile: disabled`
+   as an annotation on the FluxInstance
+   (`kubernetes/apps/flux-system/flux-operator/instance/fluxinstance.yml`) and let
+   `flux-instance` reconcile it. **If `flux-operator` or `flux-instance` is not Ready, that
+   commit never lands:** first annotate by hand, then commit the same annotation so git
+   matches:
+   `mise exec -- kubectl -n flux-system annotate fluxinstance flux fluxcd.controlplane.io/reconcile=disabled`
+2. **Hand the controllers back.** Commit `suspend: false` and `prune: true` on the `flux`
+   Kustomization (`kubernetes/flux/config/flux.yml`); it re-applies its v2.10.1 manifests
+   and each controller rolls once, back to the old args.
 
 The operator and the FluxInstance then stay on the cluster, inert, until the owner
 decides whether to remove them. Never delete the FluxInstance while the operator runs:
