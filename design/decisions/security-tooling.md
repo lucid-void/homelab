@@ -8,9 +8,24 @@ The `security` namespace carries `pod-security.kubernetes.io/enforce: privileged
 required for Falco's privileged container plus `hostPath` volumes; trivy-operator,
 kubent and security-report all schedule fine under it too.
 
-**Trivy Operator** — chart `aquasecurity/trivy-operator`, mode `standalone` (each scan
-job downloads its own ~300 MB vuln DB), `scanJobsConcurrentLimit: 2`, memory limit
-`2Gi`, `operator.infraAssessmentScannerEnabled: false`, `operator.sbomGenerationEnabled: false`.
+**Trivy Operator** — chart `aquasecurity/trivy-operator`, mode `ClientServer` through
+the chart's built-in server (`operator.builtInTrivyServer: true`): one `trivy-server`
+StatefulSet in `security` holds the vuln DB on a 5Gi `openebs-hostpath` PVC, and scan
+jobs query it instead of each downloading ~300 MB. `scanJobsConcurrentLimit: 2`, operator
+memory limit `2Gi`, `operator.infraAssessmentScannerEnabled: false`,
+`operator.sbomGenerationEnabled: false`. Scan jobs reach the server at
+`http://trivy-service.security:4954` (set by the chart). The server's
+resources are the chart defaults, not yet measured. Its PVC is exempt in
+`coverage-audit` (a re-downloadable cache).
+
+Standalone mode, used until 2026-12, had every scan job pull its own DB copy (a share of
+the recurring `/var/lib/containerd` growth), and a multi-container pod's parallel scans
+could deadlock on the one shared cache lock. **Unverified:** the trivy-operator docs
+describe ClientServer only for vulnerability scans; whether exposed-secret scans still
+produce `exposedsecretreports` in this mode isn't documented. After the change lands,
+check that `kubectl get exposedsecretreports -A` still lists reports and the Monday
+`security-report` still has its exposed-secret section. Check `configauditreports` the
+same way.
 
 **Falco** — chart `falcosecurity/falco` (`https://falcosecurity.github.io/charts`),
 `driver.kind: modern_ebpf`, `allowSchedulingOnControlPlanes: true` (removes the

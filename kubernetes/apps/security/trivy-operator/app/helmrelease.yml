@@ -38,14 +38,38 @@ spec:
       sbomGenerationEnabled: false
       scanJobTimeout: 5m
       scanJobsConcurrentLimit: 2
+      # ClientServer via the chart's own trivy-server StatefulSet. Standalone made
+      # every scan job download the ~300MB vuln DB (part of the /var/lib/containerd
+      # growth) and let a multi-container pod's parallel scans deadlock on one
+      # shared cache lock. This flag also forces trivy.mode=ClientServer and
+      # serverURL=http://trivy-service.security:4954 (as the chart renders it).
+      builtInTrivyServer: true
       # Scan user workloads only; exclude kube-system and flux-system noise
       targetNamespaces: "auth,cert-manager,cnpg-system,democratic-csi,freshrss,gitea,homebox,homepage,immich,media,monitoring,network,paperless,postgres,security"
 
     trivy:
-      # Standalone mode: pull the vuln DB once at operator startup, reuse for all scans.
+      # The trivy-server pod holds the one vuln DB copy; scan jobs query it.
+      # builtInTrivyServer above forces this anyway; written out so the file reads true.
       # dbRepository is left at the chart default (aquasec/trivy-db from mirror.gcr.io).
       # Setting a full ghcr.io/... path here causes double-prefixing: mirror.gcr.io/ghcr.io/...
-      mode: standalone
+      mode: ClientServer
+      # trivy-server's DB lives on a PVC so a restart doesn't re-download it.
+      # openebs-hostpath, not nfs-client: a DB on NFS is the fsync/lock trap.
+      storageClassEnabled: true
+      storageClassName: openebs-hostpath
+      storageSize: 5Gi
+      # trivy-server: the chart defaults (200m/512Mi requests, 1 CPU/1Gi limits),
+      # written out so they show here. Not measured yet; size from VictoriaMetrics
+      # after a few weeks.
+      server:
+        resources:
+          requests:
+            cpu: 200m
+            memory: 512Mi
+          limits:
+            cpu: "1"
+            memory: 1Gi
+      # Scan-job (client) resources.
       resources:
         requests:
           cpu: 100m

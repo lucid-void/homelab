@@ -158,10 +158,6 @@ topic rather than reading it whole; owner-only items are at the top.
   Valkey avoids by using `emptyDir`. Replica placement is also imperative runtime state
   (`CLUSTER REPLICATE` run by hand so no replica shares a node with its primary) that
   lives only in `nodes.conf` and won't survive a cluster rebuild.
-- Move `trivy-operator` from `standalone` to `ClientServer` mode — standalone mode scans
-  a pod's containers in parallel against one shared cache volume, so multi-container
-  pods can deadlock on the lock, and every scan job re-downloads the ~300MB
-  vulnerability DB, which is also a chunk of the recurring `/var/lib/containerd` growth.
 - Replace the `filebrowser/filebrowser` Minecraft file-manager sidecar — upstream
   archived the project 2026-09-01 with 8+ open advisories (some high severity,
   including out-of-scope file deletion via symlink-following). Migrate to the

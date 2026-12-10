@@ -11,6 +11,7 @@
     "ai/llama-models": "re-downloadable weights",
     "gitea/valkey-data-gitea-valkey-cluster-*": "disposable cache, recreate rather than repair",
     "immich/immich-model-cache": "re-downloadable ML models",
+    "security/*trivy-server*": "trivy-server's vulnerability DB cache, re-downloaded on demand",
     "media/media-nfs": "the Synology media share itself, not app state",
     "media/matcha-data": "the mc-backup sidecar snapshots the world into mc-backups, which minecraft-backup restics",
     "media/vanilla-data": "the mc-backup sidecar snapshots the world into mc-backups, which minecraft-backup restics",
