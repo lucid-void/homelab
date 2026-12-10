@@ -49,6 +49,9 @@ ones holding cluster power run no agent code:
 | `victoriametrics-mcp` (app-template, mcp-victoriametrics) | nothing | DNS, vmsingle `:8428` (it proxies alerts and rules to vmalert) |
 | `searxng` (app-template) | its own cookie-signing key only | DNS, public internet `:80`/`:443` with private ranges (LAN, pod/service CIDRs) excluded; ingress `:8080` from Hermes only |
 
+The four MCP pods also admit the **Orca pod** (`orca` namespace) on `:8080`; Orca's
+agents get the same `hermes-operator` powers through them (`design/decisions/orca.md`).
+
 - **Cluster access** is the MCP servers only, never the sandbox. ClusterRole
   `hermes-operator` (`kubernetes/apps/hermes/kubernetes-mcp/app/rbac.yml`) reads every API
   group **except Secrets** (no verb at all) and may: delete pods and Jobs, evict pods,

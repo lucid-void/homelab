@@ -93,6 +93,7 @@ large file whole.
 - Proxmox OIDC: proxmox-oidc.md
 - the LLM stack: llm.md
 - Hermes Agent, its sandbox, agent-sandbox, gitea-mcp: hermes.md
+- Orca server, its agents, pairing devices: orca.md
 - service inventory, hostnames, auth model: design/docs/services.md
 - UPS, NUT Pi, power-loss shutdown order: ups.md
 - topology, nodes, IP plan, Netbird, `talconfig.yaml`: design/architecture.md
