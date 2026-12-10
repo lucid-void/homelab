@@ -1,6 +1,6 @@
 ---
-# gitea-mcp: reachable only from the Hermes gateway and the Orca pod; reaches
-# only DNS and the Gitea HTTP port. Selecting the pod in both directions makes Cilium deny
+# gitea-mcp: reachable only from the Hermes gateway; reaches only DNS and the
+# Gitea HTTP port. Selecting the pod in both directions makes Cilium deny
 # everything not listed. See design/decisions/hermes.md.
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
@@ -16,10 +16,6 @@ spec:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: hermes
             app.kubernetes.io/name: hermes
-        # The Orca server's agents (kubernetes/apps/orca, design/decisions/orca.md).
-        - matchLabels:
-            k8s:io.kubernetes.pod.namespace: orca
-            app.kubernetes.io/name: orca
       toPorts:
         - ports:
             - port: "8080"

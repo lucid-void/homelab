@@ -181,12 +181,6 @@ config:
             href: https://hermes.${CLUSTER_DOMAIN}
             description: Agent dashboard & desktop-app backend
             icon: mdi-robot
-        # The Orca server: paired from the Orca desktop/mobile apps, not a web
-        # UI — the tile is a reminder of the address to pair with.
-        - Orca:
-            href: https://orca.${CLUSTER_DOMAIN}
-            description: Coding agents server (pair from the Orca app)
-            icon: mdi-console
         # The API VIP's DNS name (Terraform k8s_vip record + Blocky), held by the
         # leading control plane. Not an HTTPRoute, so coverage-audit ignores it.
         # The cert is from the cluster CA and does not carry this name, so the

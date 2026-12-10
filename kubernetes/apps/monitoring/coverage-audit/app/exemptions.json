@@ -19,7 +19,6 @@
     "postgres/postgres-*": "postgres-backup dumps every database with pg_dump, without mounting the PVC",
     "restore-drill/restore-drill-scratch": "scratch space for the restore drill, wiped every run",
     "paperless/protonmail-bridge-config": "recovery is a re-login",
-    "orca/orca-data": "recovery is a re-pair; agents' work lives in Gitea branches",
     "paperless/paperless-consume": "transient inbox, emptied as documents are ingested",
     "media/plex-config-local": "owner decision 2026-11-14: configured from git or quickly redone, not worth a backup (a lost node means a library re-scan)",
     "media/jellyfin-config-local": "owner decision 2026-11-14: configured from git or quickly redone, not worth a backup (a lost node means a re-scan and redoing the plugins)",
