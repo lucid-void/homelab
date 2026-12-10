@@ -31,6 +31,10 @@
 # Parts adapted from mattpocock/skills misc/git-guardrails-claude-code
 # (block-dangerous-git.sh), MIT License, Copyright (c) Matt Pocock.
 set -uo pipefail
+# Claude Code runs the command on any exit other than 2, so a crash in this
+# script would let it through: turn every unexpected exit code into a block.
+# shellcheck disable=SC2154  # rc is assigned inside the trap string
+trap 'rc=$?; (( rc == 0 || rc == 2 )) || { echo "hook error $rc, blocking" >&2; exit 2; }' EXIT
 export LC_ALL=C   # byte-indexed string slicing: fast and predictable
 shopt -s extglob
 
@@ -50,7 +54,7 @@ COMMAND=$(jq -er '.tool_input.command // ""' <<<"$INPUT" 2>/dev/null) \
   || block "the hook input could not be parsed as JSON, so the command was not checked."
 [[ -z "${COMMAND//[[:space:]]/}" ]] && exit 0
 # Fast path: no guarded tool named anywhere, nothing to parse.
-[[ $COMMAND =~ (^|[^A-Za-z0-9_-])(git|rm|kubectl|flux2?|talosctl|tofu|terraform)([^A-Za-z0-9_-]|$) ]] || exit 0
+[[ $COMMAND =~ (^|[^A-Za-z0-9_-])(git|rm|kubectl|flux2?|talosctl|tofu|terraform|just)([^A-Za-z0-9_-]|$) ]] || exit 0
 CWD=$(jq -r '.cwd // empty' <<<"$INPUT" 2>/dev/null)
 [[ -d "$CWD" ]] || CWD=$PWD
 
@@ -198,6 +202,10 @@ lex() {
         fi
         sep; ((i++)); continue ;;
       ';'|'('|')'|'{'|'}')
+        if [[ $c == '(' && $c1 == '(' ]] && (( ! inword )); then
+          # (( arithmetic )): skip it whole, so 1<<2 is not read as a heredoc
+          sep; scan_paren $((i+1)); i=$END; sep; continue
+        fi
         if [[ $c == [{}] ]] && { (( inword )) || [[ $c == '{' && $c1 != [[:space:]] ]]; }; then
           word+=$c; inword=1; ((i++)); continue   # brace expansion / ${...}, not a group
         fi
@@ -255,8 +263,8 @@ check_git() {
   local dir=$SEGMENT_CWD args=() a sub
   while (( $# )); do
     case $1 in
-      -C) dir=$(resolve_path "${2-}" "$dir"); [[ -n $dir ]] || dir=$SEGMENT_CWD; shift 2 ;;
-      -c|--git-dir|--work-tree|--namespace|--exec-path|--super-prefix|--config-env) shift 2 ;;
+      -C) dir=$(resolve_path "${2-}" "$dir"); [[ -n $dir ]] || dir=$SEGMENT_CWD; shift; (( $# )) && shift ;;
+      -c|--git-dir|--work-tree|--namespace|--exec-path|--super-prefix|--config-env) shift; (( $# )) && shift ;;
       -*) shift ;;
       *) break ;;
     esac
@@ -296,6 +304,10 @@ check_git() {
       if (( dot )) && ! [[ $sub == restore && $staged == 1 && $worktree == 0 ]]; then
         block "git $sub . discards every uncommitted change in the tree. Name the files to restore."
       fi ;;
+    switch)
+      for a in "${args[@]}"; do
+        [[ $a == -f || $a == --force || $a == --discard-changes ]] && block "git switch $a discards local changes. Commit or stash them first."
+      done ;;
     stash)
       [[ ${args[0]-} == clear ]] && block "git stash clear empties a stash stack shared by every worktree and session. Drop your own entry by its SHA instead." ;;
   esac
@@ -339,7 +351,8 @@ check_git_push() {
     if [[ $r == *:* ]]; then src=${r%%:*}; dst=${r#*:}; else src=$r; dst=$r; fi
     [[ -z $dst ]] && dst=$src
     [[ $dst == HEAD || $dst == @ ]] && dst=$cur
-    dst=${dst#refs/heads/}
+    dst=${dst#refs/}; dst=${dst#heads/}
+    [[ $dst == *'*'* ]] && block "git push with a wildcard refspec ('$r') pushes main too. Push your feature branch by name."
     if [[ $dst =~ $PROTECTED_BRANCH_RE ]]; then
       block "git push to '$dst'. main only changes by merging a PR on Gitea; push a feature branch (git push -u gitea <branch>) and open a PR."
     fi
@@ -437,6 +450,16 @@ check_tofu() {
   return 0
 }
 
+# just is how this repo runs OpenTofu: `just apply` applies the saved plan
+# without prompting, `just destroy` destroys.
+check_just() {
+  local a
+  for a in "$@"; do
+    [[ $a == apply || $a == destroy ]] && block "just $a runs tofu $a. OpenTofu is always applied by the owner, by hand; run just plan instead."
+  done
+  return 0
+}
+
 # ---------------------------------------------------------------- dispatch
 # check_cmd WORDS... : strip wrappers, then route on the program name.
 check_cmd() {
@@ -478,6 +501,9 @@ check_cmd() {
         done
         return 0 ;;
       eval) check_string "${w[*]:1}"; return 0 ;;
+      sops)   # sops exec-env|exec-file FILE 'command': the last argument is a shell command
+        [[ ${w[1]-} == exec-env || ${w[1]-} == exec-file ]] && (( ${#w[@]} > 3 )) && check_string "${w[-1]}"
+        return 0 ;;
       *) break ;;
     esac
   done
@@ -492,6 +518,7 @@ check_cmd() {
     flux|flux2) check_flux "${w[@]:1}" ;;
     talosctl) check_talosctl "${w[@]:1}" ;;
     tofu|terraform) check_tofu "${w[@]:1}" ;;
+    just) check_just "${w[@]:1}" ;;
   esac
   return 0
 }
