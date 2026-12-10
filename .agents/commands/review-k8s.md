@@ -19,7 +19,7 @@ Read each relevant YAML file. Focus on: `ks.yml`, HelmRelease, HTTPRoute, PVC/PV
 For each file found, check the following rules. Report violations as `FAIL: <file>:<line> — <reason>`. Report clean files as `OK: <file>`.
 
 ### Secrets
-- [ ] No `kind: Secret` in any committed file — only `kind: SealedSecret` or bootstrap Jobs (`kind: Job`) are allowed
+- [ ] No `kind: Secret` in any committed file — only `kind: SealedSecret` or bootstrap Jobs (`kind: Job`) are allowed, except a Secret whose values are only `${SECRET_*}` placeholders that Flux fills from `cluster-secrets` (the two `cloudflare-secret.yml` files)
 - [ ] No plaintext passwords, tokens, or keys in any manifest value
 
 ### Ingress / Routing
@@ -42,8 +42,9 @@ For each file found, check the following rules. Report violations as `FAIL: <fil
 - [ ] `StorageClassName` is one of: `nfs-client` (NFS subdirectory, default), `openebs-hostpath` (local node), or blank (static PV binding)
 
 ### Image tags
-- [ ] No rolling major-only tags (e.g. `nginx:3`, `redis:latest`) — must be minor semver or exact (e.g. `3.7`, `3.7.4`, `sha256:...`)
+- [ ] No rolling major-only tags (e.g. `nginx:3`, `redis:latest`) — must be minor semver or exact (e.g. `3.7`, `3.7.4`), never a digest pin
 - [ ] No `latest` tag
+- [ ] lscr.io (linuxserver) images use the full tag (e.g. `5.1.2-ls270`), never the short `X.Y.Z`, which is mutable
 
 ### YAML structure
 - [ ] No Python (or other multi-line code) at 0-indent inside a YAML `|` block scalar — this breaks the kustomize parser

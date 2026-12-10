@@ -29,7 +29,7 @@ If `$ARGUMENTS` is provided, treat it as a hint about what changed (e.g. "added 
 
 Otherwise, do a full pass:
 
-- Read `kubernetes/talos/talconfig.yaml` — check Talos/k8s versions, extensions, node IPs, patches
+- Read `kubernetes/talos/talconfig.yaml` — check extensions, node IPs, patches, and any version constraint
 - Read `kubernetes/apps/kube-system/cilium/app/helm-values.yml` and `kubernetes/apps/kube-system/cilium/config/cilium-l2.yml` — check Cilium config and L2 pools
 - Read `kubernetes/apps/gateway/shared-gateway/config/gateway.yml` — check Gateway IP and listeners
 - Read all `kubernetes/apps/*/ks.yml` files — inventory all Kustomization names and their `dependsOn` chains
@@ -42,7 +42,7 @@ Read the relevant `design/` files and identify:
 - Services listed in `design/docs/services.md` that no longer exist in manifests → **remove or flag**
 - Services in manifests not listed in `design/docs/services.md` → **add**
 - Hostnames, auth methods, or storage that differ from what's documented → **update**
-- IP addresses, versions, or config values that have changed → **update**
+- IP addresses or config values that have changed → **update** (versions only as durable constraints, see below)
 - New non-obvious decisions or gotchas discovered during work → route per "Where a new fact goes" below
 
 ### 3. Update design files
@@ -50,7 +50,7 @@ Read the relevant `design/` files and identify:
 Edit only the files that have actual changes. For each changed file:
 - Make targeted edits — don't rewrite sections that are still accurate
 - Keep the same structure and format
-- Update version numbers, IPs, service rows, and decision entries in-place
+- Update IPs, service rows, and decision entries in place; never a deployed version number
 
 ### 4. Update AGENTS.md if needed
 
@@ -90,9 +90,8 @@ Cut a routing row before cutting a hard rule. Never record a deployed version
 number: the manifest is the source of truth. Versions belong here only as a
 constraint, a known-bad minimum, or a recorded incident.
 
-A `design/decisions/*.md` file over 8,192 bytes should be split, and the
-`AGENTS.md` routing list updated to reach both halves — a row points at a
-file, it never carries the body.
+A `design/` file over 150 lines opens with a **Contents** list. A row in the
+`AGENTS.md` routing list points at a file, it never carries the body.
 
 Adding a new service means adding its routing row in the same change, not later.
 
