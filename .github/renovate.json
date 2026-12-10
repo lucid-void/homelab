@@ -157,6 +157,21 @@
       ],
       "depNameTemplate": "docker.gitea.com/gitea",
       "datasourceTemplate": "docker"
+    },
+    {
+      "customType": "regex",
+      "description": "Orca server release baked into kubernetes/images/orca. The Dockerfile ARG and the workflow's IMAGE_VERSION (\"<orca>-<n>\") must move in one PR, or the build re-pushes an existing tag; the HelmRelease tag then follows as its own PR once the image is published. The other tools in that Dockerfile are bumped by hand with the -<n> suffix — see design/decisions/orca.md.",
+      "managerFilePatterns": [
+        "/^kubernetes/images/orca/Dockerfile$/",
+        "/^\\.github/workflows/orca\\.yml$/"
+      ],
+      "matchStrings": [
+        "ARG ORCA_VERSION=(?<currentValue>[0-9][^\\s]*)",
+        "IMAGE_VERSION: \"(?<currentValue>[0-9][0-9.]*)-[0-9]+\""
+      ],
+      "depNameTemplate": "stablyai/orca",
+      "datasourceTemplate": "github-releases",
+      "extractVersionTemplate": "^v(?<version>[0-9.]+)$"
     }
   ],
 
@@ -296,6 +311,11 @@
       "matchDatasources": ["docker"],
       "matchPackageNames": ["nousresearch/hermes-agent"],
       "allowedVersions": "/^v[0-9]+\\.[0-9]+\\.[0-9]+$/"
+    },
+    {
+      "description": "stablyai/orca also tags its mobile apps (android-v…, ios-v…) in the same repo; only vX.Y.Z is a server release.",
+      "matchPackageNames": ["stablyai/orca"],
+      "allowedVersions": "/^[0-9]+\\.[0-9]+\\.[0-9]+$/"
     }
   ]
 }
