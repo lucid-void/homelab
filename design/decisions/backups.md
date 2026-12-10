@@ -26,7 +26,13 @@ namespace running `ghcr.io/lucid-void/backup-tools`.
 | 06:15 | flight-tracker-backup | none — small JSON state files |
 | 07:00 | minecraft-backup | quiesced |
 
-Scale-down jobs go to 0 replicas via `trap cleanup EXIT`. homebox and gitea back up
+Scale-down jobs go to 0 replicas and come back via `trap cleanup EXIT`.
+`immich-backup` is the exception: it scales `immich-server` back to 1 as soon as
+`restic backup` returns, before `forget --prune` and `check`, which never touch the live
+PVC. The trap still repeats the scale-up for early failures. A SIGKILL (OOM, node
+reboot, deadline) skips the trap, so `ImmichServerScaledToZero` (in
+`vm-stack/app/vmrules.yml`) fires when `immich-server` has sat at 0 replicas for 30m
+with no `immich-backup-*` Job active. homebox and gitea back up
 SQLite/repos; immich and paperless dump Postgres plus PVCs into a single
 snapshot. Apps with their own quiesced job are excluded from `postgres-backup`'s
 `databases.yml` list.

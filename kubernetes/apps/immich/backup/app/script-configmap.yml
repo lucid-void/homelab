@@ -79,6 +79,14 @@ data:
       --tag immich \
       --verbose
 
+    # The snapshot is taken; nothing below reads the live PVC or the database.
+    # Bring Immich back now instead of after prune/check. The trap repeats this
+    # scale (idempotent) so an earlier failure still restores the service. A
+    # SIGKILL skips the trap entirely; ImmichServerScaledToZero (vm-stack
+    # vmrules.yml) catches that case.
+    echo "[backup] Snapshot taken, scaling ${DEPLOYMENT} back to 1 replica..."
+    kubectl scale deployment/${DEPLOYMENT} -n ${NAMESPACE} --replicas=1
+
     # 5. Forget old snapshots (30 daily, then 12 monthly) and prune from Filen
     #    --group-by '' is load-bearing: restic defaults to --group-by host,paths,
     #    and every Job pod has a unique hostname, so each snapshot formed a group
@@ -93,4 +101,4 @@ data:
     restic check --read-data-subset=1/10
 
     echo "[backup] Done at $(date -u +%Y-%m-%dT%H:%M:%SZ)"
-    # trap fires here → scale back up
+    # trap fires here → notify (the scale-up already happened after the snapshot)

@@ -152,3 +152,31 @@ spec:
               claim, which reports the backing share -- this is about /volume2 as
               a whole, not that one PVC. Check Media/ growth and restic staging
               under backups/.
+---
+# immich-backup scales immich-server to 0 for its snapshot and back to 1 via a
+# bash trap, which a SIGKILL (OOM, node reboot, activeDeadlineSeconds) skips.
+# Lives here rather than beside the backup job: that Flux Kustomization has
+# targetNamespace: immich, which would move a VMRule out of monitoring.
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMRule
+metadata:
+  name: immich-backup
+  namespace: monitoring
+spec:
+  groups:
+    - name: immich-backup
+      rules:
+        - alert: ImmichServerScaledToZero
+          # Zero desired replicas with no immich-backup Job running means the
+          # backup died before scaling Immich back up. The nightly window is
+          # ~12 minutes, so 30m never fires on a healthy run.
+          expr: |
+            kube_deployment_spec_replicas{namespace="immich", deployment="immich-server"} == 0
+              unless on (namespace)
+            (sum by (namespace) (kube_job_status_active{namespace="immich", job_name=~"immich-backup-.*"}) > 0)
+          for: 30m
+          labels:
+            severity: warning
+          annotations:
+            summary: "immich-server has been scaled to 0 for 30m with no backup running"
+            description: "The immich-backup Job likely died before its cleanup trap ran. Check its pod (OOM, eviction, deadline), then scale immich-server back to 1 replica. See design/decisions/backups.md."

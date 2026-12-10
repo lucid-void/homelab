@@ -177,15 +177,6 @@ topic rather than reading it whole; owner-only items are at the top.
   not completed a run yet. Watch for restic exit 3 (a file the job's uid cannot read) and
   for the shared-secret mirror in `ai`, `freshrss` and `monitoring`
   (`design/decisions/backups.md`).
-- `immich-backup` still takes the deployment offline for the whole maintenance window,
-  not just the backup — the cache PVC fix landed (`immich-backup-cache`, mounted at
-  `/cache` via `RESTIC_CACHE_DIR`), which cut nightly downtime from ~136 min to
-  ~12–13 min, but `backup.sh` still scales `immich-server` to 0 at the start and only
-  scales back up via `trap cleanup EXIT`, after `restic backup` **and**
-  `forget --prune` **and** `check` all finish. Decouple the scale-up from prune/check
-  so the service isn't down for maintenance that never touches the live PVC. A SIGKILL
-  (OOM, node reboot) mid-run skips the trap entirely and would leave immich-server
-  stuck at 0 replicas indefinitely — not yet observed, but undefended.
 - **Needs the owner. No alert path survives Gotify being down.** Confirmed: every alert
   goes Alertmanager → `am-gotify-bridge` → Gotify, and the Telegram bot reads from
   Gotify (`design/decisions/gotify.md`), so with Gotify down a failing backup (its
