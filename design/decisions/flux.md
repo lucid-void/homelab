@@ -75,28 +75,11 @@ owns, so dropping them in the adopting change would have orphaned them.
 - **Components are the four core controllers.** Adding image automation or
   `ArtifactGenerator` back means adding the component here first.
 
-**Rollback is two commits, not a revert of the cutover.** The flux-operator and
-flux-instance Kustomizations are `prune: false`, so a plain revert leaves the operator
-and the FluxInstance running while the old `flux` Kustomization un-suspends. Both then
-server-side-apply the controller Deployments with different pod templates, and the
-controllers roll on every reconcile of either. The `ssa: Ignore` the operator writes
-does not stop this: kustomize-controller reads that annotation from the source
-manifests, not from the in-cluster object. Instead (also in `design/runbook/operations.md`, *Roll back the Flux Operator cutover*):
-
-1. **Disable the operator's reconcile.** Commit `fluxcd.controlplane.io/reconcile: disabled`
-   as an annotation on the FluxInstance
-   (`kubernetes/apps/flux-system/flux-operator/instance/fluxinstance.yml`) and let
-   `flux-instance` reconcile it. **If `flux-operator` or `flux-instance` is not Ready, that
-   commit never lands:** first annotate by hand, then commit the same annotation so git
-   matches:
-   `mise exec -- kubectl -n flux-system annotate fluxinstance flux fluxcd.controlplane.io/reconcile=disabled`
-2. **Hand the controllers back.** Commit `suspend: false` and `prune: true` on the `flux`
-   Kustomization (`kubernetes/flux/config/flux.yml`); it re-applies its v2.10.1 manifests
-   and each controller rolls once, back to the old args.
-
-The operator and the FluxInstance then stay on the cluster, inert, until the owner
-decides whether to remove them. Never delete the FluxInstance while the operator runs:
-its finalizer uninstalls Flux.
+**No way back to the old install.** The two-commit rollback (disable the FluxInstance's
+reconcile, then un-suspend the old `flux` Kustomization) existed only while that
+Kustomization did; the cleanup deleted it. Flux is now operator-managed only: fix
+forward through the FluxInstance. Never delete the FluxInstance while the operator
+runs: its finalizer uninstalls Flux.
 
 Failure alerting is `kubernetes/apps/monitoring/flux-notifications/`
 (`dependsOn: gotify-bootstrap`; `Alert`/`Provider` are `notification.toolkit.fluxcd.io/v1`,
