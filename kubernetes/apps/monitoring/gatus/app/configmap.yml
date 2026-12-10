@@ -77,6 +77,19 @@ data:
         headers:
           Connection: close
 
+      # flux-operator's Web UI. Behind Keycloak, so `/` answers with the login
+      # page or a redirect to SSO; either proves the operator's web server and
+      # the route are up.
+      - name: Flux Web UI
+        group: infrastructure
+        url: https://flux.${CLUSTER_DOMAIN}
+        interval: 1m
+        conditions:
+          - "[STATUS] < 400"
+          - "[CERTIFICATE_EXPIRATION] > 360h"
+        headers:
+          Connection: close
+
       # git-over-SSH rides a separate Gateway listener (TCP:22 -> TCPRoute) from
       # the HTTPS check above, so a healthy web UI says nothing about whether
       # `git clone git@gitea.${CLUSTER_DOMAIN}:...` works. Probe the public path.

@@ -181,6 +181,11 @@ config:
             href: https://hermes.${CLUSTER_DOMAIN}
             description: Agent dashboard & desktop-app backend
             icon: mdi-robot
+        # flux-operator's Web UI, Keycloak SSO (client `flux`).
+        - Flux:
+            href: https://flux.${CLUSTER_DOMAIN}
+            description: Flux Web UI
+            icon: flux-cd.png
         # The API VIP's DNS name (Terraform k8s_vip record + Blocky), held by the
         # leading control plane. Not an HTTPRoute, so coverage-audit ignores it.
         # The cert is from the cluster CA and does not carry this name, so the

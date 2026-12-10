@@ -1,0 +1,29 @@
+---
+apiVersion: k8s.keycloak.org/v2alpha1
+kind: KeycloakOIDCClient
+metadata:
+  # There is no `clientId` field on this CRD — the apiserver prunes one in silence.
+  # metadata.name IS the client id.
+  name: flux
+  namespace: keycloak
+spec:
+  keycloakCRName: keycloak
+  realm: homelab
+  client:
+    displayName: Flux Web UI
+    enabled: true
+    loginFlows: [STANDARD]
+    redirectUris:
+      # flux-operator's Web UI callback (fluxoperator.dev/docs/web-ui/sso-keycloak).
+      - https://flux.${CLUSTER_DOMAIN}/oauth2/callback
+    webOrigins:
+      - https://flux.${CLUSTER_DOMAIN}
+    # user → flux-web-viewer (read Flux objects and workloads, no Secrets),
+    # admin → flux-web-admin (everything incl. Secrets, patch/suspend/reconcile,
+    # restart, delete pods). See kubernetes/apps/flux-system/flux-web/app/rbac.yml.
+    roles: [user, admin]
+    auth:
+      method: client-secret
+      secretRef:
+        name: flux-client-secret
+        key: secret

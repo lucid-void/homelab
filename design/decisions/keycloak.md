@@ -124,7 +124,7 @@ takes bare strings, so composite roles are not expressible and the group carries
 
 | Client | Base role (the gate) | Additional |
 |---|---|---|
-| gitea, immich, freshrss, kavita, romm, openwebui, proxmox | `user` | `admin` |
+| gitea, immich, freshrss, kavita, romm, openwebui, proxmox, flux | `user` | `admin` |
 | grafana | `viewer` | `editor`, `admin` |
 | crosswatch, paperless (admin-only) | `admin` | — |
 | litellm (admin-only) | `proxy_admin` | — |
@@ -211,6 +211,7 @@ client's roles into one list, and `admin` on one app reads as `admin` on all of 
 | LiteLLM | `GENERIC_USER_ROLE_ATTRIBUTE` (value must be a LiteLLM role name) | Created as `internal_user_viewer` |
 | RomM | `OIDC_CLAIM_ROLES`, `OIDC_ROLE_ADMIN`, `OIDC_ROLE_VIEWER` | Role left as it is |
 | Proxmox | `--groups-claim` on the realm, set by hand (`design/runbook/operations.md`) | Not checked |
+| Flux Web UI | impersonation CEL on `flux_roles` (`design/decisions/flux.md`) | Login refused |
 
 **Roles apply at the next login, not immediately.** Removing someone from a group does not
 end a session they already hold in an app.

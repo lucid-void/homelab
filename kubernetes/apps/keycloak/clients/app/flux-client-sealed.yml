@@ -1,0 +1,24 @@
+---
+# PLACEHOLDER: replace before merging. Seal with the command in the PR body.
+# The one copy of the Flux Web UI client secret: Reflector mirrors it to
+# flux-system/flux-client-secret, which the flux-web HelmRelease reads.
+apiVersion: bitnami.com/v1alpha1
+kind: SealedSecret
+metadata:
+  name: flux-client-secret
+  namespace: keycloak
+spec:
+  encryptedData:
+    secret: PLACEHOLDER-run-kubeseal
+  template:
+    metadata:
+      name: flux-client-secret
+      namespace: keycloak
+      labels:
+        operator.keycloak.org/kind: KeycloakOIDCClient
+      annotations:
+        reflector.v1.k8s.emberstack.com/reflection-allowed: "true"
+        reflector.v1.k8s.emberstack.com/reflection-allowed-namespaces: flux-system
+        reflector.v1.k8s.emberstack.com/reflection-auto-enabled: "true"
+        reflector.v1.k8s.emberstack.com/reflection-auto-namespaces: flux-system
+    type: Opaque

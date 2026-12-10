@@ -6,6 +6,8 @@ resources:
   - ./crosswatch.yml
   - ./freshrss-client-sealed.yml
   - ./freshrss.yml
+  - ./flux-client-sealed.yml
+  - ./flux.yml
   - ./gitea-client-sealed.yml
   - ./gitea.yml
   - ./grafana-client-sealed.yml

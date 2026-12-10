@@ -22,6 +22,8 @@ Every service is reachable only on the internal network or via Netbird VPN.
 | Gateway API CRDs | kube-system | Kustomization (git) | — | — | v1.6.1 experimental channel; installs HTTPRoute, GRPCRoute, TCPRoute (v1), etc. |
 | Sealed Secrets | kube-system | HelmRelease | — | — | Controller name `sealed-secrets-controller`; key rotation disabled |
 | Reflector | kube-system | HelmRelease | — | — | Mirrors Secrets/ConfigMaps across namespaces |
+| flux-operator | flux-system | HelmRelease | — | — | Installs Flux from the `FluxInstance` `flux`; see `design/decisions/flux.md` |
+| flux-web | flux-system | HelmRelease (flux-operator chart, `web.serverOnly`) | `flux.<domain>` (HTTPRoute) | Keycloak OIDC, client `flux`; `user` → `flux-web-viewer` (no Secrets), `admin` → `flux-web-admin` | Flux Web UI; its own Kustomization so it cannot block the operator |
 | Reloader | kube-system | HelmRelease | — | — | Rolling restarts on ConfigMap/Secret changes; image tag override required (chart v1.0.112 double-v bug) |
 | Descheduler | kube-system | HelmRelease | — | — | CronJob every 5 min, default policies |
 | K8s-Cleaner | kube-system | HelmRelease | — | — | Deletes Succeeded/Failed pods every 6h |

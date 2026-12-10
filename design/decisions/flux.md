@@ -1,11 +1,12 @@
 # Flux
 
-**Read before editing:** `kubernetes/flux/`, `kubernetes/apps/*/*/ks.yml`, `kubernetes/apps/flux-system/flux-operator/`, `kubernetes/apps/monitoring/flux-notifications/`, `kubernetes/bootstrap/`
+**Read before editing:** `kubernetes/flux/`, `kubernetes/apps/*/*/ks.yml`, `kubernetes/apps/flux-system/flux-operator/`, `kubernetes/apps/flux-system/flux-web/`, `kubernetes/apps/monitoring/flux-notifications/`, `kubernetes/bootstrap/`
 
 **Contents** — read this list, then only the section you need:
 
 - Current state
   - Flux Operator
+  - Web UI
 - Rules
 - Verify
 
@@ -57,7 +58,7 @@ is removed.
   `cluster.networkPolicy: false` replaces the old NetworkPolicy-delete patch.
   `cluster.size` is left unset so the operator adds no sizing of its own on top.
 - **Why the operator:** FluxReport and `get_flux_instance` for the MCP and the bot,
-  upgrades as one field, and the Web UI.
+  upgrades as one field, and the Web UI (below).
 
 The adoption: the operator server-side-applies the same objects the old `flux`
 Kustomization applied and marks them `kustomize.toolkit.fluxcd.io/ssa: Ignore` and
@@ -80,6 +81,40 @@ reconcile, then un-suspend the old `flux` Kustomization) existed only while that
 Kustomization did; the cleanup deleted it. Flux is now operator-managed only: fix
 forward through the FluxInstance. Never delete the FluxInstance while the operator
 runs: its finalizer uninstalls Flux.
+
+### Web UI
+
+The Web UI at `flux.<domain>` is a **separate unit**: Kustomization `flux-web`
+(`kubernetes/apps/flux-system/flux-web/`) with a second release of the same chart, from
+the same verified OCIRepository, in `web.serverOnly` mode. It runs a standalone
+Deployment `flux-web` that serves only the UI, with no CRDs and no operator RBAC.
+The operator release keeps `web.enabled: false`. The split is deliberate: the UI needs
+the Keycloak client Secret and the domain, and a `valuesFrom` Secret that is missing
+fails its HelmRelease. Inside the `flux-operator` release, that would leave
+`flux-operator` NotReady and freeze `flux-instance` through `dependsOn`. On its own,
+it only takes the UI down. Removing the UI is a plain revert of `flux-web/`: pruning
+it uninstalls only the UI release.
+
+- **Login:** Keycloak client `flux` (gate `user`, claim `flux_roles`). The impersonation
+  CEL sets username `keycloak:<sub>`, prefixed so a Keycloak username can never name a
+  Kubernetes user or ServiceAccount, and groups `keycloak:flux:<role>`.
+- **One client secret:** `keycloak/flux-client-secret` (sealed), mirrored to
+  `flux-system` by Reflector, read by the HelmRelease's `valuesFrom`.
+- **RBAC** (`flux-web/app/rbac.yml`). `user` is bound to `flux-web-viewer`, our own
+  role: read Flux objects, pods, services, events and workloads, **no Secrets**. The
+  chart's `flux-web-user` is created but deliberately left unbound, because it grants
+  `get` on `*/*`, Secrets included. `admin` is bound to the chart's `flux-web-admin`,
+  which reads every Secret and can patch, suspend and reconcile any Flux object (the
+  FluxInstance too). That is enough to delete what a Kustomization or the FluxInstance
+  manages. It can also restart workloads and delete pods: cluster admins only.
+- The chart's web NetworkPolicy is off, like everywhere else in this cluster.
+
+The UI server itself is **cluster-admin-equivalent**. Its ServiceAccount role
+`flux-web-view` (from the chart) can read every object, Secrets included, and
+`impersonate` any user or group, so whoever controls the `flux-web` pod controls the
+cluster. The owner accepted this on 2026-12-10. What limits users is the Keycloak
+login (gate `user`) plus the roles the impersonated groups are bound to:
+`flux-web-viewer` and `flux-web-admin`.
 
 Failure alerting is `kubernetes/apps/monitoring/flux-notifications/`
 (`dependsOn: gotify-bootstrap`; `Alert`/`Provider` are `notification.toolkit.fluxcd.io/v1`,
