@@ -49,8 +49,7 @@ kubernetes/
 ├── flux/
 │   ├── config/
 │   │   ├── kustomization.yml
-│   │   ├── cluster.yml           # GitRepository + root cluster Kustomization
-│   │   └── flux.yml              # old `flux` Kustomization, suspended — retired by flux-operator
+│   │   └── cluster.yml           # GitRepository + root cluster Kustomization
 │   ├── apps.yml                  # Root apps Kustomization → kubernetes/apps/
 │   ├── repositories/
 │   │   ├── helm/                 # HelmRepository sources (one file per chart registry)

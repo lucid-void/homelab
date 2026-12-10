@@ -44,14 +44,17 @@ The adoption: the operator server-side-applies the same objects the old `flux`
 Kustomization applied and marks them `kustomize.toolkit.fluxcd.io/ssa: Ignore` and
 `prune: Disabled`. The operator's render differs in two pod-template fields
 (`--events-addr` with the namespace written out, a `safe-to-evict` annotation), so
-each controller rolls once at cutover — or twice, harmlessly, if the FluxInstance applies
-before the `cluster` reconcile has suspended the old `flux` Kustomization and that one
-re-applies its own render in between. The old `flux` Kustomization
-(`kubernetes/flux/config/flux.yml`) stays in git `suspend: true` + `prune: false` so
-nothing it applied is garbage-collected. The cleanup step deletes it with its `flux-manifests` OCIRepository
-and drops image-reflector, image-automation and source-watcher from `components`
-(unused here). Those three stay listed until then: the operator deletes only
-components it owns, so dropping them in the adopting change would have orphaned them.
+each controller rolled once at cutover. The old `flux` Kustomization was kept
+`suspend: true` + `prune: false` through the cutover so nothing it applied was
+garbage-collected, then deleted with its `flux-manifests` OCIRepository. Because its
+last applied spec was `prune: false`, deleting it left its inventory in place.
+image-reflector, image-automation and source-watcher were dropped from `components`
+in the same cleanup (unused: no Image* or ArtifactGenerator objects existed). They
+were kept through the cutover on purpose: the operator deletes only components it
+owns, so dropping them in the adopting change would have orphaned them.
+
+- **Components are the four core controllers.** Adding image automation or
+  `ArtifactGenerator` back means adding the component here first.
 
 **Rollback is two commits, not a revert of the cutover.** The flux-operator and
 flux-instance Kustomizations are `prune: false`, so a plain revert leaves the operator

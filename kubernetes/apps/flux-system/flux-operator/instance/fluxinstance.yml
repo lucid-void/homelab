@@ -22,16 +22,13 @@ spec:
     - kustomize-controller
     - helm-controller
     - notification-controller
-    - image-reflector-controller
-    - image-automation-controller
-    - source-watcher
   cluster:
     type: kubernetes
     multitenant: false
     networkPolicy: false
     domain: cluster.local
   kustomize:
-    # Copied from the old flux Kustomization (kubernetes/flux/config/flux.yml) so
+    # Copied from the retired flux Kustomization (flux-manifests era) so
     # the operator renders the controllers exactly as they run today. Its
     # NetworkPolicy-delete patch is replaced by `cluster.networkPolicy: false`.
     patches:
