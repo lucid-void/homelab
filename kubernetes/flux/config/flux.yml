@@ -18,8 +18,9 @@ metadata:
 spec:
   # Retired: flux-operator's FluxInstance (kubernetes/apps/flux-system/flux-operator/)
   # now owns the controllers. Kept suspended and non-pruning for the cutover so
-  # nothing it applied is garbage-collected; deleted in the cleanup PR. Rollback:
-  # revert the cutover PR, which un-suspends this. See design/decisions/flux.md.
+  # nothing it applied is garbage-collected; deleted in the cleanup PR. Rollback is
+  # NOT a revert: follow the two-commit procedure in design/decisions/flux.md
+  # (disable the FluxInstance's reconcile first, then un-suspend this).
   suspend: true
   interval: 10m
   path: ./
