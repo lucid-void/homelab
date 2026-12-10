@@ -1,0 +1,29 @@
+---
+# The cert-manager controller's metrics Service (port 9402, named http-metrics)
+# lives in `cert-manager`; it carries this label through the chart's
+# `serviceLabels` (cert-manager/app/helm-values.yml). Cross-namespace, so
+# namespaceSelector is REQUIRED — without it the selector is scoped to
+# `monitoring` and silently matches nothing. Keyed off
+# monitoring.${CLUSTER_DOMAIN}/scrape, not app.kubernetes.io/name, which Flux
+# commonMetadata rewrites.
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMServiceScrape
+metadata:
+  name: cert-manager
+  namespace: monitoring
+spec:
+  namespaceSelector:
+    matchNames:
+      - cert-manager
+  selector:
+    matchLabels:
+      monitoring.${CLUSTER_DOMAIN}/scrape: cert-manager
+  endpoints:
+    - port: http-metrics
+      path: /metrics
+      interval: 60s
+      # certmanager_certificate_* carry the Certificate's own `namespace`
+      # label (e.g. gateway for shared-tls). Without honorLabels the target's
+      # namespace (cert-manager) wins and the real one becomes
+      # exported_namespace, so the alerts would name the wrong namespace.
+      honorLabels: true

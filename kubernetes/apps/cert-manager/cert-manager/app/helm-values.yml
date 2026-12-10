@@ -9,6 +9,12 @@ extraArgs:
   - --dns01-recursive-nameservers-only
   - --dns01-recursive-nameservers=1.1.1.1:53,9.9.9.9:53
 
+# Lets monitoring/cert-manager-monitoring's VMServiceScrape find the controller's
+# metrics Service (port 9402, http-metrics). The chart renders that Service only
+# while prometheus.enabled (default true) and the PodMonitor is off (default).
+serviceLabels:
+  monitoring.${CLUSTER_DOMAIN}/scrape: cert-manager
+
 # Resource requests. Sized from a 30d VictoriaMetrics window (p90 / peak MiB).
 # All three cert-manager containers previously ran with no requests at all,
 # leaving them BestEffort and first to be evicted under node pressure.

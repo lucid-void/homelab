@@ -17,4 +17,5 @@ resources:
   - ./dns-monitoring/ks.yml
   - ./ai-monitoring/ks.yml
   - ./tdarr/ks.yml
+  - ./cert-manager-monitoring/ks.yml
   - ./coverage-audit/ks.yml

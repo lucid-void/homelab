@@ -1,0 +1,47 @@
+---
+# Before this, the only certificate alerting was Gatus's [CERTIFICATE_EXPIRATION]
+# condition, and Gatus endpoints without `alerts:` (all the HTTP ones) only
+# turn the dashboard red. These route Alertmanager -> am-gotify-bridge -> Gotify
+# like every VMRule.
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMRule
+metadata:
+  name: cert-manager
+  namespace: monitoring
+spec:
+  groups:
+    - name: cert-manager
+      rules:
+        - alert: CertManagerCertificateNotReady
+          # A Certificate goes Ready=False briefly while it is being issued or
+          # renewed; an hour is well past any healthy DNS-01 round trip.
+          expr: |
+            max by (namespace, name) (certmanager_certificate_ready_status{condition="False"}) == 1
+          for: 1h
+          labels:
+            severity: warning
+          annotations:
+            summary: "Certificate {{ $labels.namespace }}/{{ $labels.name }} has not been Ready for 1h"
+            description: "cert-manager cannot issue or renew it. Check `kubectl describe certificate -n {{ $labels.namespace }} {{ $labels.name }}` and its CertificateRequest / Order / Challenge. See design/docs/networking.md."
+        - alert: CertManagerCertificateExpiringSoon
+          # shared-tls renews 720h (30d) before expiry, so under 14 days left
+          # means renewal has been failing for over two weeks.
+          expr: |
+            min by (namespace, name) (certmanager_certificate_expiration_timestamp_seconds) - time() < 14 * 86400
+          for: 1h
+          labels:
+            severity: warning
+          annotations:
+            summary: "Certificate {{ $labels.namespace }}/{{ $labels.name }} expires in under 14 days"
+            description: "Renewal should have happened 30 days before expiry, so it has been failing for about two weeks. See design/docs/networking.md."
+        - alert: CertManagerAbsent
+          # Without this, a broken scrape (label dropped from the Service, chart
+          # value renamed) silently disables both rules above.
+          expr: |
+            absent(certmanager_certificate_expiration_timestamp_seconds)
+          for: 1h
+          labels:
+            severity: warning
+          annotations:
+            summary: "No cert-manager certificate metrics for 1h"
+            description: "The cert-manager VMServiceScrape finds nothing, so certificate alerts cannot fire. Check the monitoring.<domain>/scrape label on the cert-manager Service (helm-values.yml serviceLabels)."

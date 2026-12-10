@@ -1,0 +1,32 @@
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: &app cert-manager-monitoring
+  namespace: flux-system
+spec:
+  targetNamespace: monitoring
+  commonMetadata:
+    labels:
+      app.kubernetes.io/name: *app
+  # Needs the VictoriaMetrics operator CRDs (VMServiceScrape / VMRule) from
+  # vm-stack. cert-manager itself is deliberately NOT a dependency: the scrape
+  # finds nothing until its Service carries the label, and the rules must not
+  # be blocked by the thing they watch.
+  dependsOn:
+    - name: vm-stack
+  path: ./kubernetes/apps/monitoring/cert-manager-monitoring/app
+  prune: true
+  sourceRef:
+    kind: GitRepository
+    name: home-kubernetes
+  postBuild:
+    substituteFrom:
+      - kind: ConfigMap
+        name: cluster-settings
+      - kind: Secret
+        name: cluster-secrets
+        optional: false
+  wait: false
+  interval: 30m
+  timeout: 5m

@@ -187,10 +187,13 @@ topic rather than reading it whole; owner-only items are at the top.
   so the service isn't down for maintenance that never touches the live PVC. A SIGKILL
   (OOM, node reboot) mid-run skips the trap entirely and would leave immich-server
   stuck at 0 replicas indefinitely — not yet observed, but undefended.
-- No confirmed alert path for a stuck `cert-manager` `Certificate` (`Ready: False`) or
-  for a backup failing while Gotify itself is down (`gotify-secret` is wired
-  `optional: true` so jobs run before bootstrap). Confirm existing coverage or add a
-  secondary path (SMTP sidecar, separate webhook).
+- **Needs the owner. No alert path survives Gotify being down.** Confirmed: every alert
+  goes Alertmanager → `am-gotify-bridge` → Gotify, and the Telegram bot reads from
+  Gotify (`design/decisions/gotify.md`), so with Gotify down a failing backup (its
+  `gotify-secret` is `optional: true` so jobs run before bootstrap) or any other alert
+  reaches no one. Pick a secondary channel (SMTP sidecar, a separate webhook, an
+  Alertmanager receiver that bypasses Gotify). The stuck-`Certificate` half is done:
+  `cert-manager-monitoring` (`design/decisions/monitoring.md`).
 - Per-namespace NetworkPolicies — zero `CiliumNetworkPolicy` objects exist cluster-wide,
   so effectively all pods can reach all other pods. Hubble UI is now deployed
   (`hubble-relay`, `hubble-ui` in `kube-system`), which was the prerequisite for

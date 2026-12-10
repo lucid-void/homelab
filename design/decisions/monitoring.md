@@ -19,6 +19,16 @@ Node-disk alerting lives in `vm-stack/vmrules.yml`: `NodeFilesystemAlmostFull` /
 routine image GC churn stays quiet and an alert means GC ran and did not reclaim
 enough.
 
+Certificate alerting lives in `cert-manager-monitoring`: a `VMServiceScrape` on the
+cert-manager controller's metrics Service (labelled through the chart's
+`serviceLabels`), and `CertManagerCertificateNotReady` (`Ready=False` for 1h),
+`CertManagerCertificateExpiringSoon` (under 14 days left, so renewal at 30 days has been
+failing for two weeks) and `CertManagerAbsent` (no certificate metrics for 1h, so the
+other two can't fire). The scrape sets `honorLabels: true`: the metrics carry the
+Certificate's own `namespace` label, which the target's `cert-manager` would otherwise
+overwrite. Gatus's `[CERTIFICATE_EXPIRATION]` checks only colour the dashboard, because
+the HTTP endpoints carry no `alerts:`.
+
 Resource requests are sized from a 30-day VictoriaMetrics window — request ≈ p90,
 limit ≈ 2x peak — queried as
 `quantile_over_time(0.90, container_memory_working_set_bytes{metrics_path="/metrics/cadvisor",container!=""}[30d])`.
