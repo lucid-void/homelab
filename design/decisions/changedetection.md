@@ -25,7 +25,8 @@ Storage is the `changedetection-data` PVC on `nfs-client`, RWO, 5Gi, mounted at
 `USER`, so it runs as root and ignores `PUID`/`PGID`.
 
 App env: `BASE_URL`, `PORT`, `PLAYWRIGHT_DRIVER_URL`, `TZ`, `DISABLE_VERSION_CHECK`,
-`LLM_FEATURES_DISABLED`. Browser env: `SCREEN_WIDTH`, `SCREEN_HEIGHT`, `SCREEN_DEPTH`,
+`LLM_FEATURES_DISABLED`, `ALLOW_NOTIFICATION_DESTINATION_IANA_PRIVATE` (0.71.2+ refuses
+notifications to private addresses, Gotify included; watch fetches stay blocked). Browser env: `SCREEN_WIDTH`, `SCREEN_HEIGHT`, `SCREEN_DEPTH`,
 `MAX_CONCURRENT_CHROME_PROCESSES`.
 
 Authentication is changedetection's own password, set once in the UI and stored in the

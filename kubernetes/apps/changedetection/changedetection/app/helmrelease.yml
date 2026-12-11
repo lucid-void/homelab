@@ -48,6 +48,10 @@ spec:
               PLAYWRIGHT_DRIVER_URL: ws://localhost:3000
               DISABLE_VERSION_CHECK: "true"
               LLM_FEATURES_DISABLED: "true"
+              # 0.71.2 refuses notifications to private addresses, and Gotify is
+              # one. This only opens notifications: watches still may not fetch
+              # from private addresses (ALLOW_IANA_RESTRICTED_ADDRESSES stays unset).
+              ALLOW_NOTIFICATION_DESTINATION_IANA_PRIVATE: "true"
               # Deliberately NOT setting USE_X_SETTINGS: that is for reverse
               # proxies that rewrite Host or add X-Forwarded-Prefix. The shared
               # Gateway passes the real Host and serves this at the domain root.
