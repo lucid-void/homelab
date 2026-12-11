@@ -82,7 +82,7 @@ spec:
 
     # ---------------------------------------------------------------------------
     # AlertManager — routes vmalert → am-gotify-bridge → Gotify, plus a direct
-    # Telegram path and a Healthchecks.io dead-man ping (design/decisions/gotify.md)
+    # Telegram path (design/decisions/gotify.md)
     # ---------------------------------------------------------------------------
     alertmanager:
       enabled: true
@@ -98,26 +98,18 @@ spec:
             cpu: 10m
           limits:
             memory: 256Mi
-        # Files for the receivers that bypass Gotify (design/decisions/gotify.md).
-        # Both Secrets are optional: Alertmanager starts without them, and only
-        # the receiver that reads the missing file fails, at send time.
-        # telegram-secret belongs to gotify-telegram (hence the ks.yml dependsOn);
-        # healthchecks-ping is sealed by the owner (key `url`, the check's ping URL).
+        # Files for the receiver that bypasses Gotify (design/decisions/gotify.md).
+        # The Secret is optional: Alertmanager starts without it, and only the
+        # Telegram receiver fails, at send time. telegram-secret belongs to
+        # gotify-telegram (hence the ks.yml dependsOn).
         volumes:
           - name: telegram-direct
             secret:
               secretName: telegram-secret
               optional: true
-          - name: deadman-ping
-            secret:
-              secretName: healthchecks-ping
-              optional: true
         volumeMounts:
           - name: telegram-direct
             mountPath: /etc/am-extra/telegram
-            readOnly: true
-          - name: deadman-ping
-            mountPath: /etc/am-extra/deadman
             readOnly: true
       config:
         global:
@@ -129,15 +121,6 @@ spec:
           repeat_interval: 12h
           group_by: ["alertname", "namespace"]
           routes:
-            # Dead-man heartbeat: the always-firing Watchdog pings Healthchecks.io
-            # about once a minute; when the pings stop, Healthchecks.io alerts from
-            # outside the cluster. Must stay above the severity="none" blackhole.
-            - matchers:
-                - alertname="Watchdog"
-              receiver: deadman
-              group_wait: 0s
-              group_interval: 1m
-              repeat_interval: 1m
             # Alert-chain availability (AlertChainComponentDown): direct only,
             # because the Gotify path cannot report its own death.
             - matchers:
@@ -185,12 +168,8 @@ spec:
                 # default template passes that at about 6 alerts in a group.
                 message: |-
                   [direct] {{ .Status | toUpper }} {{ .GroupLabels.alertname }}: {{ len .Alerts.Firing }} firing, {{ len .Alerts.Resolved }} resolved
-                  {{ if le (len .Alerts) 15 }}{{ range .Alerts }}- {{ .Status }} {{ .Labels.instance }}{{ .Labels.deployment }}: {{ .Annotations.summary }}
+                  {{ if le (len .Alerts) 15 }}{{ range .Alerts }}- {{ .Status }} {{ .Labels.instance }} {{ .Labels.deployment }}: {{ .Annotations.summary }}
                   {{ end }}{{ else }}{{ .CommonAnnotations.summary }} (too many to list, see Alertmanager){{ end }}
-          - name: deadman
-            webhook_configs:
-              - url_file: /etc/am-extra/deadman/url
-                send_resolved: false
           - name: blackhole
 
     # ---------------------------------------------------------------------------

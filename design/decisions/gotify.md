@@ -60,8 +60,8 @@ with no `pip install` at boot. The `gotify-telegram` Kustomization survives only
 `telegram-secret`, which the bot depends on.
 
 **Second alert path (Gotify down).** The chain above is Alertmanager → `am-gotify-bridge`
-→ Gotify → `telegram-bot`, and any one of them down used to mean silence. Two paths now
-skip it, both in the `vm-stack` HelmRelease (`alertmanager.config`):
+→ Gotify → `telegram-bot`, and any one of them down used to mean silence. A direct path
+skips it, in the `vm-stack` HelmRelease (`alertmanager.config`):
 
 - **`telegram-direct`**: Alertmanager's own `telegram_configs`, reading the bot token and
   chat id from `telegram-secret` mounted at `/etc/am-extra/telegram` (`bot_token_file`,
@@ -69,33 +69,27 @@ skip it, both in the `vm-stack` HelmRelease (`alertmanager.config`):
   `AlertChainComponentDown`: `gotify`, `am-gotify-bridge` or `telegram-bot` with no
   available replica for 5m; Telegram only) and every `severity=critical` (Telegram *and*
   Gotify, so criticals arrive twice while Gotify is healthy). Messages start with
-  `[direct]`. `vm-stack` `dependsOn: gotify-telegram`, which owns the Secret.
-- **`deadman`**: the always-firing `Watchdog` goes to a webhook whose `url_file` holds a
-  Healthchecks.io ping URL, from the owner-sealed `healthchecks-ping` Secret (key `url`)
-  at `/etc/am-extra/deadman`. About one ping a minute; the check (Period 5 min, Grace
-  10 min) notifies Telegram and email from outside when the pings stop, which covers
-  Alertmanager, vmalert, the cluster, power and the WAN being down.
+  `[direct]`; the message lists at most 15 alerts, because with `parse_mode` HTML an
+  over-long message (4096 characters) is replaced by a "length exceeds Telegram limits"
+  notice and still counted as sent. `vm-stack` `dependsOn: gotify-telegram`, which owns
+  the Secret.
+
+Nothing outside the cluster watches it yet: Alertmanager, vmalert, the cluster, power or
+the WAN being down still goes unnoticed. An external dead-man ping (`Watchdog` to
+Healthchecks.io) was proposed and deferred by the owner (`design/TODO.md`); `Watchdog`
+stays on the blackhole.
 
 The bridge answers `502` when a Gotify POST fails, so Alertmanager retries (it retries
 only 5xx) and counts the failure; it used to answer `200` and drop the alert.
 
 ## Rules
 
-- **Both mounted Secrets are `optional: true`; keep them so.** Alertmanager reads the
-  files only when it sends, so a missing Secret fails only that receiver: Telegram
-  retries ("could not read …"), the dead-man webhook fails each attempt as unrecoverable
-  ("read url_file"). Without `healthchecks-ping`, `AlertmanagerFailedToSendAlerts` and the
-  critical `AlertmanagerClusterFailedToSendAlerts` fire for `integration="webhook"`,
-  which the bridge shares, so that pair cannot tell a bridge failure from a failed ping.
+- **The mounted `telegram-secret` is `optional: true`; keep it so.** Alertmanager reads
+  the files only when it sends, so a missing Secret fails only the Telegram receiver
+  ("could not read …", retried) and never stops Alertmanager or the Gotify path.
 - **`/alerts off` does not mute `[direct]` messages.** It mutes only what the bot
   forwards from Gotify; the direct path exists for when the bot is broken. Silence in
   Alertmanager instead.
-- **The `Watchdog` route must stay above the `severity="none"` blackhole**, or the
-  pings stop and Healthchecks.io pages.
-- **Planned downtime trips the dead-man check.** Pause it on healthchecks.io first; the
-  check is set to "Ignore the ping, stay in the paused state", so it stays paused until
-  resumed by hand (`design/runbook/shutdown.md`). Without that setting the next ping
-  would unpause it within a minute.
 - **Every consumer but one reads its token from a Secret; Jellyfin cannot.** The
   `jellyfin` token is provisioned into `media/jellyfin-gotify-secret` like any other, but
   its consumer is a *plugin*, and the Webhook plugin has no Secret indirection — the
@@ -129,7 +123,4 @@ mise exec -- kubectl logs -n monitoring vmalertmanager-vm-stack-victoria-metrics
 
 Drills (live): scale `gotify`, `am-gotify-bridge` or `telegram-bot` to 0 for 10 min and
 expect a `[direct]` `AlertChainComponentDown` on Telegram after 5–6 min, and nothing
-through the bot; warnings raised meanwhile reach Gotify after it is back. Silence
-`alertname="Watchdog"` in Alertmanager for 20 min and expect Healthchecks.io to report
-the check down on Telegram and email within about 15 min, and up after the silence ends.
-Rerun the Watchdog drill after every `vm-stack` upgrade.
+through the bot; warnings raised meanwhile reach Gotify after it is back.

@@ -10,10 +10,6 @@ at risk if a node's `EPHEMERAL`/`STATE` partition is wiped. **Do not `talosctl r
 
 ## Shut down
 
-First **pause the `homelab-watchdog` check on healthchecks.io**, or it pages Telegram and
-email about 15 minutes after Alertmanager stops (`design/decisions/gotify.md`). It stays
-paused until you resume it: resume it after the start-up checks below.
-
 Bring the **cluster down before the NAS**. CNPG Postgres data is on `nfs-client` (the
 Synology `kubernetes.nfs` share), so this order lets Postgres checkpoint cleanly while NFS
 is still mounted.
@@ -72,5 +68,3 @@ mise exec -- talosctl health \
 mise exec -- kubectl get nodes
 mise exec -- flux get kustomizations
 ```
-
-Then resume the `homelab-watchdog` check on healthchecks.io.

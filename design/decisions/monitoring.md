@@ -8,8 +8,7 @@
 
 VictoriaMetrics (`vm-stack`) plus Grafana in the `monitoring` namespace (PSA
 `privileged`), alerting routed to Gotify, with a direct Telegram path for criticals and
-alert-chain outages and a Healthchecks.io dead-man ping from `Watchdog`
-(`design/decisions/gotify.md`). Per-subject monitoring lives in its own Flux
+alert-chain outages (`design/decisions/gotify.md`). Per-subject monitoring lives in its own Flux
 Kustomization under `monitoring/` (e.g. `proxmox-monitoring`, `minecraft-monitoring`)
 holding a scrape CR, a `VMRule` and a Grafana dashboard ConfigMap
 (`grafana_dashboard: "1"`). vmagent runs `selectAllByDefault`, so adding one needs no
