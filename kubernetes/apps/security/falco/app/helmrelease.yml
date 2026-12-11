@@ -76,8 +76,12 @@ spec:
     #    (not host), so the "container" macro matches, and the binary the
     #    cilium agent copies onto the host reads as an upper-layer exe.
     #    About 1200 alerts a day, with no pod or image metadata.
-    #  - tdarr_ffmpeg: Tdarr's own ffmpeg in the tdarr-node app container
-    #    reads as an upper-layer exe. About 35 a day.
+    #  - tdarr_ffmpeg: Tdarr's bundled jellyfin-ffmpeg reads as an
+    #    upper-layer exe when the node and the server run their ffmpeg
+    #    startup probes. proc.pname is the 15-char kernel comm, which
+    #    changes with Tdarr's binary name: since 3.12.00 it is
+    #    Tdarr_Node_Rust (node) and Tdarr_Server_Ru (server); re-check it
+    #    after a Tdarr upgrade. About 35 a day.
     customRules:
       drop-and-execute-exceptions.yaml: |-
         - rule: Drop and execute new binary in container
@@ -89,7 +93,8 @@ spec:
             - name: tdarr_ffmpeg
               fields: [k8s.ns.name, container.image.repository, container.name, proc.pname, proc.exepath]
               values:
-                - [media, ghcr.io/haveagitgat/tdarr_node, app, Tdarr_Node_Runt, /usr/lib/jellyfin-ffmpeg/ffmpeg]
+                - [media, ghcr.io/haveagitgat/tdarr_node, app, Tdarr_Node_Rust, /usr/lib/jellyfin-ffmpeg/ffmpeg]
+                - [media, ghcr.io/haveagitgat/tdarr, app, Tdarr_Server_Ru, /usr/lib/jellyfin-ffmpeg/ffmpeg]
           override:
             exceptions: append
 
