@@ -179,7 +179,14 @@ spec:
               - bot_token_file: /etc/am-extra/telegram/TELEGRAM_BOT_TOKEN
                 chat_id_file: /etc/am-extra/telegram/TELEGRAM_CHAT_ID
                 send_resolved: true
-                message: '[direct] {{ template "telegram.default.message" . }}'
+                # Bounded on purpose: with parse_mode HTML, Alertmanager does not
+                # truncate; a message over 4096 characters is replaced by "message
+                # length exceeds Telegram limits" and still counted as sent. The
+                # default template passes that at about 6 alerts in a group.
+                message: |-
+                  [direct] {{ .Status | toUpper }} {{ .GroupLabels.alertname }}: {{ len .Alerts.Firing }} firing, {{ len .Alerts.Resolved }} resolved
+                  {{ if le (len .Alerts) 15 }}{{ range .Alerts }}- {{ .Status }} {{ .Labels.instance }}{{ .Labels.deployment }}: {{ .Annotations.summary }}
+                  {{ end }}{{ else }}{{ .CommonAnnotations.summary }} (too many to list, see Alertmanager){{ end }}
           - name: deadman
             webhook_configs:
               - url_file: /etc/am-extra/deadman/url
