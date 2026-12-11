@@ -38,9 +38,12 @@ Rule noise is cut with `customRules` (mounted at `/etc/falco/rules.d`) appending
 `exceptions` to the upstream rule with `override: exceptions: append`, each one matching
 a single source on every field Falco reports for it. Never disable a rule or raise
 `minimumpriority` to silence it. An exception keyed on `proc.pname` (the 15-char kernel
-comm) silently stops matching when the app renames its binary: `tdarr_ffmpeg` broke at
-Tdarr 3.12.00 (`Tdarr_Node_Runt` became `Tdarr_Node_Rust`, plus the server's
-`Tdarr_Server_Ru`), so re-check it after a Tdarr upgrade. Validate a rules change with the matching image:
+comm) silently stops matching when the app renames its binary, so prefer `proc.exe`
+(argv[0]) plus `proc.exepath`: the Tdarr Node exception is keyed on
+`proc.exe=tdarr-ffmpeg` (Node copies jellyfin-ffmpeg to that name in the upper layer at
+startup), because its parent comm differs between releases and from the grandparent
+(`Tdarr_Node_Runt` parent, `Tdarr_Node_Rust` grandparent at 3.12.00). The server row is
+still keyed on `proc.pname` (`Tdarr_Server_Ru`), so re-check it after a Tdarr upgrade. Validate a rules change with the matching image:
 `docker run --rm -v <dir>:/rules:ro falcosecurity/falco:<tag> falco -V /rules/falco_rules.yaml -V /rules/<custom>.yaml`.
 
 **K8s-Cleaner** — OCI chart `oci://ghcr.io/gianlucam76/charts` (chart `k8s-cleaner`) in
