@@ -180,3 +180,27 @@ spec:
           annotations:
             summary: "immich-server has been scaled to 0 for 30m with no backup running"
             description: "The immich-backup Job likely died before its cleanup trap ran. Check its pod (OOM, eviction, deadline), then scale immich-server back to 1 replica. See design/decisions/backups.md."
+---
+# The Gotify alert chain cannot report its own death: an alert about Gotify,
+# am-gotify-bridge or telegram-bot would travel through the component that is
+# down. `route: direct` sends it through Alertmanager's own Telegram receiver
+# instead (helmrelease.yml, design/decisions/gotify.md).
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMRule
+metadata:
+  name: alert-chain
+  namespace: monitoring
+spec:
+  groups:
+    - name: alert-chain
+      rules:
+        - alert: AlertChainComponentDown
+          expr: |
+            kube_deployment_status_replicas_available{namespace="monitoring", deployment=~"gotify|am-gotify-bridge|telegram-bot"} == 0
+          for: 5m
+          labels:
+            severity: warning
+            route: direct
+          annotations:
+            summary: "{{ $labels.deployment }} has no available replica"
+            description: "Alerts through Gotify and telegram-bot may be lost until it is back. This came through the direct Telegram path, which skips Gotify."

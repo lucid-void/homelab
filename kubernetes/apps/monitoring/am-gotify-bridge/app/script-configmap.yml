@@ -24,14 +24,17 @@ data:
       req = urllib.request.Request(url, data=body, headers={"Content-Type": "application/json"})
       try:
         urllib.request.urlopen(req, timeout=5)
+        return True
       except Exception as e:
         print(f"[gotify] {e}")
+        return False
 
     class Handler(http.server.BaseHTTPRequestHandler):
       def do_POST(self):
         length = int(self.headers.get("Content-Length", 0))
         try:
           data = json.loads(self.rfile.read(length))
+          ok = True
           for alert in data.get("alerts", []):
             name = alert.get("labels", {}).get("alertname", "Alert")
             severity = alert.get("labels", {}).get("severity", "")
@@ -39,11 +42,15 @@ data:
             desc = alert.get("annotations", {}).get("description", "")
             message = "\n".join(filter(None, [summary, desc])) or name
             if alert.get("status") == "resolved":
-              post_gotify(f"RESOLVED: {name}", message, 4)
+              ok = post_gotify(f"RESOLVED: {name}", message, 4) and ok
             else:
               title = f"ALERT [{severity}]: {name}" if severity else f"ALERT: {name}"
-              post_gotify(title, message, SEVERITY_PRIORITY.get(severity, 8))
-          self.send_response(200)
+              ok = post_gotify(title, message, SEVERITY_PRIORITY.get(severity, 8)) and ok
+          # 502 when any Gotify POST failed: Alertmanager retries only 5xx (a 2xx
+          # counts as delivered, a 4xx is dropped), so a Gotify outage is retried
+          # and shows in alertmanager_notifications_failed_total. A partly failed
+          # batch is re-sent whole, so some messages can arrive twice.
+          self.send_response(200 if ok else 502)
         except Exception as e:
           print(f"[bridge] {e}")
           self.send_response(500)

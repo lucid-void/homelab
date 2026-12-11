@@ -12,6 +12,7 @@ spec:
   dependsOn:
     - name: shared-gateway
     - name: am-gotify-bridge
+    - name: gotify-telegram   # owns telegram-secret, mounted by Alertmanager
   path: ./kubernetes/apps/monitoring/vm-stack/app
   prune: true
   sourceRef:

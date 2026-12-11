@@ -81,7 +81,8 @@ spec:
             memory: 256Mi
 
     # ---------------------------------------------------------------------------
-    # AlertManager — routes vmalert → am-gotify-bridge → Gotify
+    # AlertManager — routes vmalert → am-gotify-bridge → Gotify, plus a direct
+    # Telegram path and a Healthchecks.io dead-man ping (design/decisions/gotify.md)
     # ---------------------------------------------------------------------------
     alertmanager:
       enabled: true
@@ -97,6 +98,27 @@ spec:
             cpu: 10m
           limits:
             memory: 256Mi
+        # Files for the receivers that bypass Gotify (design/decisions/gotify.md).
+        # Both Secrets are optional: Alertmanager starts without them, and only
+        # the receiver that reads the missing file fails, at send time.
+        # telegram-secret belongs to gotify-telegram (hence the ks.yml dependsOn);
+        # healthchecks-ping is sealed by the owner (key `url`, the check's ping URL).
+        volumes:
+          - name: telegram-direct
+            secret:
+              secretName: telegram-secret
+              optional: true
+          - name: deadman-ping
+            secret:
+              secretName: healthchecks-ping
+              optional: true
+        volumeMounts:
+          - name: telegram-direct
+            mountPath: /etc/am-extra/telegram
+            readOnly: true
+          - name: deadman-ping
+            mountPath: /etc/am-extra/deadman
+            readOnly: true
       config:
         global:
           resolve_timeout: 5m
@@ -107,6 +129,29 @@ spec:
           repeat_interval: 12h
           group_by: ["alertname", "namespace"]
           routes:
+            # Dead-man heartbeat: the always-firing Watchdog pings Healthchecks.io
+            # about once a minute; when the pings stop, Healthchecks.io alerts from
+            # outside the cluster. Must stay above the severity="none" blackhole.
+            - matchers:
+                - alertname="Watchdog"
+              receiver: deadman
+              group_wait: 0s
+              group_interval: 1m
+              repeat_interval: 1m
+            # Alert-chain availability (AlertChainComponentDown): direct only,
+            # because the Gotify path cannot report its own death.
+            - matchers:
+                - route="direct"
+              receiver: telegram-direct
+            # Criticals go to both paths. A matching child route stops the fall-back
+            # to the root receiver, so Gotify needs its own sibling route.
+            - matchers:
+                - severity="critical"
+              receiver: telegram-direct
+              continue: true
+            - matchers:
+                - severity="critical"
+              receiver: gotify
             - matchers:
                 - severity="none"
               receiver: blackhole
@@ -125,6 +170,19 @@ spec:
             # actually deliver). To silence, comment out webhook_configs.
             webhook_configs:
               - url: http://am-gotify-bridge.monitoring.svc.cluster.local:5000/webhook
+                send_resolved: false
+          # Straight to Telegram with the bot's token and chat, skipping
+          # am-gotify-bridge, Gotify and telegram-bot. Sending does not disturb the
+          # bot, which stays the only getUpdates consumer.
+          - name: telegram-direct
+            telegram_configs:
+              - bot_token_file: /etc/am-extra/telegram/TELEGRAM_BOT_TOKEN
+                chat_id_file: /etc/am-extra/telegram/TELEGRAM_CHAT_ID
+                send_resolved: true
+                message: '[direct] {{ template "telegram.default.message" . }}'
+          - name: deadman
+            webhook_configs:
+              - url_file: /etc/am-extra/deadman/url
                 send_resolved: false
           - name: blackhole
 

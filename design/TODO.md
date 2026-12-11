@@ -177,13 +177,15 @@ topic rather than reading it whole; owner-only items are at the top.
   not completed a run yet. Watch for restic exit 3 (a file the job's uid cannot read) and
   for the shared-secret mirror in `ai`, `freshrss` and `monitoring`
   (`design/decisions/backups.md`).
-- **Needs the owner. No alert path survives Gotify being down.** Confirmed: every alert
-  goes Alertmanager → `am-gotify-bridge` → Gotify, and the Telegram bot reads from
-  Gotify (`design/decisions/gotify.md`), so with Gotify down a failing backup (its
-  `gotify-secret` is `optional: true` so jobs run before bootstrap) or any other alert
-  reaches no one. Pick a secondary channel (SMTP sidecar, a separate webhook, an
-  Alertmanager receiver that bypasses Gotify). The stuck-`Certificate` half is done:
-  `cert-manager-monitoring` (`design/decisions/monitoring.md`).
+- **Needs the owner. Finish the second alert path.** Alertmanager now sends criticals and
+  `AlertChainComponentDown` straight to Telegram, and pings Healthchecks.io from
+  `Watchdog` (`design/decisions/gotify.md`). Left: sign up on healthchecks.io, create the
+  `homelab-watchdog` check, seal its ping URL into `monitoring/healthchecks-ping` (key
+  `url`); until then the dead-man ping fails and `AlertmanagerClusterFailedToSendAlerts`
+  (critical) fires for `integration="webhook"`. Then run the drills in `gotify.md`. Still
+  Gotify-only, so lost while Gotify is down: Flux notifications (a second Flux `Provider`
+  of `type: telegram` would fix it) and Gatus (`alerting.telegram`); CronJob failures
+  still surface as `KubeJobFailed`.
 - Per-namespace NetworkPolicies — zero `CiliumNetworkPolicy` objects exist cluster-wide,
   so effectively all pods can reach all other pods. Hubble UI is now deployed
   (`hubble-relay`, `hubble-ui` in `kube-system`), which was the prerequisite for
