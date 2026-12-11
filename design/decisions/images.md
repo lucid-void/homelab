@@ -112,6 +112,15 @@ required status check: `Image Security Scan / Image Scans Passed (pull_request)`
 osv-scanner reads a tarball that `crane` pulls (the runner has no Docker), and the
 comment is posted by `.github/scripts/gitea_comment.py`.
 
+osv-scanner reports as `--format gh-annotations`, written to stderr and captured to
+`osv.gha`. Its table holds the same rows as the JSON format's
+`results[].packages[].groups[]`, with the group's `max_severity` as the CVSS column,
+but lists group IDs only, not aliases. `scan-report.py osv-check` fails the scan step
+when osv-scanner exits other than 0 (clean) or 1 (vulnerabilities found), or when
+its output does not parse. When a scan job dies without a result, the PR comment
+names that image as **Scan failed**: `comment` takes the detect-images matrix, not
+just the uploaded artifacts.
+
 **Gate:** with a baseline (a tag bump), a PR fails only if the *net* Critical or
 High count **increases**. An upgrade that introduces some CVEs while fixing more
 passes — the introduced ones are still listed in the PR comment. With no baseline
@@ -119,8 +128,8 @@ passes — the introduced ones are still listed in the PR comment. With no basel
 
 Both scanners run on each image: **grype** (Anchore) and **osv-scanner** (Google).
 Results are posted as a single PR comment with before/after/delta tables and
-collapsible introduced/fixed CVE lists. Raw scanner JSON is uploaded as a
-30-day artifact.
+collapsible introduced/fixed CVE lists. Raw scanner output (grype JSON, osv-scanner
+gh-annotations) is uploaded as a 30-day artifact.
 
 Logic lives in `.github/scripts/`, not inline in the workflow:
 
@@ -129,7 +138,7 @@ Logic lives in `.github/scripts/`, not inline in the workflow:
 | `extract-images.py` | Pairs old/new image refs across the diff |
 | `scan-report.py` | Normalises both scanners, computes the delta, renders the comment |
 
-Two things make this repo-specific and are easy to get wrong if the workflow is
+Three things make this repo-specific and are easy to get wrong if the workflow is
 ever rewritten:
 
 - **Renovate usually does not change a whole image reference.** The bjw-s
@@ -144,9 +153,21 @@ ever rewritten:
   `groups[].max_severity`. Any filter keyed off the v1 field silently counts zero
   for every image — a dead gate that still reports green. `scan-report.py` bands
   the CVSS score instead. grype's `matches[].vulnerability.severity` is unaffected.
+- **Never switch osv-scanner back to `--format json`.** The JSON reporter embeds
+  every advisory in full, and Ubuntu advisories list every binary and version of
+  every release: plain `ubuntu:24.04` gives a 79 MB report, and tdarr_node 3.12.00
+  needed more than 6 GiB. That OOM-killed the runner pod, both legs of the Tdarr
+  PR died without a result, and the comment read "No container image changes
+  detected". gh-annotations does the same scan in about 0.5 GiB. **SARIF is no
+  substitute:** its rule score is computed over a regrouped alias set and can
+  miss a member (USN-9730-1 scored 5.9 in SARIF against `max_severity` 7.8),
+  which would turn a High into a Medium.
 
 Helm chart coordinates (`chart:` + `version:`, OCIRepository `url:`) are
 deliberately not scanned — they are chart artifacts, not runnable images.
+
+Tests for the report script (no CI job runs them):
+`cd .github/scripts && python3 -m unittest test_scan_report`.
 
 Test the extractor against a real PR without pushing:
 

@@ -147,17 +147,25 @@ jobs:
 
       # ── New image (must succeed — a failure here is a real error) ──────────
 
+      # osv-scanner reports as gh-annotations, not JSON: the JSON reporter
+      # embeds every full advisory and needed more than 6 GiB on tdarr_node
+      # 3.12.00 (it OOM-killed the runner pod); gh-annotations carries the same
+      # rows and CVSS for ~0.5 GiB. It writes them to stderr, so stderr goes to
+      # the file -- and stays out of the log, where the runner would turn each
+      # line into an annotation. scan-report.py osv-check fails the step on an
+      # exit code other than 0 (clean) or 1 (vulnerabilities found), or on
+      # output it cannot parse.
       - name: Scan new image
         run: |
           # grype exits non-zero only on error; no --fail-on, the gate is ours.
           grype "$NEW_IMAGE" -o json > "scan-${SAFE}/grype.json"
-          # osv-scanner exits 1 when it finds vulnerabilities, which is not an error.
           crane pull --platform linux/amd64 "$NEW_IMAGE" "$RUNNER_TEMP/new.tar"
-          osv-scanner scan image --archive "$RUNNER_TEMP/new.tar" --format json --all-vulns \
-            > "scan-${SAFE}/osv.json" || true
+          rc=0
+          osv-scanner scan image --archive "$RUNNER_TEMP/new.tar" --format gh-annotations \
+            --all-vulns > /dev/null 2> "scan-${SAFE}/osv.gha" || rc=$?
           rm -f "$RUNNER_TEMP/new.tar"
-          python3 -c "import json,sys; json.load(open('scan-${SAFE}/osv.json'))" \
-            || { echo "osv-scanner produced no valid JSON for $NEW_IMAGE"; exit 1; }
+          python3 .github/scripts/scan-report.py osv-check --file "scan-${SAFE}/osv.gha" --exit-code "$rc" \
+            || { grep -v '^::' "scan-${SAFE}/osv.gha" | tail -n 20; echo "osv-scanner failed on $NEW_IMAGE"; exit 1; }
 
       # ── Old image (best effort — a deleted upstream tag drops the baseline) ─
 
@@ -166,17 +174,20 @@ jobs:
         run: |
           if ! grype "$OLD_IMAGE" -o json > "scan-${SAFE}/grype-old.json"; then
             echo "::warning::Could not scan baseline $OLD_IMAGE — falling back to absolute threshold"
-            rm -f "scan-${SAFE}/grype-old.json" "scan-${SAFE}/osv-old.json"
+            rm -f "scan-${SAFE}/grype-old.json" "scan-${SAFE}/osv-old.gha"
             echo "OLD_IMAGE=" >> "$GITHUB_ENV"
             exit 0
           fi
+          rc=255  # stays 255 if the pull fails
           if crane pull --platform linux/amd64 "$OLD_IMAGE" "$RUNNER_TEMP/old.tar"; then
-            osv-scanner scan image --archive "$RUNNER_TEMP/old.tar" --format json --all-vulns \
-              > "scan-${SAFE}/osv-old.json" || true
+            rc=0
+            osv-scanner scan image --archive "$RUNNER_TEMP/old.tar" --format gh-annotations \
+              --all-vulns > /dev/null 2> "scan-${SAFE}/osv-old.gha" || rc=$?
           fi
           rm -f "$RUNNER_TEMP/old.tar"
-          python3 -c "import json,sys; json.load(open('scan-${SAFE}/osv-old.json'))" 2>/dev/null \
-            || echo '{"results":[]}' > "scan-${SAFE}/osv-old.json"
+          # As before with JSON: an unusable osv baseline counts as empty.
+          python3 .github/scripts/scan-report.py osv-check --file "scan-${SAFE}/osv-old.gha" --exit-code "$rc" \
+            || : > "scan-${SAFE}/osv-old.gha"
 
       # ── Analysis, artifact, gate ──────────────────────────────────────────
 
@@ -229,9 +240,12 @@ jobs:
         env:
           GITEA_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
+          # Lists every image that should have a result, so a scan job that died
+          # without uploading one is reported as failed, not as "no changes".
+          MATRIX: ${{ needs.detect-images.outputs.matrix }}
         run: |
           python3 .github/scripts/scan-report.py comment --artifacts artifacts \
-            > "$RUNNER_TEMP/pr-comment.md"
+            --matrix "$MATRIX" > "$RUNNER_TEMP/pr-comment.md"
           cat "$RUNNER_TEMP/pr-comment.md"
           python3 .github/scripts/gitea_comment.py upsert \
             --marker '<!-- image-scan-result -->' \

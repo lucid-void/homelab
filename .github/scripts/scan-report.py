@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
 """Normalise grype + osv-scanner output, compute the CVE delta, render the PR comment.
 
-Two subcommands:
+Three subcommands:
 
-    analyze  -- one image pair. Reads the raw scanner JSON from a scan
-                directory, writes meta.json, exits non-zero if the gate fails.
-    comment  -- all image pairs. Reads every meta.json and renders the markdown
-                posted to the PR.
+    analyze    -- one image pair. Reads the raw scanner output from a scan
+                  directory, writes meta.json, exits non-zero if the gate fails.
+    osv-check  -- checks one osv-scanner run: its exit code and that its output
+                  parses.
+    comment    -- all image pairs. Reads every meta.json and renders the
+                  markdown posted to the PR.
 
 Gate: when a baseline exists, fail only if the NET Critical or High count
 increases. An upgrade that introduces some CVEs while fixing more is a net
@@ -23,14 +25,19 @@ to the same Critical/High/Medium/Low bands here:
             osv-scanner v1 populated, and which the pre-2026 version of this
             workflow keyed off) is now consistently null, so the v1 filters
             silently counted zero for every image. v2 exposes severity only as
-            a CVSS base score string on `groups[].max_severity`, which is
-            banded here using the standard CVSS v3 ranges.
+            a CVSS base score, banded here using the standard CVSS v3 ranges.
+            The workflow reads osv-scanner's gh-annotations output, whose CVSS
+            column is the JSON format's `groups[].max_severity`: the JSON
+            reporter embeds every full advisory and needed more than 6 GiB on
+            tdarr_node 3.12.00, the gh-annotations one ~0.5 GiB. (SARIF is not
+            a substitute: its per-rule score can miss a grouped advisory.)
 """
 
 import argparse
 import glob
 import json
 import os
+import re
 import sys
 
 # Standard CVSS v3.1 qualitative severity ranges.
@@ -95,40 +102,106 @@ def parse_grype(path):
     return findings
 
 
-def _preferred_id(group):
-    """Prefer the CVE alias so grype and osv IDs line up in the comment."""
-    aliases = group.get("aliases") or []
-    for alias in aliases:
-        if alias.startswith("CVE-"):
-            return alias
-    ids = group.get("ids") or []
-    return (aliases or ids or ["?"])[0]
+class OsvFormatError(ValueError):
+    """osv-scanner's gh-annotations output is not in the shape parsed here."""
+
+
+# The vulnerability table osv-scanner renders per source file. Any other table
+# header means the format changed: fail loudly rather than count zero.
+OSV_HEADER = ["PACKAGE", "VULNERABILITY ID", "CVSS", "CURRENT VERSION", "FIXED VERSION"]
+# Only with --x-flag-deprecated-packages, which the workflow does not pass.
+OSV_DEPRECATION_HEADER = ["PACKAGE", "CURRENT VERSION", "DEPRECATED"]
+
+_GH_UNESCAPE = {"%25": "%", "%0D": "\r", "%0A": "\n"}
+
+
+def _preferred_id(ids):
+    """Prefer a CVE ID so grype and osv IDs line up in the comment."""
+    for vid in ids:
+        if vid.startswith("CVE-"):
+            return vid
+    return ids[0] if ids else "?"
+
+
+def _source_path(path):
+    # osv-scanner prints the source relative to the job's working directory
+    # (`../../../../var/lib/dpkg/status`); image paths are absolute.
+    while path.startswith("../"):
+        path = path[3:]
+    return path if path.startswith("/") else "/" + path
 
 
 def parse_osv(path):
-    data = load(path)
-    if not data:
+    """osv-scanner `--format gh-annotations` (which it writes to stderr).
+
+    One `::error file=<source>,line=1::<table>` line per source file; the table
+    has one row per package and alias group, the same rows the JSON format has
+    under `results[].packages[].groups[]`, and its CVSS column is that group's
+    `max_severity`. A group with several IDs continues on lines whose PACKAGE
+    cell is empty. There is no ecosystem column, so the last column of a
+    finding carries the source file instead.
+    """
+    if not path or not os.path.exists(path):
         return []
     findings = []
-    for result in data.get("results") or []:
-        for entry in result.get("packages") or []:
-            package = entry.get("package") or {}
-            for group in entry.get("groups") or []:
-                raw = group.get("max_severity")
-                try:
-                    score = float(raw) if raw not in (None, "") else None
-                except (TypeError, ValueError):
-                    score = None
-                findings.append(
-                    Finding(
-                        _preferred_id(group),
-                        package.get("name", "?"),
-                        package.get("version", "?"),
-                        band(score),
-                        package.get("ecosystem", "?"),
-                    )
-                )
+    with open(path, errors="replace") as fh:
+        for line in fh:
+            if not line.startswith("::error file="):
+                continue  # osv-scanner's own log lines share the stream
+            data = line.rstrip("\n").split("::", 2)[2]
+            lines = re.sub("%25|%0D|%0A", lambda m: _GH_UNESCAPE[m.group(0)], data).split("\n")
+            source = _source_path(lines[0])
+            header, current, ids = None, None, None
+            for row in lines[1:]:
+                if not row.startswith("|"):
+                    continue  # +----+ borders
+                cells = [c.strip() for c in row.strip().strip("|").split("|")]
+                if header is None:
+                    header = cells
+                    if header == OSV_DEPRECATION_HEADER:
+                        break
+                    if header != OSV_HEADER:
+                        raise OsvFormatError(f"unexpected osv-scanner table header {header}")
+                    continue
+                if len(cells) != len(OSV_HEADER):
+                    raise OsvFormatError(f"unexpected osv-scanner table row {cells}")
+                package, vid, cvss, version, _fixed = cells
+                vid = vid.removeprefix("https://osv.dev/")
+                if package:
+                    try:
+                        score = float(cvss) if cvss else None
+                    except ValueError:
+                        raise OsvFormatError(f"unexpected CVSS cell {cvss!r}") from None
+                    ids = [vid] if vid else []
+                    current = Finding("?", package, version, band(score), source)
+                    findings.append(current)
+                elif current is None:
+                    raise OsvFormatError(f"continuation row before any package: {cells}")
+                elif vid:  # a multi-line FIXED VERSION cell leaves the ID blank
+                    ids.append(vid)
+                current.vid = _preferred_id(ids)
     return findings
+
+
+def osv_check(args):
+    """Fail unless osv-scanner exited cleanly and its output parses.
+
+    Exit 0 means no vulnerabilities, 1 means some were found; anything else is
+    an error. Exit 1 with nothing parsed means the output was not understood.
+    """
+    if args.exit_code not in (0, 1):
+        print(f"osv-scanner failed (exit {args.exit_code})")
+        return 1
+    try:
+        findings = parse_osv(args.file)
+    except OsvFormatError as err:
+        print(f"osv-scanner output not understood: {err}")
+        return 1
+    if args.exit_code == 1 and not findings:
+        print("osv-scanner reported vulnerabilities but none were parsed")
+        return 1
+    print(f"osv-scanner: {len(findings)} finding(s)")
+    return 0
 
 
 def counts(findings):
@@ -163,7 +236,7 @@ def analyze(args):
 
     for name, parser, new_file, old_file in (
         ("grype", parse_grype, "grype.json", "grype-old.json"),
-        ("osv", parse_osv, "osv.json", "osv-old.json"),
+        ("osv", parse_osv, "osv.gha", "osv-old.gha"),
     ):
         new = parser(os.path.join(scan_dir, new_file))
         old = parser(os.path.join(scan_dir, old_file)) if has_baseline else []
@@ -283,14 +356,31 @@ def comment(args):
         if data:
             metas.append(data)
 
+    # A scan job that dies (OOM, runner restart) uploads no meta.json, so the
+    # matrix -- not the artifacts -- says which images should have a result.
+    expected = []
+    if args.matrix:
+        expected = [e.get("new", "") for e in json.loads(args.matrix).get("include") or []]
+    scanned = {m["new_image"] for m in metas}
+    missing = [image for image in expected if image not in scanned]
+
     out = ["## 🔍 Image Security Scan Results", ""]
 
-    if not metas:
+    if not metas and not missing:
         out.append("_No container image changes detected in this PR._")
         print("\n".join(out))
         return 0
 
-    overall = all(m["passed"] for m in metas)
+    overall = all(m["passed"] for m in metas) and not missing
+
+    for image in missing:
+        out.append(f"### `{image}` — ❌ Scan failed")
+        out.append(
+            "_The scan job ended without a result, so this image was **not** "
+            "checked. See the `Scan` job's log; re-run the checks once the cause "
+            "is fixed._\n"
+        )
+        out.append("---\n")
 
     for meta in metas:
         new, old = meta["new_image"], meta["old_image"]
@@ -350,7 +440,7 @@ def comment(args):
             )
             render_detail(
                 out, osv, "osv-scanner",
-                ["Package", "Installed", "Vulnerability", "Severity", "Ecosystem"],
+                ["Package", "Installed", "Vulnerability", "Severity", "Source"],
             )
         else:
             out.append(f"### `{new}` — {badge} _(no baseline)_")
@@ -374,6 +464,11 @@ def comment(args):
 
     if overall:
         out.append("**Result: ✅ All image scans passed.**")
+    elif missing:
+        out.append(
+            f"**Result: ❌ {len(missing)} of {len(expected)} image scan(s) did not "
+            "complete — merge blocked.**"
+        )
     else:
         out.append(
             "**Result: ❌ One or more images introduced new vulnerabilities — "
@@ -395,8 +490,18 @@ def main():
     a.add_argument("--file", default="")
     a.set_defaults(func=analyze)
 
+    o = sub.add_parser("osv-check")
+    o.add_argument("--file", required=True)
+    o.add_argument("--exit-code", type=int, required=True)
+    o.set_defaults(func=osv_check)
+
     c = sub.add_parser("comment")
     c.add_argument("--artifacts", default=".")
+    c.add_argument(
+        "--matrix", default="",
+        help="the detect-images matrix JSON; a listed image with no meta.json "
+             "is reported as a failed scan",
+    )
     c.set_defaults(func=comment)
 
     args = parser.parse_args()
