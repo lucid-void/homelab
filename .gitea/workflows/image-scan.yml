@@ -194,6 +194,9 @@ jobs:
       - name: Analyze delta
         id: analyze
         run: |
+          # The runner's shell is `bash -e` without pipefail: the step would take
+          # tee's exit code and a Critical/High regression would pass green.
+          set -o pipefail
           python3 .github/scripts/scan-report.py analyze \
             --dir "scan-${SAFE}" \
             --new "$NEW_IMAGE" \
