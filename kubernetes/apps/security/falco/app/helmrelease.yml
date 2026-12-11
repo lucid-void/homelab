@@ -67,19 +67,50 @@ spec:
             limits:
               memory: 192Mi
 
+    # Mounted at /etc/falco/rules.d, loaded after the falcoctl-managed
+    # falco_rules.yaml. Each exception matches one known-benign source on
+    # every field Falco reports for it, so the rule itself stays enabled
+    # and at CRITICAL for anything else.
+    #  - cilium_cni: containerd runs the Cilium CNI binary for every pod
+    #    sandbox. Falco tags runtime-side processes container.id=runtime
+    #    (not host), so the "container" macro matches, and the binary the
+    #    cilium agent copies onto the host reads as an upper-layer exe.
+    #    About 1200 alerts a day, with no pod or image metadata.
+    #  - tdarr_ffmpeg: Tdarr's own ffmpeg in the tdarr-node app container
+    #    reads as an upper-layer exe. About 35 a day.
+    customRules:
+      drop-and-execute-exceptions.yaml: |-
+        - rule: Drop and execute new binary in container
+          exceptions:
+            - name: cilium_cni
+              fields: [container.id, proc.pname, proc.exepath]
+              values:
+                - [runtime, containerd, /opt/cni/bin/cilium-cni]
+            - name: tdarr_ffmpeg
+              fields: [k8s.ns.name, container.image.repository, container.name, proc.pname, proc.exepath]
+              values:
+                - [media, ghcr.io/haveagitgat/tdarr_node, app, Tdarr_Node_Runt, /usr/lib/jellyfin-ffmpeg/ffmpeg]
+          override:
+            exceptions: append
+
     falcosidekick:
       enabled: true
       config:
         gotify:
           hostport: "http://gotify.monitoring.svc.cluster.local"
           minimumpriority: "warning"
-      extraEnv:
-        - name: GOTIFY_TOKEN
-          valueFrom:
-            secretKeyRef:
-              name: falco-gotify-secret
-              key: GOTIFY_TOKEN
-              optional: true
+        # Must sit under config: -- the falcosidekick subchart renders only
+        # config.extraEnv; a top-level falcosidekick.extraEnv is silently
+        # dropped, and the chart's own Secret then supplies an empty
+        # GOTIFY_TOKEN (Gotify answers 401). An explicit env entry wins over
+        # that envFrom Secret.
+        extraEnv:
+          - name: GOTIFY_TOKEN
+            valueFrom:
+              secretKeyRef:
+                name: falco-gotify-secret
+                key: GOTIFY_TOKEN
+                optional: true
       resources:
         requests:
           cpu: 25m

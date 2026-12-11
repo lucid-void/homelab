@@ -30,8 +30,15 @@ same way.
 **Falco** — chart `falcosecurity/falco` (`https://falcosecurity.github.io/charts`),
 `driver.kind: modern_ebpf`, `allowSchedulingOnControlPlanes: true` (removes the
 NoSchedule taint, so the DaemonSet runs on all 3 CP nodes with no extra tolerations).
-Falcosidekick routes to Gotify via `GOTIFY_TOKEN` from `security/falco-gotify-secret`
-(provisioned by `gotify-bootstrap`).
+Falcosidekick routes Warning-and-above to Gotify via `GOTIFY_TOKEN` from
+`security/falco-gotify-secret` (provisioned by `gotify-bootstrap`). The env entry must sit
+under `falcosidekick.config.extraEnv`: the subchart ignores a top-level
+`falcosidekick.extraEnv`, and its own Secret then supplies an empty token (Gotify 401).
+Rule noise is cut with `customRules` (mounted at `/etc/falco/rules.d`) appending
+`exceptions` to the upstream rule with `override: exceptions: append`, each one matching
+a single source on every field Falco reports for it. Never disable a rule or raise
+`minimumpriority` to silence it. Validate a rules change with the matching image:
+`docker run --rm -v <dir>:/rules:ro falcosecurity/falco:<tag> falco -V /rules/falco_rules.yaml -V /rules/<custom>.yaml`.
 
 **K8s-Cleaner** — OCI chart `oci://ghcr.io/gianlucam76/charts` (chart `k8s-cleaner`) in
 `kube-system`. Cleaner CRs (cluster-scoped, `apps.projectsveltos.io/v1alpha1`) live in
