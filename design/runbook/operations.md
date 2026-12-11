@@ -230,7 +230,10 @@ the new major, and the replica is re-cloned from it.
    above all Immich: its `vector` and `vchord` extensions must exist for the new major
    in the new image.
 2. **Build the new image.** `kubernetes/images/postgres-cnpg-immich/Dockerfile` with
-   `PG_MAJOR` raised and **the same `PG_BASE_TAG`**. CNPG only upgrades between images on
+   `PG_MAJOR` raised, `PG_MINOR` set to the new major's current minor (the base tag is
+   `<major>.<minor>-bookworm`, so a stale minor 404s or pins an old build), and **the same
+   `PG_BASE_TAG`** — set all three in the workflow env too, and bump `IMAGE_VERSION`.
+   CNPG only upgrades between images on
    the same OS distribution (`bookworm` → `bookworm`). Keep pgvector's `OPTFLAGS` as the
    Dockerfile has it (`design/decisions/immich.md`; a `-march=native` build SIGILLs here).
 3. **Rehearse on a copy, never first on production.** The restore drill already boots

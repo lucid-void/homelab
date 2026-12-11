@@ -15,7 +15,7 @@ spec:
 # Assign to the "shared" Gateway (172.16.20.50)
 # Cilium's gateway controller labels the auto-created Service with
 # gateway.networking.k8s.io/gateway-name: <gateway-name>
-apiVersion: cilium.io/v2alpha1
+apiVersion: cilium.io/v2
 kind: CiliumLoadBalancerIPPool
 metadata:
   name: pool-a
@@ -46,7 +46,7 @@ spec:
 #   172.16.20.52  media/minecraft-proxy  (matcha/vanilla A records, external-dns)
 #   172.16.20.53  network/blocky  (handed to every client by DHCP)
 #   172.16.20.54  network/blocky-logs-lan  (the Pi's query log connection)
-apiVersion: cilium.io/v2alpha1
+apiVersion: cilium.io/v2
 kind: CiliumLoadBalancerIPPool
 metadata:
   name: pool-b

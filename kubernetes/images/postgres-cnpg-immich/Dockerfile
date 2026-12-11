@@ -1,12 +1,18 @@
 ARG PG_MAJOR=17
+# Postgres minor of the CNPG base image. `17-bookworm` is a rolling tag that moves to
+# every new minor, so a rebuild for any other reason (pgvector, VectorChord) would
+# silently ship a different Postgres than the cluster runs. Raise it deliberately, and
+# reset it when PG_MAJOR moves. Keep in step with the workflow env.
+ARG PG_MINOR=6
 ARG PG_BASE_TAG=bookworm
 ARG PGVECTOR_VERSION=1.0.0
 ARG VECTORCHORD_VERSION=1.1.1
 
 # Build pgvector from source (pinned version, no apt version drift)
-FROM ghcr.io/cloudnative-pg/postgresql:${PG_MAJOR}-${PG_BASE_TAG} AS builder
+FROM ghcr.io/cloudnative-pg/postgresql:${PG_MAJOR}.${PG_MINOR}-${PG_BASE_TAG} AS builder
 
 ARG PG_MAJOR
+ARG PG_MINOR
 ARG PG_BASE_TAG
 ARG PGVECTOR_VERSION
 
@@ -51,14 +57,15 @@ RUN curl -fsSL "https://github.com/pgvector/pgvector/archive/refs/tags/v${PGVECT
     && rm -rf /tmp/pgvector-${PGVECTOR_VERSION}
 
 # Final image — CNPG base + pgvector + VectorChord
-FROM ghcr.io/cloudnative-pg/postgresql:${PG_MAJOR}-${PG_BASE_TAG}
+FROM ghcr.io/cloudnative-pg/postgresql:${PG_MAJOR}.${PG_MINOR}-${PG_BASE_TAG}
 
 ARG PG_MAJOR
+ARG PG_MINOR
 ARG PG_BASE_TAG
 ARG PGVECTOR_VERSION
 ARG VECTORCHORD_VERSION
 
-LABEL org.opencontainers.image.description="CNPG PostgreSQL ${PG_MAJOR}-${PG_BASE_TAG} with pgvector ${PGVECTOR_VERSION} and VectorChord ${VECTORCHORD_VERSION}"
+LABEL org.opencontainers.image.description="CNPG PostgreSQL ${PG_MAJOR}.${PG_MINOR}-${PG_BASE_TAG} with pgvector ${PGVECTOR_VERSION} and VectorChord ${VECTORCHORD_VERSION}"
 
 USER root
 

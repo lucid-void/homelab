@@ -10,6 +10,8 @@ on:
 
 env:
   PG_MAJOR: "17"
+  # Postgres minor of the CNPG base image; see the Dockerfile ARG. Move both together.
+  PG_MINOR: "6"
   PG_BASE_TAG: "bookworm"
   PGVECTOR_VERSION: "1.0.0"
   VECTORCHORD_VERSION: "1.1.1"
@@ -23,7 +25,7 @@ env:
   # v1.1.1 IS A BROKEN BUILD -- never deploy it. Its pgvector was compiled with
   # -march=native on an AVX-512 runner and SIGILLs on this cluster's CPUs; the
   # Dockerfile now pins OPTFLAGS explicitly. v1.1.2 is the first portable build.
-  IMAGE_VERSION: "1.1.3"
+  IMAGE_VERSION: "1.1.4"
   REGISTRY: ghcr.io
   IMAGE_NAME: lucid-void/postgres-cnpg-immich
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
@@ -64,6 +66,7 @@ jobs:
           platforms: linux/amd64
           build-args: |
             PG_MAJOR=${{ env.PG_MAJOR }}
+            PG_MINOR=${{ env.PG_MINOR }}
             PG_BASE_TAG=${{ env.PG_BASE_TAG }}
             PGVECTOR_VERSION=${{ env.PGVECTOR_VERSION }}
             VECTORCHORD_VERSION=${{ env.VECTORCHORD_VERSION }}
