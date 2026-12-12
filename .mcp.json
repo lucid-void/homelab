@@ -1,0 +1,28 @@
+{
+  "mcpServers": {
+    "flux": {
+      "type": "stdio",
+      "command": "/home/void/.local/share/mise/shims/flux-operator-mcp",
+      "args": ["serve", "--transport", "stdio", "--kubeconfig", "/home/void/.kube/config", "--mask-secrets=true"],
+      "env": {
+        "KUBECONFIG": "/home/void/.kube/config"
+      }
+    },
+    "kubernetes": {
+      "type": "stdio",
+      "command": "/home/void/.local/share/mise/shims/kubernetes-mcp-server",
+      "args": ["--config", "/home/void/.config/kubernetes-mcp/config.toml"],
+      "env": {
+        "KUBECONFIG": "/home/void/.kube/config"
+      }
+    },
+    "gitea": {
+      "type": "stdio",
+      "command": "/home/void/.local/bin/mcp-gitea"
+    },
+    "victoriametrics": {
+      "type": "stdio",
+      "command": "/home/void/.local/bin/mcp-victoriametrics"
+    }
+  }
+}
