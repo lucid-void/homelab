@@ -5,6 +5,7 @@ resources:
   - ./secret-sealed.yml
   - ./igdb-sealed.yml
   - ./pvc.yml
+  - ./configmap.yml
   - ./helmrelease.yml
   - ./route.yml
   - ./oidc-sealed.yml

@@ -84,6 +84,13 @@ spec:
               # and is reachable only from the LAN or over Netbird; it would not
               # be if RomM were ever published.
               DISABLE_DOWNLOAD_ENDPOINT_AUTH: "true"
+              # rom-converto reads Switch title ids out of encrypted NSP/XCI files
+              # at scan time. It needs the owner's prod.keys in the switch
+              # firmware folder (<library>/bios/switch/prod.keys, i.e.
+              # Games/bios/switch on the Media share); RomM runs the CLI from that
+              # folder and it finds the file there. Without keys it reads nothing
+              # and the scan carries on as before.
+              ROM_CONVERTO_ENABLED: "true"
               # v5 gate on OIDC auto-registration. Upstream defaults to "true";
               # pinned here so a future default flip can't silently close (or
               # open) self-registration. True is required for first login —
@@ -159,6 +166,15 @@ spec:
             subPath: resources
           - path: /romm/assets
             subPath: assets
+      # config.yml from the romm-configfile ConfigMap, read-only (RomM handles a
+      # read-only config.yml: UI config edits are refused, the rest works).
+      configfile:
+        type: configMap
+        name: romm-configfile
+        globalMounts:
+          - path: /romm/config/config.yml
+            subPath: config.yml
+            readOnly: true
       # Embedded Valkey job queue/cache — ephemeral, regenerated on restart.
       # Kept off NFS to avoid AOF/fsync locking issues over the share.
       redis:

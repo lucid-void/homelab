@@ -45,3 +45,21 @@ no matching role. `permission_group_id` is still managed in RomM.
 - **Never assume a squashed-migration DB can be upgraded across the boundary** — v5
   squashed migrations 0002–0008 into `0001_initial_models`, so a DB whose
   `alembic_version` sits in that squashed range can no longer be upgraded from there.
+
+## Switch title ids and Tinfoil
+
+Tinfoil, and the `titledb` block of `/api/feeds/tinfoil`, identify a Switch file only by a
+`[0100XXXXXXXXXXXX]` title id in its filename; a No-Intro or scene name without one shows
+up unrecognised. RomM fills the id in itself: `ROM_CONVERTO_ENABLED=true` makes the scan
+read it out of the file with rom-converto, and `filesystem.embed_switch_title_ids: true`
+in `config.yml` (the `romm-configfile` ConfigMap) renames the file to add
+` [TITLEID][vVERSION]` before the extension, **on the media share**.
+
+- **Encrypted NSP/XCI need the owner's `prod.keys` in the switch firmware folder**
+  (`Games/bios/switch/prod.keys` on the Media share). RomM runs rom-converto from that
+  folder. Never commit or print key material; without the file nothing is read.
+- **Only a scan that rebuilds a ROM's files embeds the id:** a new file, a Complete scan,
+  or a rescan of selected ROMs. A Quick scan skips ROMs that already exist. There is no
+  dry-run.
+- **`config.yml` is read-only** (ConfigMap). RomM's UI can no longer save exclusions or
+  platform bindings; put them in the ConfigMap.

@@ -1,0 +1,17 @@
+---
+# RomM's config.yml, mounted read-only over the (previously empty) file on the
+# romm-config PVC. Read-only means RomM's UI can no longer change exclusions or
+# platform bindings; manage those here instead.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: romm-configfile
+  namespace: media
+data:
+  config.yml: |
+    filesystem:
+      # On scan, rename each Switch file to add " [TITLEID][vVERSION]" before the
+      # extension, so Tinfoil and the feed's titledb can identify it. Needs the
+      # title id read out of the file: ROM_CONVERTO_ENABLED plus prod.keys in
+      # the switch firmware folder. Renames happen on the media share.
+      embed_switch_title_ids: true
