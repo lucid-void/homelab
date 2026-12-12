@@ -17,7 +17,7 @@ metadata:
 spec:
   distribution:
     # Exact pin: Renovate raises the bump (customManagers in .github/renovate.json).
-    version: "2.10.1"
+    version: "2.10.2"
     registry: ghcr.io/fluxcd
   components:
     - source-controller
