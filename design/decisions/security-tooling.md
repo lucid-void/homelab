@@ -43,7 +43,10 @@ comm) silently stops matching when the app renames its binary, so prefer `proc.e
 `proc.exe=tdarr-ffmpeg` (Node copies jellyfin-ffmpeg to that name in the upper layer at
 startup), because its parent comm differs between releases and from the grandparent
 (`Tdarr_Node_Runt` parent, `Tdarr_Node_Rust` grandparent at 3.12.00). The server row is
-still keyed on `proc.pname` (`Tdarr_Server_Ru`), so re-check it after a Tdarr upgrade. Validate a rules change with the matching image:
+still keyed on `proc.pname` (`Tdarr_Server_Ru`), so re-check it after a Tdarr upgrade. Alpine Jobs that `apk add` tools at startup trip the same rule; only the
+`kavita-bootstrap` Job (media, `docker.io/library/alpine`, container `bootstrap`, curl and jq)
+has an exception, so any other such Job still alerts. Falco reports the normalized
+repository (`docker.io/library/alpine` for `image: alpine:3.25`). Validate a rules change with the matching image:
 `docker run --rm -v <dir>:/rules:ro falcosecurity/falco:<tag> falco -V /rules/falco_rules.yaml -V /rules/<custom>.yaml`.
 
 **K8s-Cleaner** — OCI chart `oci://ghcr.io/gianlucam76/charts` (chart `k8s-cleaner`) in

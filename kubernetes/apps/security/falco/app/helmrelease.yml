@@ -82,6 +82,10 @@ spec:
     #    changes with Tdarr's binary name: since 3.12.00 it is
     #    Tdarr_Node_Rust (node) and Tdarr_Server_Ru (server); re-check it
     #    after a Tdarr upgrade. About 35 a day.
+    #  - kavita_bootstrap_alpine: the kavita-bootstrap Job runs
+    #    `apk add curl jq` in a stock alpine image, so both binaries sit in
+    #    the upper layer. Scoped to media + alpine + container bootstrap;
+    #    other alpine Jobs still alert.
     customRules:
       drop-and-execute-exceptions.yaml: |-
         - rule: Drop and execute new binary in container
@@ -101,6 +105,12 @@ spec:
               fields: [k8s.ns.name, container.image.repository, container.name, proc.pname, proc.exepath]
               values:
                 - [media, ghcr.io/haveagitgat/tdarr, app, Tdarr_Server_Ru, /usr/lib/jellyfin-ffmpeg/ffmpeg]
+            # Falco reports the normalized repository for `image: alpine:3.25`.
+            - name: kavita_bootstrap_alpine
+              fields: [k8s.ns.name, container.image.repository, container.name, proc.exe, proc.exepath]
+              values:
+                - [media, docker.io/library/alpine, bootstrap, curl, /usr/bin/curl]
+                - [media, docker.io/library/alpine, bootstrap, jq, /usr/bin/jq]
           override:
             exceptions: append
 
