@@ -55,7 +55,7 @@ spec:
             # Moves to v1.0.0-claude.1 once that build is published.
             image: &image
               repository: ghcr.io/lucid-void/hermes-agent
-              tag: "v1.0.0-claude.1@sha256:c6576fd8939a74b1e38d135db0578c364d9d0df50c17c2994314553f39174dfb"
+              tag: "v1.0.2-claude.1@sha256:cd112603a171c85742effa7bce52b67ae69dde0cec16df352669c306141c0cde"
             # Bypasses the image entrypoint: plain sh as root, before s6.
             command:
               - /bin/sh
