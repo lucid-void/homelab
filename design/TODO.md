@@ -252,6 +252,10 @@ version")
   plus its `browser-karakeep` flow gate, and a restic backup CronJob. Auto-tagging runs
   against the existing LiteLLM endpoint (`llm.<domain>`) over its OpenAI-compatible
   API rather than a hosted provider.
+- Soulbeet deployment — music downloader and library organizer (upstream `terry90/soulbeet`):
+  searches Soulseek through slskd, tags with bundled beets, plays through Navidrome, so it
+  needs slskd and Navidrome alongside it. Not yet built. Upstream wants its SQLite `/data` on
+  local disk, not NFS; its README says OIDC login is supported (details in its `docs/sso.md`, not yet read).
 - Tdarr: manifests built, see `design/decisions/tdarr.md`. Still to do after deploy: the test-encode
   phase, creating the libraries and flow in the UI, the pilot and the full run. Open: the 3–6 Mbps
   H.264 band (about 714 GB) is outside the v1 filter. A v2 design review drafted overnight on
