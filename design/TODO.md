@@ -277,6 +277,15 @@ version")
   the alerts that actually matter (`NodeFilesystemAlmostFull`, the Minecraft
   world-size exporter) measure real usage instead of the claim, so the fiction is
   cosmetic rather than dangerous.
+- Evaluate `proxmox-csi-plugin` (`sergelogvinov/proxmox-csi-plugin`) — not yet evaluated,
+  no decision. Would give real RWO block volumes with enforced sizes and expansion for the
+  SQLite/`openebs-hostpath` workloads and CNPG, and volumes that can follow a pod across
+  nodes. Open questions: whether the Proxmox storage backing the VMs is shared or
+  node-local; it needs a write-scoped Proxmox API token in the cluster; backups need a path
+  outside the Synology; its disks are created outside OpenTofu.
+- Evaluate Synology-backed storage other than NFS, e.g. iSCSI via democratic-csi or
+  `synology-csi` — not yet evaluated, no decision. The earlier "No iSCSI" call in
+  `design/architecture.md` was about Synology REST API complexity; revisit it as part of this.
 - **Telegram bot rough edge, accepted (2026-09-30 review):** `http.client.HTTPException`
   subclasses (`IncompleteRead`, `BadStatusLine`) are not caught, so one can kill the
   receiver thread and restart the pod.
