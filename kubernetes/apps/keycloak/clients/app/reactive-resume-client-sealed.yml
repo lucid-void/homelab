@@ -1,0 +1,15 @@
+---
+apiVersion: bitnami.com/v1alpha1
+kind: SealedSecret
+metadata:
+  name: reactive-resume-client-secret
+  namespace: keycloak
+spec:
+  encryptedData:
+    secret: AgB8jKDrgfZeIddK3/PUiKaqyZIOrA3P+tRe9YAOjkbCmKLDKUDdGb/aDo0p7pJdgQYWegb1+PMIpAa93pRlqFpffDlWY+oJSE2L7lmSSxgxWXk1Vmbq+EqA1SvKKVNGKrHZX3EObm/R71Q/7WS5EIyopnJgl4EOXojEbQCQjljVXzpn9iJ5GK0Mf3mpmSXSJqRbe74RmdBEpKXlyBKMqqinI2ppQmbQBqQ3aw8j8a03dT1BvW4xF9u70SWbss6hYL+kKh36SaYX2FMvOr0mHRZ6mu1ZKa/BwqUOChfkWtd65Yq1Wy/nM9topTQisBHyQznv0OOOj1L2EgzjSFwmEE0BK21c/vmKaBUtNHNkYU94wx6okJvCWhF7xcwWl1a4TQE7IVxa/mCbZGlx9nD+f/GeirgbCmgSz1AfIxZimynoHZjqWMxEbQ01yFDjWQhaTJw7StzWOcDJ8nPLbXM+BLUJdOmB5PujTxH9ZsGAzMu5RaY0opcFDUW4RpQsUhtP3Q+2UB2OAwktw2fKsnHdxS7Zw5zJAX7FHGkGbjwlnAx+5PdEJdwr0P6cZg4ixchBbdQpDDg3xtnp3hdW7de/E37V3cp/O8HtLSHhQTuVCKGvmQLnNRgcmJ6ElBOKqzoQdouVv80qIly6cE2CE6uLMBZ+XQWJIEdIMJSB5SGOOzcxYlMYEXsSMxpYBNvWXR407A4FFSpgkm+lEck9Et5gYL0QDKLbUH/79WsfPgxSzcbSIufaFbKEQP9KTmTBsRoCMnm+rHZVpiFZCVEY6tUXtaeP
+  template:
+    metadata:
+      labels:
+        operator.keycloak.org/kind: KeycloakOIDCClient
+      name: reactive-resume-client-secret
+      namespace: keycloak

@@ -1,0 +1,20 @@
+---
+apiVersion: bitnami.com/v1alpha1
+kind: SealedSecret
+metadata:
+  name: reactiveresume-role-secret
+  namespace: postgres
+spec:
+  encryptedData:
+    password: AgAR1rYmQWfHSNxktOmYwf/cmEue12cF+zhziWR0DkD5+C1HWBCyrH/DGopsjj6xNqtdA356EU5GrSQc/93lwW5Eh3iNKFPhcwVXGQp80BT6ZUdpZmpOc084/KY0hlhYSdt9Uu9s8kFBuirdegM9UpKyr4wgkeyr1ZOO35BN1XV1wyMy171wiym4QMsns3TGLasHrvRkQq37IO1FHH4OqKIcDZGkoBlcYsezq23c1vsXZJXzvgDDmNVrt/2zT1Okye21JoS00VsoLl5iH69Idv6tjIZIQ7+ChN3QI8NtffHk6xIIAoKF5rFmg9PN4+QNNMLOUQmXX563VW0rDrAGTzDffaaReWrsFfTYXVGVsew232k34AcRmsiocQ0AwZr1pVEqtpXxMObqakO+jMy7SIcAiW8dV7iMgO/QOUCq0NH4Rcf9KAOGqyPv2x4l4DhP/RMWTp1q7my7dBTwpDQ2cjgABC/qRGlBowMdvqMvn3Gc5lPkkJb0UgBhx+s1J2EMZzi8HdgfG/WOWtuuL34gujJh0GRgw2pTrELjw22uSMM1WClv1m0XYJXAktqMSscrcjXy7FiTr33bRjRssGVNDIsVw35/WYTzVRxyzuPf5CivMJPT0f4/wu1Y+V7svLXRH4IkkhjYY9IZr/dmV4lkV7teYYEIaZF6Ikidq14nH5gaNvACYgZqMEespJSQpjaNluc7keELaeD004wq5+zUnFO2T5GzGefpUiRhOzFiAvDbBDzA8rnER+tQ/9bMWTOsS5+behPzp2uXuJA/nZxGaQuW
+    username: AgCyqc/QXHYeunsDsZGedcZ1OYw1M7Hjq62QYIV8U7ATfKyZCbgZoJ87n7++Pc4FlwZLZeounWUmh17R61knppEyRb9iKY03JU3zHz2hTqJyCZRHIqcIRak7uM40EqlT8EXGkJ5TTxPgAYfYSmN9AJOvHo6B/fL6skycXhrUSVkUezKBKgsMCVFBFabQlFMpJF20+urayc4aCc5U/uHIYmCrXJ3V1LF+nXLot+QCXHGO2HRiprVLveRMleVDBOOXO3D+untqTo+g8LCgaQJyUKVv1Bvxankqawzbe63jO/EE6USOprTh7sM7kzDf516vYxgZUEfbGTK4CFcGH0xe/mmbOiAKwjq9sVpXxV4Kd1auE3Wo7QTpLUFEulgQ/0q7utOOJ0H8FGqC5/MN86mz+7ZnYRaREJcMxtx6qnnQgmHobxOJlotSGrI1A2fbfNKSvY723qj7E/ttcp0KZ7gRq8PTiNCaK2Mfd6yu9GHkuzJq/mlA7hbEiTZaxhDS7WhWUZb0KoHi4zpyLD7H+Ma3+dPvhScvrQu+NBsRuQUzTnVylhpCdt8Q2GBCS7tSMfvAxnvvjjNM+d8N+FJK4Lwr/xbkrMcZb6MX2Uk4W/DcWicEeYhFR4KuUHgB0ybaGIlr6QCZMZZLsiWdU+2GEjYpiNyjFt+8m2PFhouf0Wl9e8Q7i0t8RnomLzSOAzoBGwvyxQS6KemSLOvQLDyMbRTXVA==
+  template:
+    metadata:
+      annotations:
+        reflector.v1.k8s.emberstack.com/reflection-allowed: "true"
+        reflector.v1.k8s.emberstack.com/reflection-allowed-namespaces: reactive-resume
+        reflector.v1.k8s.emberstack.com/reflection-auto-enabled: "true"
+        reflector.v1.k8s.emberstack.com/reflection-auto-namespaces: reactive-resume
+      name: reactiveresume-role-secret
+      namespace: postgres
+    type: kubernetes.io/basic-auth
