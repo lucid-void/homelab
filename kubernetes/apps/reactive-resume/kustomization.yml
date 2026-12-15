@@ -5,4 +5,3 @@ resources:
   - ./namespace.yml
   - ./database/ks.yml
   - ./reactive-resume/ks.yml
-  - ./backup/ks.yml

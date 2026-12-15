@@ -221,7 +221,6 @@ ensure_app_token "minecraft-backup" "Minecraft backup job notifications"    medi
 ensure_app_token "media-config-backup" "Media app config backup notifications" media media-config-backup-gotify-secret GOTIFY_TOKEN
 ensure_app_token "open-webui-backup" "Open WebUI backup job notifications"   ai          gotify-secret        GOTIFY_TOKEN
 ensure_app_token "freshrss-backup" "FreshRSS backup job notifications"     freshrss    gotify-secret        GOTIFY_TOKEN
-ensure_app_token "reactive-resume-backup" "Reactive Resume backup job notifications" reactive-resume gotify-secret GOTIFY_TOKEN
 ensure_app_token "telegram-bot-backup" "Telegram bot state backup notifications" monitoring telegram-bot-backup-gotify-secret GOTIFY_TOKEN
 ensure_app_token "restore-drill" "Restore drill results" restore-drill gotify-secret GOTIFY_TOKEN
 ensure_app_token "minecraft-events" "Minecraft player join/leave events"    media       minecraft-events-gotify-secret GOTIFY_TOKEN

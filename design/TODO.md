@@ -177,6 +177,16 @@ topic rather than reading it whole; owner-only items are at the top.
   not completed a run yet. Watch for restic exit 3 (a file the job's uid cannot read) and
   for the shared-secret mirror in `ai`, `freshrss` and `monitoring`
   (`design/decisions/backups.md`).
+- **Back up Reactive Resume's uploads, once `backup-tools` is rebuilt.** The app shipped
+  without an uploads backup (owner decision 2026-12-15), because a new CronJob on the current
+  `backup-tools` image fails the image scan on Criticals. The CVs are in the nightly
+  `postgres-backup` dump; only the files on `reactive-resume-data` are uncovered. To do:
+  1. Rebuild `backup-tools` with a new tag, and fix `ALPINE_VERSION` in
+     `.github/workflows/backup-tools.yml`: it overrides the Dockerfile's newer Alpine.
+  2. Add the job, modelled on `freshrss-backup`, with its Reflector namespaces and Gotify
+     token. Run it as `1000:1000`: the app writes private uploads with mode `0600`.
+  3. Remove the `reactive-resume/reactive-resume-data` entry from `coverage-audit`'s
+     `exemptions.json`.
 - **Needs the owner. No alert path survives Gotify being down.** Confirmed: every alert
   goes Alertmanager → `am-gotify-bridge` → Gotify, and the Telegram bot reads from
   Gotify (`design/decisions/gotify.md`), so with Gotify down a failing backup (its
