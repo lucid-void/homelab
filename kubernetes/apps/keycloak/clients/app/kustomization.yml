@@ -26,5 +26,7 @@ resources:
   - ./paperless.yml
   - ./proxmox-client-sealed.yml
   - ./proxmox.yml
+  - ./reactive-resume-client-sealed.yml
+  - ./reactive-resume.yml
   - ./romm-client-sealed.yml
   - ./romm.yml

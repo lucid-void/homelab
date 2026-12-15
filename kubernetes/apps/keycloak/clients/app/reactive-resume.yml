@@ -1,0 +1,26 @@
+---
+apiVersion: k8s.keycloak.org/v2alpha1
+kind: KeycloakOIDCClient
+metadata:
+  name: reactive-resume
+  namespace: keycloak
+spec:
+  keycloakCRName: keycloak
+  realm: homelab
+  client:
+    displayName: Reactive Resume
+    enabled: true
+    loginFlows: [STANDARD]
+    redirectUris:
+      # `custom` is the app's fixed id for its one generic OAuth provider.
+      - https://cv.${CLUSTER_DOMAIN}/api/auth/callback/custom
+    webOrigins:
+      - https://cv.${CLUSTER_DOMAIN}
+    # `user` is the login gate (entitlements.conf). There is no `admin` role: the app
+    # cannot read a role from a claim.
+    roles: [user]
+    auth:
+      method: client-secret
+      secretRef:
+        name: reactive-resume-client-secret
+        key: secret
