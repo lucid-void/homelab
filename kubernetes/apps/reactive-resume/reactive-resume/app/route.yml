@@ -1,0 +1,19 @@
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: reactive-resume
+  namespace: reactive-resume
+  annotations:
+    external-dns.alpha.kubernetes.io/enabled: "true"
+spec:
+  parentRefs:
+    - name: shared
+      namespace: gateway
+      sectionName: https
+  hostnames:
+    - cv.${CLUSTER_DOMAIN}
+  rules:
+    - backendRefs:
+        - name: reactive-resume
+          port: 3000
