@@ -1,0 +1,11 @@
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Database
+metadata:
+  name: reactiveresume
+  namespace: postgres
+spec:
+  name: reactiveresume
+  cluster:
+    name: postgres
+  owner: reactiveresume

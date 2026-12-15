@@ -91,6 +91,11 @@ spec:
         inherit: true
         passwordSecret:
           name: keycloak-role-secret
+      - name: reactiveresume
+        login: true
+        inherit: true
+        passwordSecret:
+          name: reactiveresume-role-secret
 
   storage:
     size: 20Gi
