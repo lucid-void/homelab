@@ -155,6 +155,8 @@ jobs:
       # line into an annotation. scan-report.py osv-check fails the step on an
       # exit code other than 0 (clean) or 1 (vulnerabilities found), or on
       # output it cannot parse.
+      # --config holds the approved exceptions, one exact advisory ID each. A
+      # missing or invalid file makes osv-scanner exit 127, so the step fails.
       - name: Scan new image
         run: |
           # grype exits non-zero only on error; no --fail-on, the gate is ours.
@@ -162,6 +164,7 @@ jobs:
           crane pull --platform linux/amd64 "$NEW_IMAGE" "$RUNNER_TEMP/new.tar"
           rc=0
           osv-scanner scan image --archive "$RUNNER_TEMP/new.tar" --format gh-annotations \
+            --config .github/scripts/osv-image-scan.toml \
             --all-vulns > /dev/null 2> "scan-${SAFE}/osv.gha" || rc=$?
           rm -f "$RUNNER_TEMP/new.tar"
           python3 .github/scripts/scan-report.py osv-check --file "scan-${SAFE}/osv.gha" --exit-code "$rc" \
@@ -182,6 +185,7 @@ jobs:
           if crane pull --platform linux/amd64 "$OLD_IMAGE" "$RUNNER_TEMP/old.tar"; then
             rc=0
             osv-scanner scan image --archive "$RUNNER_TEMP/old.tar" --format gh-annotations \
+              --config .github/scripts/osv-image-scan.toml \
               --all-vulns > /dev/null 2> "scan-${SAFE}/osv-old.gha" || rc=$?
           fi
           rm -f "$RUNNER_TEMP/old.tar"

@@ -126,6 +126,23 @@ High count **increases**. An upgrade that introduces some CVEs while fixing more
 passes — the introduced ones are still listed in the PR comment. With no baseline
 (new image, or the old tag no longer pulls) any Critical fails.
 
+**Exceptions:** `.github/scripts/osv-image-scan.toml`, osv-scanner's own ignore
+config, applied to the new and the baseline scan. It holds approved exceptions only,
+one exact advisory ID each, with the reason and links. A missing file, bad TOML or an
+unknown key makes osv-scanner exit 127, which fails the scan step.
+
+- Only exception: `DEBIAN-CVE-2019-1010022` (glibc, CVSS 9.8, so a Critical in every
+  Debian image that ships the package database). Debian rates it unimportant and lists
+  no fix, and upstream does not treat it as a security issue, so no image bump clears it.
+- Use the ID osv-scanner prints: the bare `CVE-2019-1010022` matches nothing, and the
+  log then says `has unused ignores`.
+- The ignored finding is absent from the PR comment; the raw `osv.gha` artifact has a
+  `has been filtered out because` line for each one.
+- grype has no exception: it does not rate this CVE Critical or High.
+- To remove it, delete its `[[IgnoredVulns]]` block, for example once Debian ships a
+  fix. If it was the last one, keep the file: the workflow needs it, and a file with
+  only comments is valid.
+
 Both scanners run on each image: **grype** (Anchore) and **osv-scanner** (Google).
 Results are posted as a single PR comment with before/after/delta tables and
 collapsible introduced/fixed CVE lists. Raw scanner output (grype JSON, osv-scanner
