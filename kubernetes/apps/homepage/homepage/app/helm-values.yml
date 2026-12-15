@@ -136,6 +136,10 @@ config:
             href: https://rss.${CLUSTER_DOMAIN}
             description: RSS reader
             icon: freshrss.png
+        - Reactive Resume:
+            href: https://cv.${CLUSTER_DOMAIN}
+            description: CV builder
+            icon: reactive-resume.png
         - Homebox:
             href: https://homebox.${CLUSTER_DOMAIN}
             description: Home inventory

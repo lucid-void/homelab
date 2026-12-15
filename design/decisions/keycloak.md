@@ -126,11 +126,13 @@ takes bare strings, so composite roles are not expressible and the group carries
 |---|---|---|
 | gitea, immich, freshrss, kavita, romm, openwebui, proxmox, flux | `user` | `admin` |
 | grafana | `viewer` | `editor`, `admin` |
+| reactive-resume | `user` | — |
 | crosswatch, paperless (admin-only) | `admin` | — |
 | litellm (admin-only) | `proxy_admin` | — |
 
 Groups mirror it: `/<service>/user`, `/<service>/admin` (and `/grafana/editor`), except
-that CrossWatch and LiteLLM only have `/crosswatch/admin` and `/litellm/admin`. `/paperless/user` still exists, but its members
+that CrossWatch and LiteLLM only have `/crosswatch/admin` and `/litellm/admin`, and
+Reactive Resume only has `/reactive-resume/user`. `/paperless/user` still exists, but its members
 are refused at login. Parent groups hold no roles, with one leftover: `/jellyfin` carries
 `user`. Children inherit from parents, not siblings.
 
@@ -218,7 +220,8 @@ end a session they already hold in an app.
 
 **FreshRSS has no way to read a role.** `is_admin` is per-user in
 `data/users/<name>/config.php`, and neither its OIDC support nor its CLI sets it, so it is
-changed in the FreshRSS UI. CrossWatch has no role of its own: the gate is the whole model.
+changed in the FreshRSS UI. CrossWatch and Reactive Resume have no role of their own: the
+gate is the whole model.
 
 **`sso-audit` checks that all this still holds**
 (`kubernetes/apps/postgres/sso-audit/`). Daily, read-only and from the replica, it reports

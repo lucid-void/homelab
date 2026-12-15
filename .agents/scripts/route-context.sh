@@ -97,7 +97,8 @@ case "$P" in
   kubernetes/apps/keycloak/clients/*)    emit design/decisions/proxmox-oidc.md ;;&
 
   # --- OIDC apps / paperless (protonmail-bridge also reads paperless/paperless) ---
-  kubernetes/apps/freshrss/*)            emit design/decisions/oidc-apps.md ;;&
+  kubernetes/apps/freshrss/*|kubernetes/apps/reactive-resume/*)
+                                          emit design/decisions/oidc-apps.md ;;&
   kubernetes/apps/paperless/paperless/*)
     emit design/decisions/oidc-apps.md
     emit design/decisions/protonmail-bridge.md ;;&

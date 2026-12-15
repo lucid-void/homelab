@@ -104,6 +104,8 @@ Every service is reachable only on the internal network or via Netbird VPN.
 | gitea-backup | gitea | CronJob | — | — | Daily 05:00; Postgres dump + the `gitea-shared-storage` PVC (the one Gitea really uses); restic → rclone-filen |
 | FreshRSS | freshrss | HelmRelease | `rss.<domain>` | Keycloak OIDC (Apache mod_auth_openidc) | `nfs-client` PVC (config); CNPG Postgres |
 | freshrss-backup | freshrss | CronJob | — | — | Daily 06:00; `freshrss-data` PVC, no downtime; restic → rclone-filen |
+| Reactive Resume | reactive-resume | HelmRelease | `cv.<domain>` | Keycloak OIDC only (client `reactive-resume`, gate `user`); password login off | `reactive-resume-data` PVC (`nfs-client`, uploads); CNPG Postgres (`reactiveresume`) |
+| reactive-resume-backup | reactive-resume | CronJob | — | — | Daily 06:30; `reactive-resume-data` PVC, no downtime; restic → rclone-filen |
 | Homebox | homebox | HelmRelease | `homebox.<domain>` | Built-in | `nfs-client` PVC (SQLite data dir) |
 | homebox-backup | homebox | CronJob | — | — | Daily 02:00; SQLite data dir; restic → rclone-filen |
 | CouchDB (Obsidian LiveSync) | obsidian | HelmRelease | `obsidian.<domain>` | **CouchDB HTTP Basic** (SealedSecret) — not on SSO | `couchdb-data` PVC (`openebs-hostpath`, RWO — shards + _users) |
@@ -176,6 +178,7 @@ the `KeycloakOIDCClient`'s `metadata.name`.
 | CrossWatch | `https://crosswatch.<domain>/api/app-auth/oidc/callback` | Keycloak OIDC, admin-only: gated on the `admin` client role. Path read from `api/authOidcAPI.py` in the running image (`_callback_url`); the app never shows it in its UI. Issuer is `https://sso.<domain>/realms/homelab` |
 | Proxmox VE | `https://pve.<domain>:8006` (+ `:443`) | Bare-metal host (172.16.20.3), not in-cluster. Redirect = web UI base URL (no path); `client_secret_basic`. Creds in `auth/proxmox-oidc-secret`, copied into the Proxmox `keycloak` realm manually (`pveum`, username claim `username` → `<user>@keycloak`). Not the default realm, so a Keycloak outage cannot lock the hypervisor out. See `design/runbook/operations.md`. |
 | Open WebUI | `https://chat.<domain>/oauth/oidc/callback` | `client_secret_post`, pinned client-side via `OAUTH_TOKEN_ENDPOINT_AUTH_METHOD`. **`ENABLE_OAUTH_SIGNUP` defaults to `false`** — without it the button renders and the first login fails with no account to create. **`OAUTH_MERGE_ACCOUNTS_BY_EMAIL` also defaults to `false`**, so a pre-existing account with the same email is orphaned rather than linked |
+| Reactive Resume | `https://cv.<domain>/api/auth/callback/custom` | `custom` is the app's fixed id for its generic OAuth provider, not the client id |
 | Grafana | `https://grafana.<domain>/login/generic_oauth` | Role from `role_attribute_path` over `grafana_roles`. **`oauth_allow_insecure_email_lookup` defaults false**, so Grafana matches only on `sub` — a pre-existing user with the same email collides instead of linking |
 
 Gatus is **not** in this table and never has been — it has no OIDC client or secret.

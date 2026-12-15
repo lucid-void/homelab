@@ -99,4 +99,7 @@ spec:
       namespace: paperless
     - kind: HelmRelease
       name: "*"
+      namespace: reactive-resume
+    - kind: HelmRelease
+      name: "*"
       namespace: security

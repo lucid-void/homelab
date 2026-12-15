@@ -1,6 +1,6 @@
-# FreshRSS and Paperless OIDC
+# FreshRSS, Paperless and Reactive Resume OIDC
 
-**Read before editing:** `kubernetes/apps/freshrss/`, `kubernetes/apps/paperless/paperless/`
+**Read before editing:** `kubernetes/apps/freshrss/`, `kubernetes/apps/paperless/paperless/`, `kubernetes/apps/reactive-resume/`
 
 ## Current state
 
@@ -35,6 +35,14 @@ claim loses superuser, so the mapper must exist first. The local admin account h
 **FreshRSS cannot read a role.** `is_admin` lives in `data/users/<name>/config.php` and is
 set in the FreshRSS UI.
 
+**Reactive Resume** uses the app's generic OAuth provider, configured with `OAUTH_*`. The
+callback is `https://cv.<domain>/api/auth/callback/custom`. `OAUTH_CLIENT_ID`,
+`OAUTH_CLIENT_SECRET` and `AUTH_SECRET` come from the sealed `reactive-resume-secret`; the
+same client secret is sealed again for Keycloak, so a rotation changes both files. The app
+cannot read a role, so the login gate decides who gets in. AI is off because
+`ENCRYPTION_SECRET`, `AI_*` and web search are unset: without them no provider can be
+configured. The app migrates its own schema at startup, hence `strategy: Recreate`.
+
 `settings.token_auth_method` is pinned to `client_secret_post`. Left unset, allauth
 infers it from the discovery document — and that inference rule changed in allauth
 `65.16` (shipped in paperless v3.0): the prior version returned `client_secret_basic`
@@ -59,6 +67,11 @@ version boundary — which is why it is pinned rather than left to inference.
   Helm rolled back to 3.3.4, which crash-loops on the migrated schema
   (`documents_tag.tn_ancestors_pks does not exist`). A Paperless rollback cannot undo
   migrations, so the fix is to roll forward, never to roll back.
+- **Never set `FLAG_DISABLE_SIGNUPS` on Reactive Resume** — it also blocks the account a
+  first SSO login creates. `FLAG_DISABLE_EMAIL_AUTH` removes the password form and the
+  Keycloak gate limits who can log in.
+- **Keep Reactive Resume's liveness probe on TCP** — `/api/health` fails while Postgres is
+  down, so using it for liveness would restart a healthy app during a database outage.
 - **Use FreshRSS's `/i/oidc/` redirect path, never `/i/?get=oidc`** — the latter is the
   old PHP OIDC library's path and no longer exists.
 

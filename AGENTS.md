@@ -75,7 +75,7 @@ large file whole.
 - Gitea Actions, the gitea-runner, the PR checks in `.gitea/workflows/`: gitea-actions.md
 - Keycloak, SSO, OIDC clients, realm, client roles: keycloak.md
 - Gitea, the primary repo, its push mirror to GitHub: gitea.md
-- FreshRSS, or Paperless (OIDC and the app itself): oidc-apps.md
+- FreshRSS, Paperless, or Reactive Resume (OIDC and the app itself): oidc-apps.md
 - Immich: immich.md
 - Plex: plex.md
 - Jellyfin the deployment, its Keycloak wiring: jellyfin.md
