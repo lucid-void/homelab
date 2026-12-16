@@ -67,7 +67,8 @@ and rclone credentials, Flux's deploy keys and `cluster-secrets`.
 - OpenBao waits only for sealed-secrets, cert-manager and openebs. Its CA is private, so it
   needs no ACME, DNS or internet.
 - Keycloak down: only the Keycloak login fails. Unsealing, ESO and break-glass still work.
-- OpenBao or ESO down: the Secrets already written stay (`deletionPolicy: Retain`).
+- OpenBao or ESO down, or ESO removed: the Secrets already written stay (`creationPolicy:
+  Orphan` and `deletionPolicy: Retain`).
 - Cluster rebuild: turn `allow-init` on first. OpenBao comes up configured but empty, `homebox-secrets` is not ready and
   Homebox waits, until the snapshot is restored.
 
@@ -162,7 +163,7 @@ Only after the restore test has passed, and only for a secret that is not in the
    `bao policy write external-secrets -`.
 3. Allow the namespace: `conditions` in `external-secrets/store/clustersecretstore.yml`.
 4. Add an `ExternalSecret` with a **new** target name, in its own Kustomization with
-   `wait: true` that the app depends on. Copy Homebox's.
+   `wait: true` that the app depends on. Copy Homebox's, with `creationPolicy: Orphan`.
 5. Keep the SealedSecret until the app has run on the new Secret for a while.
 
 ## Rollback
@@ -171,7 +172,8 @@ Only after the restore test has passed, and only for a secret that is not in the
    `homebox-secrets` line under `dependsOn`. It returns to `homebox-secret`, which the
    SealedSecret still maintains with the same value.
 2. Once Homebox runs on that, remove the `homebox-secrets` Kustomization. Its ExternalSecret
-   has to go while ESO still runs, because ESO clears its finalizer.
+   has to go while ESO still runs, because ESO clears its finalizer. The Secret
+   `homebox-openbao` stays; nothing in git manages it any more, so delete it by hand.
 3. Then remove `kubernetes/apps/external-secrets/` and `kubernetes/apps/openbao/`, the
    Keycloak client and its `entitlements.conf` block, and the monitoring entries.
 4. The `openbao` namespace and its PVCs stay on purpose (`prune: disabled`). Delete them by
@@ -183,6 +185,11 @@ Only after the restore test has passed, and only for a secret that is not in the
   `*secret.yml` gitignore pattern and is left out of the commit without a warning.
 - **Two controllers never own one Secret.** An ExternalSecret gets its own target name; it
   must not write to a name a SealedSecret manages.
+- **Always `creationPolicy: Orphan`, never `Owner` (the default).** `Owner` ties the Secret to
+  the ExternalSecret: a revert, a prune or an ESO uninstall deletes the Secret the app runs
+  on, and `deletionPolicy: Retain` does not stop that (checked 2026-12-16). The price: a
+  Secret deleted by hand returns at the next refresh, not at once, and an unused one has to
+  be cleaned up by hand.
 - **Use the `-distroless` image.** The Alpine and UBI variants carried Critical CVEs, which
   fail the image-scan gate. It has no shell, so the HelmRelease replaces the chart's
   `/bin/sh` start command.
