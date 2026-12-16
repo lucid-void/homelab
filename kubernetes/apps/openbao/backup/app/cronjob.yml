@@ -1,0 +1,148 @@
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: openbao-backup
+  namespace: openbao
+  annotations:
+    # deliberate: the TTL always wins for a daily job, and the history limits remain a
+    # cap. See design/decisions/backups.md.
+    ignore-check.kube-linter.io/job-ttl-seconds-after-finished: "deliberate - see comment"
+spec:
+  schedule: "30 0 * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      activeDeadlineSeconds: 3600
+      backoffLimit: 0
+      ttlSecondsAfterFinished: 86400
+      template:
+        spec:
+          serviceAccountName: openbao-backup
+          automountServiceAccountToken: false
+          restartPolicy: Never
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65534
+            runAsGroup: 65534
+            fsGroup: 65534
+            seccompProfile:
+              type: RuntimeDefault
+          volumes:
+            # In memory: it holds a short-lived OpenBao token.
+            - name: work
+              emptyDir:
+                medium: Memory
+                sizeLimit: 256Mi
+            - name: token
+              projected:
+                defaultMode: 0440
+                sources:
+                  - serviceAccountToken:
+                      path: token
+                      audience: openbao
+                      expirationSeconds: 600
+            - name: ca
+              secret:
+                secretName: openbao-tls
+                defaultMode: 0440
+                items:
+                  - key: ca.crt
+                    path: ca.crt
+            - name: rclone-config
+              secret:
+                secretName: rclone-secret
+                defaultMode: 0440
+            - name: script
+              configMap:
+                name: openbao-backup-script
+          # If one of these fails, the backup container never starts and sends no Gotify
+          # message; the KubeJobFailed alert reports it instead.
+          initContainers:
+            - name: login
+              image: docker.io/openbao/openbao-distroless:2.7.3
+              command: ["/usr/bin/bao", "agent", "-config=/scripts/agent.hcl"]
+              env: &baoEnv
+                - name: BAO_ADDR
+                  value: https://openbao-active.openbao.svc:8200
+                - name: BAO_CACERT
+                  value: /ca/ca.crt
+                - name: HOME
+                  value: /work
+              securityContext: &sc
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: ["ALL"]
+              resources: &res
+                requests:
+                  cpu: 10m
+                  memory: 64Mi
+                limits:
+                  memory: 256Mi
+              volumeMounts:
+                - name: work
+                  mountPath: /work
+                - name: token
+                  mountPath: /token
+                  readOnly: true
+                - name: ca
+                  mountPath: /ca
+                  readOnly: true
+                - name: script
+                  mountPath: /scripts
+                  readOnly: true
+            - name: snapshot
+              image: docker.io/openbao/openbao-distroless:2.7.3
+              command: ["/usr/bin/bao", "operator", "raft", "snapshot", "save", "/work/openbao.snap"]
+              env: *baoEnv
+              securityContext: *sc
+              resources: *res
+              volumeMounts:
+                - name: work
+                  mountPath: /work
+                - name: ca
+                  mountPath: /ca
+                  readOnly: true
+          containers:
+            - name: backup
+              image: docker.io/rclone/rclone:1.76.1
+              command: ["/bin/sh", "/scripts/backup.sh"]
+              envFrom:
+                - secretRef:
+                    name: restic-secret
+              env:
+                # Overrides the RESTIC_REPOSITORY inside restic-secret, which is the
+                # Minecraft repo: the secret is shared, the repository is not.
+                - name: RESTIC_REPOSITORY
+                  value: rclone:filen:backups/restic/openbao-backup
+                - name: RCLONE_CONFIG
+                  value: /rclone-config/rclone.conf
+                - name: HOME
+                  value: /work
+                - name: TMPDIR
+                  value: /work
+                - name: GOTIFY_TOKEN
+                  valueFrom:
+                    secretKeyRef:
+                      name: gotify-secret
+                      key: GOTIFY_TOKEN
+                      optional: true
+              securityContext: *sc
+              resources:
+                requests:
+                  cpu: 50m
+                  memory: 128Mi
+                limits:
+                  memory: 768Mi
+              volumeMounts:
+                - name: work
+                  mountPath: /work
+                - name: rclone-config
+                  mountPath: /rclone-config
+                  readOnly: true
+                - name: script
+                  mountPath: /scripts
+                  readOnly: true

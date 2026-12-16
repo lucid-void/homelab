@@ -1,0 +1,97 @@
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: openbao-backup-script
+  namespace: openbao
+data:
+  agent.hcl: |
+    # Logs in once with the pod's service account token, writes the OpenBao token where
+    # the CLI looks for it ($HOME/.vault-token), and exits.
+    exit_after_auth = true
+    auto_auth {
+      method "kubernetes" {
+        mount_path = "auth/kubernetes"
+        config = {
+          role       = "raft-snapshot"
+          token_path = "/token/token"
+        }
+      }
+      sink "file" {
+        config = { path = "/work/.vault-token" }
+      }
+    }
+  backup.sh: |
+    #!/bin/sh
+    # Ships the Raft snapshot taken by the init containers to Filen with restic.
+    # busybox sh in the rclone image: no bash, curl or jq. See design/decisions/openbao.md.
+    set -u
+    set -o pipefail
+
+    SNAPSHOT=/work/openbao.snap
+    LOG=/work/backup.log
+    RESTIC_VERSION=0.20.0
+    RESTIC_SHA256=0ccd9fa7885074a24603b051e01bf9bd8b5e45d6a1791e9d9887e9e9372107f7
+
+    notify_gotify() {
+      [ -n "${GOTIFY_TOKEN:-}" ] || { echo "[backup] no GOTIFY_TOKEN; not notified"; return 0; }
+      wget -q -T 20 -O /dev/null \
+        --header "Content-Type: application/json" \
+        --header "X-Gotify-Key: ${GOTIFY_TOKEN}" \
+        --post-data "{\"title\":\"$1\",\"message\":\"$2\",\"priority\":$3}" \
+        "http://gotify.monitoring.svc.cluster.local/message" || true
+    }
+
+    run() (
+      set -e
+      echo "[backup] Starting openbao-backup at $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+
+      # restic-secret is shared and carries the Minecraft repo path. If the CronJob's
+      # override is ever lost, stop rather than prune another job's repository.
+      if [ "${RESTIC_REPOSITORY:-}" != "rclone:filen:backups/restic/openbao-backup" ]; then
+        echo "[backup] RESTIC_REPOSITORY is not the openbao-backup repo; refusing to run"
+        exit 1
+      fi
+      [ -s "$SNAPSHOT" ] || { echo "[backup] $SNAPSHOT is missing or empty"; exit 1; }
+      echo "[backup] Snapshot size: $(wc -c < "$SNAPSHOT") bytes"
+
+      echo "[backup] Downloading restic ${RESTIC_VERSION}..."
+      wget -q -T 60 -O /work/restic.bz2 \
+        "https://github.com/restic/restic/releases/download/v${RESTIC_VERSION}/restic_${RESTIC_VERSION}_linux_amd64.bz2"
+      echo "${RESTIC_SHA256}  /work/restic.bz2" | sha256sum -c -
+      bunzip2 /work/restic.bz2
+      chmod 0700 /work/restic
+
+      # rc=10 is the only "repo is missing" answer; a Filen blip must not read as one.
+      repo_rc=0
+      /work/restic cat config >/dev/null || repo_rc=$?
+      if [ "$repo_rc" -eq 10 ]; then
+        echo "[backup] Initialising new restic repository on Filen..."
+        /work/restic init
+      elif [ "$repo_rc" -ne 0 ]; then
+        exit "$repo_rc"
+      fi
+
+      # Safe only because this repo has exactly one job and the CronJob is
+      # concurrencyPolicy: Forbid — see design/decisions/backups.md.
+      /work/restic unlock --remove-all
+
+      /work/restic backup "$SNAPSHOT" \
+        --tag "$(date +%Y-%m-%d)" --tag openbao-backup --verbose
+      # --group-by '' is load-bearing: see design/decisions/backups.md.
+      /work/restic forget --group-by '' --keep-daily 30 --keep-monthly 12 --prune
+      /work/restic check --read-data-subset=1/10
+      echo "[backup] Done at $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+    )
+
+    run 2>&1 | tee "$LOG"
+    rc=$?
+    now=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+    if [ "$rc" -eq 0 ]; then
+      notify_gotify "Backup: openbao-backup ✓" "Completed at ${now}" 5
+    else
+      tail_log=$(tail -n 10 "$LOG" | tr '\t\r' '  ' \
+        | sed -e 's/[[:cntrl:]]/ /g' -e 's/\\/\\\\/g' -e 's/"/\\"/g' -e 's/$/\\n/' | tr -d '\n')
+      notify_gotify "Backup: openbao-backup ✗" "Exit ${rc} at ${now}\n\n${tail_log}" 8
+    fi
+    exit "$rc"
