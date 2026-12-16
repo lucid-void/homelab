@@ -1,0 +1,13 @@
+---
+apiVersion: bitnami.com/v1alpha1
+kind: SealedSecret
+metadata:
+  name: openbao-oidc
+  namespace: openbao
+spec:
+  encryptedData:
+    client-secret: AgA7OonXnKbw66NoY0QNNs3BEiD9b5+qfH354l7cyHAbga/fYryCVq8x0UkI87f/ppZOvbOmU8ru1qPeUnXRbnuA6hgBcRuRBKOmQXoDECFt8n+JvoOpGBSe/TfW6uT0Ek8r3uaMHbaA3oA2aCwpK2BM8mugvWCXduFy8Pg3TvTdxqkFJCQ7Dsz+p7X7VTzrVU3oG0YczwII/g2BmW0Lq3sSpQX0nkh+4olRaoVJwX+EmvKw7Y2ZG9yp2wvi+u97f3xm55v1PYEpzIyqOTITaxuI8+Svy5R5xPgmTYkwQfkrzE3QWS0lgexh0JbTAdFxTRa365iQO+toL9Ysuz2UQ3x93Dvz9VMEzucQaS7nLmP5c1UEVrvwrqcpNb+3TtZ4LSbvgCKOCsbfScnCoAGij7SPs+2/SGtDy08M/fIgjT+QGFkicvaZ+fF9Vj9moBxB4LczK/Cmho1AIhOsTve6d2vVFQhu2L7ZihKbCk/qMUV6pIQ2/znoJdQ7fovU6OTahpDGMK0IT81rypSD9dmAnLB3ylMWSZIEPEhPqWV+m2dAe1KRLNBY8KL3GO/q1Tt8H74erGzmbc+HwZ9bNnQJJh8ds80SWc0v7I9wQoL1jo/Jbj/kLvbbXZJ6mooRd01NyejDP/zO7262biLMsgnpq/rCQmbwMiBzlo6cVV8Hus1T1Iir/0tTXgg/frB7bRgH3Xze9RoiBq9TQD16n+ywhKypZQ2Ete17z2wvuUWi6eIARuE7V8ign0DsnX1nmWxVQAOiHLJTYC0NO2PV5F8uO7Jx
+  template:
+    metadata:
+      name: openbao-oidc
+      namespace: openbao

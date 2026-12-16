@@ -1,0 +1,13 @@
+---
+apiVersion: bitnami.com/v1alpha1
+kind: SealedSecret
+metadata:
+  name: openbao-breakglass
+  namespace: openbao
+spec:
+  encryptedData:
+    password: AgB+NlpEc7NgOCiZOGRRzZoxZAHjNE+I22arzo20LQqb4zUk8nVQkbcojuVUPOmz48cdyxkqFl/sC93zQ25CT+pnhgzetRIPWnkpv0Pl6WYvCvXSqblO+OK5yqp5kmKdcRKiTQw3nXlUTM8yJNR448/hUA7zgGTz6cJ3SkiEoy64vZ80tmyJ7dJcg0c7nHndP2nuqXb1PIinSx5s4s7j/Yw57kHU8F7Knkifq4RN2t98fdnLFUUaVGBI/udRqC4k/hqWov4YMfBn3aSy1b89u14TODH34lRLPfLGibBmjc8Lo4oP96ussXnWiRSYac7mFHtODm2+pZj37KnGPRIYggPknMXMc1wdyIUgahKLGRRT6eh7m77Ov9DtLUzidEx3s1fvhUdIbL/g7u92bX9eD5F34H2aSNysRta+w7CJT8Tz9gH3FMKsoRH4sSAXK/g/wAPtEFi8GS++TAIhr/mmG+NUxuMWIFJ00fruw3MHs7SbsMvq+idwNN/FI7hOv0IddLEfNPGR290L7OvSISjYF78rrV4WMehP99BMhvzp5uh+KWXaLHA18iUgaH4u05WVaxnB84B2coGbqFgntCzOumtYmdG8p/1lXZNBcENIm7zrStD5cDWTVwiuWIrJU4iu4RTo7LpXWJtt9jqO3gyXXOu9wBRKZubOHbJABBTvxQ9r3YxaetyP9U/xN4LXaQsSUDXmP20KzjLM6CKNp/X/rN3UXOUWhGfeLPCAWplClIhUHOrgrpZbofc8ENJespzLK7qbmsEogfUm73dPjxFJ/LKs
+  template:
+    metadata:
+      name: openbao-breakglass
+      namespace: openbao

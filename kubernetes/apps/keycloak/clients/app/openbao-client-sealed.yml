@@ -1,0 +1,15 @@
+---
+apiVersion: bitnami.com/v1alpha1
+kind: SealedSecret
+metadata:
+  name: openbao-client-secret
+  namespace: keycloak
+spec:
+  encryptedData:
+    secret: AgBjDVPhY/xJI6fHLHMa5v+J7o12eaXNpXnSsTxCrAKfXM1x1uH0H2cLa6Omq9k/3cHyGEhFUxtXix81CTHo+R+2woaoIxRet8WB6Q+QsrYlfGSrXgGnFcxngoIa6V35Yn2iNKqfeyy53P8A9auAxBYkkf6S9gP5qqJ1nDDHIRe74lLZxf5RMf7PkTQ8WQMAQxKpzZafT/kX55dl1VzsyJDDWOld6npFpkewKl2ihB4hk5SL4tP3q2AnQUBZz4V1PvMxY6/YkyJVgYj7/v7y07G1dei6u400XoZmDjyC24So5RHp1ufDT87rCRuiwLuLbsur4rDvuQRF6BE7ZkR7JBXMIxcYL77j8swljDH/3udVFnbwEboZhOwpPsu+DfAcmx8PjUGIZQu5ApVKhGCr4UodCYoxWY9bTBzLHLLSB23gJ2p9eSkCrCqrROdWQFQfHQsnDmFGHD9aWgMBly4jtrTHypmgQHulAnVlzd1xghE2fwI25AIlnQZZs+WLyrAshNAlyd3mg20TSr/E0QEVcsvdHCy58MWEnqV7ymEzAUqkMLjLKKUPfuAldfBplNLiL5UtgO2fCRTh9Ie/NOzjWeNsFrXp5tsqx1BHOTlHgYWdBzOfvPdinwpyWp0LXod8OOMof0EfdVo+8aiqiSxkl1AYWVk38dLayzOZWs/UgHnGRF2cCsTNjmfL9axWil8El51aaXiRxwBzQHy+ww3FD13y7OwHq0S9O9zbVzPBjwbN+Zk+codnEkCaUksOb0SejvUEx6ZjixY5TgJVMCmVvA5/
+  template:
+    metadata:
+      labels:
+        operator.keycloak.org/kind: KeycloakOIDCClient
+      name: openbao-client-secret
+      namespace: keycloak
