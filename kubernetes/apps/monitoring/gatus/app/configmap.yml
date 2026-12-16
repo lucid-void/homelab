@@ -67,6 +67,18 @@ data:
         headers:
           Connection: close
 
+      # Answered by the active node: 200 only when OpenBao is initialised, unsealed
+      # and leading. Sealed is 503, uninitialised 501.
+      - name: OpenBao
+        group: infrastructure
+        url: https://openbao.${CLUSTER_DOMAIN}/v1/sys/health
+        interval: 1m
+        conditions:
+          - "[STATUS] == 200"
+          - "[CERTIFICATE_EXPIRATION] > 360h"
+        headers:
+          Connection: close
+
       - name: Gitea
         group: infrastructure
         url: https://gitea.${CLUSTER_DOMAIN}

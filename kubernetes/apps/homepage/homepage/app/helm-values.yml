@@ -166,6 +166,10 @@ config:
             href: https://sso.${CLUSTER_DOMAIN}
             description: Identity & access
             icon: keycloak.png
+        - OpenBao:
+            href: https://openbao.${CLUSTER_DOMAIN}
+            description: Secrets store
+            icon: openbao.svg
         - Gotify:
             href: https://gotify.${CLUSTER_DOMAIN}
             description: Notifications

@@ -60,6 +60,9 @@ spec:
       namespace: democratic-csi
     - kind: HelmRelease
       name: "*"
+      namespace: external-secrets
+    - kind: HelmRelease
+      name: "*"
       namespace: freshrss
     - kind: HelmRelease
       name: "*"
@@ -91,6 +94,9 @@ spec:
     - kind: HelmRelease
       name: "*"
       namespace: obsidian
+    - kind: HelmRelease
+      name: "*"
+      namespace: openbao
     - kind: HelmRelease
       name: "*"
       namespace: openebs
