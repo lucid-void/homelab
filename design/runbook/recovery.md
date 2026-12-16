@@ -386,8 +386,10 @@ from GitHub.
 3. **Gitea first**, so Flux can move off GitHub. Restore `gitea-backup` (`/db/gitea.pgdump`
    plus `/data`; steps 4 and 5 below show how), then follow "Gitea restored from backup"
    and switch Flux back.
-   Then OpenBao ("Restore OpenBao from a snapshot", with `allow-init` on): Homebox doesn't deploy until its value
-   is back.
+   Then OpenBao: `openbao-0` waits in `Init:0/1` until `allow-init` is `"true"` in
+   `openbao/app/bootstrap-configmap.yml`. Merge that, wait for three ready pods, set it back to
+   `"false"`, then follow "Restore OpenBao from a snapshot" without its step 2 (nothing to
+   wipe). Homebox doesn't deploy until its value is back.
 4. **Re-seed Postgres, one database at a time, with its app scaled to 0.** Sources:
    - `postgres-backup` → `/db/<db>.pgdump` for every name in
      `kubernetes/apps/postgres/backup/app/databases.yml`;

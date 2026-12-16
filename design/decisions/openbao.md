@@ -44,7 +44,8 @@ OpenBao configures itself once, on empty storage, from the `initialize` blocks i
   `openbao-0` only, and only when `allow-init` is `"true"`, its disk is empty and no other
   replica is in DNS.
 - **`allow-init` in the same file is `"true"` only for the first start and a deliberate wipe
-  or rebuild.** Turn it off in git right after. Pods start in order, so after a full stop
+  or rebuild.** It is `"false"` since the first start on 2026-12-16. Turn it off in git right
+  after each use. Pods start in order, so after a full stop
   `openbao-0` never sees its peers; with the flag on and its disk gone, it would start an
   empty cluster next to the real data, and the nightly backup would report success for it.
 - **With the flag off, that `openbao-0` waits in `Init:0/1`** and says why in
@@ -72,8 +73,12 @@ and rclone credentials, Flux's deploy keys and `cluster-secrets`.
 - Keycloak down: only the Keycloak login fails. Unsealing, ESO and break-glass still work.
 - OpenBao or ESO down, or ESO removed: the Secrets already written stay (`creationPolicy:
   Orphan` and `deletionPolicy: Retain`).
-- Cluster rebuild: turn `allow-init` on first. OpenBao comes up configured but empty, `homebox-secrets` is not ready and
-  Homebox waits, until the snapshot is restored.
+- OpenBao or its value missing: `homebox-secrets` is not ready, and Flux holds back every change
+  to Homebox until the ExternalSecret syncs. A running Homebox stays as it is; a new one is not
+  deployed.
+- Cluster rebuild: git has `allow-init` off, so `openbao-0` waits in `Init:0/1` until it is
+  turned on. OpenBao then comes up configured but empty, and Homebox is not deployed until the
+  snapshot is restored.
 
 ## Sealed files
 
@@ -166,7 +171,8 @@ Only after the restore test has passed, and only for a secret that is not in the
    `bao policy write external-secrets -`.
 3. Allow the namespace: `conditions` in `external-secrets/store/clustersecretstore.yml`.
 4. Add an `ExternalSecret` with a **new** target name, in its own Kustomization with
-   `wait: true` that the app depends on. Copy Homebox's, with `creationPolicy: Orphan`.
+   `wait: true` and `healthCheckExprs` that the app depends on. Copy Homebox's, with
+   `creationPolicy: Orphan`. Without the expression the app does not wait (`flux.md`, "Rules").
 5. Keep the SealedSecret until the app has run on the new Secret for a while.
 
 ## Rollback

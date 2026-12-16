@@ -34,9 +34,6 @@ topic rather than reading it whole; owner-only items are at the top.
   local gitignored `infra/terraform/terraform.tfstate`; the `backend "pg"` block in
   `infra/terraform/provider.tf` is commented out. Losing it means importing the existing VMs
   and DNS records by hand.
-- **Needs the owner. OpenBao: turn `allow-init` off after the first start** (`"false"` in
-  `kubernetes/apps/openbao/openbao/app/bootstrap-configmap.yml`). Until then, a full outage
-  that also loses `openbao-0`'s disk starts an empty cluster (`design/decisions/openbao.md`).
 - **Needs the owner. OpenBao pilot: pass the restore test before any other app moves.** Right
   after a successful `openbao-backup`: write a marker (`kv/homebox/restore-test`), then follow
   "Restore OpenBao from a snapshot" in `design/runbook/recovery.md` including the wipe. Pass:

@@ -38,7 +38,13 @@ spec:
   sourceRef:
     kind: GitRepository
     name: home-kubernetes
-  # Ready means ESO has logged in to OpenBao.
+  # Ready means ESO has logged in to OpenBao. Without the expression, a store that ESO has
+  # not looked at yet counts as healthy. See design/decisions/flux.md, "Rules".
   wait: true
+  healthCheckExprs:
+    - apiVersion: external-secrets.io/v1
+      kind: ClusterSecretStore
+      current: has(status.conditions) && status.conditions.exists(c, c.type == 'Ready' && c.status == 'True')
   interval: 30m
+  retryInterval: 2m
   timeout: 5m

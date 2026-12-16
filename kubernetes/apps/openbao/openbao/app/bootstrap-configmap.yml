@@ -18,7 +18,7 @@ data:
   # Set it back to "false" in git right after. While it is "true", an openbao-0 that lost its
   # disk during a full outage starts an empty cluster next to the real data.
   # Read at pod start and while waiting; changing it restarts nothing.
-  allow-init: "true"
+  allow-init: "false"
   select.sh: |
     #!/bin/sh
     # Copies init.hcl into the config directory only for the very first node, and only with

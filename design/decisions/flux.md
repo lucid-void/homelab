@@ -15,7 +15,8 @@
 FluxCD reconciles everything under `kubernetes/apps/`. Every `Kustomization` object
 lives in `flux-system`. Only some set `wait: true` — 44 of the 98 in `ks.yml` files when
 counted on 2026-11-13, mostly operators and infrastructure; the other 54, most app
-Kustomizations among them, do not, and none sets `healthChecks`.
+Kustomizations among them, do not, and none sets `healthChecks`. `external-secrets-store`
+and `homebox-secrets` add `healthCheckExprs`.
 
 ### Flux Operator (since the 2026-12-10 cutover)
 
@@ -147,6 +148,14 @@ forwarded to Telegram).
   belongs in that namespace** — `spec.targetNamespace` overrides the namespace on ALL
   namespaced resources unconditionally, including resources carrying an explicit
   `metadata.namespace`.
+- **Never let `wait: true` alone gate an app on a custom resource whose controller fills in
+  the status later** — an object without conditions counts as healthy. On 2026-12-16
+  `homebox-secrets` went Ready 39 ms after creating its ExternalSecret, and Homebox was
+  recreated onto a Secret that did not exist. Add `healthCheckExprs` with
+  `has(status.conditions) && status.conditions.exists(c, c.type == 'Ready' && c.status == 'True')`.
+  Not the `filter(...).all(...)` form from the Flux docs: that is true for an empty list. With
+  no `status` at all the expression errors (`no such attribute`); Flux then keeps waiting and
+  fails at `timeout`, and `retryInterval` tries again (tested 2026-12-16).
 - **Never prune or delete the FluxInstance or the flux-operator HelmRelease** — deleting
   the FluxInstance uninstalls Flux. Both carry `kustomize.toolkit.fluxcd.io/prune:
   disabled` for this; keep that annotation if you move or rewrite either file.
