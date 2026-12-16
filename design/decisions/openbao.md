@@ -38,15 +38,23 @@ OpenBao configures itself once, on empty storage, from the `initialize` blocks i
 - **Never put `initialize` blocks in the main config.** Raft joining runs in the background
   while self-initialization runs at once, so every replica with the blocks and an empty disk
   starts its own one-node cluster (reproduced 2026-12-16). `select.sh` gives them to
-  `openbao-0` only, and only when its disk is empty and no other replica is in DNS.
+  `openbao-0` only, and only when `allow-init` is `"true"`, its disk is empty and no other
+  replica is in DNS.
+- **`allow-init` in the same file is `"true"` only for the first start and a deliberate wipe
+  or rebuild.** Turn it off in git right after. Pods start in order, so after a full stop
+  `openbao-0` never sees its peers; with the flag on and its disk gone, it would start an
+  empty cluster next to the real data, and the nightly backup would report success for it.
+- **With the flag off, that `openbao-0` waits in `Init:0/1`** and says why in
+  `kubectl logs -n openbao openbao-0 -c bootstrap-select`. `openbao-1` and `-2` then don't
+  start either. Their data is safe: `design/runbook/recovery.md`, "OpenBao: openbao-0 lost
+  its disk". Losing that disk while another replica runs needs nothing, it rejoins.
+- **Changing the flag restarts nothing.** It is read from a mounted ConfigMap, not from the
+  pod template, and a waiting `openbao-0` picks it up within about two minutes.
 - **That guard needs the chart's `podManagementPolicy: OrderedReady`.** With `Parallel` the
   first start would see its peers and nobody would initialize.
-- **Never cold-start with `openbao-0`'s disk missing while `openbao-1` and `-2` still hold
-  data.** Pods start in order, so `openbao-0` sees no peers and starts a new cluster. Losing
-  that disk while the others run is fine, it rejoins. If all three are down and that disk is
-  gone, wipe all three and restore the snapshot.
 - **A failed init request is permanent.** OpenBao marks the storage failed and refuses to
-  unseal. With nothing stored yet: scale to 0, delete all three PVCs, scale back to 3.
+  unseal. With nothing stored yet and
+  `allow-init` on: scale to 0, delete all three PVCs, scale back to 3.
 - **The Keycloak config is the one request allowed to fail**, because writing it contacts
   Keycloak. "First login" step 3 repeats it.
 
@@ -60,12 +68,12 @@ and rclone credentials, Flux's deploy keys and `cluster-secrets`.
   needs no ACME, DNS or internet.
 - Keycloak down: only the Keycloak login fails. Unsealing, ESO and break-glass still work.
 - OpenBao or ESO down: the Secrets already written stay (`deletionPolicy: Retain`).
-- Cluster rebuild: OpenBao comes up configured but empty, `homebox-secrets` is not ready and
+- Cluster rebuild: turn `allow-init` on first. OpenBao comes up configured but empty, `homebox-secrets` is not ready and
   Homebox waits, until the snapshot is restored.
 
 ## Sealed files
 
-Four files, all created by the owner. Three Secrets live in `openbao`, one in `keycloak`.
+Four files. Three Secrets live in `openbao`, one in `keycloak`.
 
 | File | Secret | Key |
 |---|---|---|
@@ -126,6 +134,7 @@ mise exec -- kubectl exec -it -n openbao openbao-0 -c openbao -- \
      | base64 -d | bao kv put -mount=kv homebox/app HBOX_AUTH_API_KEY_PEPPER=-
    ```
 5. `bao token revoke -self`.
+   Then set `allow-init` to `"false"` in `bootstrap-configmap.yml` and merge that.
 6. Log in at `https://openbao.<domain>` with method OIDC, role `admin` or empty.
 
 Without the CLI, break-glass also works in a browser:

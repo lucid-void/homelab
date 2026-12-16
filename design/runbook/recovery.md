@@ -11,6 +11,7 @@ One job: get back from a failure or data loss. Tools and conventions: [CONTEXT.m
 - [Recreate all control planes (full cluster wipe)](#recreate-all-control-planes-full-cluster-wipe)
 - [Restore etcd from a snapshot](#restore-etcd-from-a-snapshot)
 - [Restore an application backup from a given date](#restore-an-application-backup-from-a-given-date)
+- [OpenBao: openbao-0 lost its disk](#openbao-openbao-0-lost-its-disk)
 - [Restore OpenBao from a snapshot](#restore-openbao-from-a-snapshot)
 - [Disaster recovery: rebuild application data from Filen](#disaster-recovery-rebuild-application-data-from-filen)
 - [The Synology is lost](#the-synology-is-lost)
@@ -278,10 +279,30 @@ a single file to stdout — handy for piping a `.pgdump` straight into `pg_resto
 > that wrote them; a different value reads as an empty database. Restore into
 > `/opt/couchdb/data` with couchdb scaled to 0, then scale back up.
 
+## OpenBao: openbao-0 lost its disk
+
+> Tested 2026-12-16 on a throwaway cluster with the same chart and config.
+
+Use this when all three pods were stopped and `openbao-0` came back without its data: it
+stays in `Init:0/1`, logs `REFUSING to initialize`, and the other two don't start. Leave
+`allow-init` off. The data is on `openbao-1` and `openbao-2`.
+
+```bash
+kubectl logs -n openbao openbao-0 -c bootstrap-select
+# Start the two that have data. Two of three is enough for Raft.
+kubectl patch statefulset openbao -n openbao --type merge -p '{"spec":{"replicas":2,"ordinals":{"start":1}}}'
+kubectl get pods -n openbao -w        # wait for openbao-1 and openbao-2 to be 1/1
+# Bring openbao-0 back; it joins them and copies the data.
+kubectl patch statefulset openbao -n openbao --type merge -p '{"spec":{"replicas":3,"ordinals":null}}'
+```
+
+Log in with break-glass and run `bao operator raft list-peers`: three voters. If only one of
+the other disks survived, there is no quorum: restore the snapshot with the wipe, next section.
+
 ## Restore OpenBao from a snapshot
 
-> Tested 2026-12-16 in Docker only: the backup job's snapshot went into a new three-node
-> cluster with the same unseal key. Not yet run on the cluster (`design/TODO.md`).
+> Steps 2 to 4 tested 2026-12-16 on a throwaway cluster, step 1 not. Not yet run on the real
+> one (`design/TODO.md`).
 
 A restore replaces everything in OpenBao: secrets, policies, logins, recovery keys. It needs
 the unseal key the snapshot was made with. Apps keep running on the Secrets they have.
@@ -301,9 +322,12 @@ the unseal key the snapshot was made with. Apps keep running on the Secrets they
    kubectl exec -n openbao restic-restore -- restic dump --no-lock latest /work/openbao.snap > openbao.snap
    kubectl delete pod -n openbao restic-restore
    ```
-   The `RESTIC_REPOSITORY` override matters: the shared secret points at the Minecraft repo.
+   `latest` is only right if OpenBao was healthy that night; otherwise pass the ID of an
+   older snapshot. The `RESTIC_REPOSITORY` override matters: the shared secret points at the Minecraft repo.
 2. **Only if OpenBao is broken or must be rebuilt: wipe it.** This deletes all data in it, so
    check `openbao.snap` is there and not empty first. A healthy cluster skips this step.
+   First set `allow-init` to `"true"` in `openbao/app/bootstrap-configmap.yml`, merge it and
+   wait for Flux; without it the new `openbao-0` waits in `Init:0/1`.
    ```bash
    kubectl scale statefulset openbao -n openbao --replicas=0
    kubectl wait --for=delete pod/openbao-0 pod/openbao-1 pod/openbao-2 -n openbao --timeout=120s
@@ -311,6 +335,7 @@ the unseal key the snapshot was made with. Apps keep running on the Secrets they
    kubectl scale statefulset openbao -n openbao --replicas=3
    ```
    All three, always: a pod that keeps its old disk comes up as a second, old cluster.
+   When all three are ready, set `allow-init` back to `"false"` and merge.
 3. **Log in with break-glass and restore.** The password is the current one, from
    `openbao-breakglass`.
    ```bash
@@ -361,7 +386,7 @@ from GitHub.
 3. **Gitea first**, so Flux can move off GitHub. Restore `gitea-backup` (`/db/gitea.pgdump`
    plus `/data`; steps 4 and 5 below show how), then follow "Gitea restored from backup"
    and switch Flux back.
-   Then OpenBao ("Restore OpenBao from a snapshot"): Homebox doesn't deploy until its value
+   Then OpenBao ("Restore OpenBao from a snapshot", with `allow-init` on): Homebox doesn't deploy until its value
    is back.
 4. **Re-seed Postgres, one database at a time, with its app scaled to 0.** Sources:
    - `postgres-backup` → `/db/<db>.pgdump` for every name in
