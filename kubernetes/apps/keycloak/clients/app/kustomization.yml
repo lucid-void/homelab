@@ -20,6 +20,8 @@ resources:
   - ./kavita.yml
   - ./litellm-client-sealed.yml
   - ./litellm.yml
+  - ./openbao-client-sealed.yml
+  - ./openbao.yml
   - ./openwebui-client-sealed.yml
   - ./openwebui.yml
   - ./paperless-client-sealed.yml
