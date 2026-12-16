@@ -34,6 +34,14 @@ topic rather than reading it whole; owner-only items are at the top.
   local gitignored `infra/terraform/terraform.tfstate`; the `backend "pg"` block in
   `infra/terraform/provider.tf` is commented out. Losing it means importing the existing VMs
   and DNS records by hand.
+- **Needs the owner. OpenBao pilot: pass the restore test before any other app moves.** Right
+  after a successful `openbao-backup`: write a marker (`kv/homebox/restore-test`), then follow
+  "Restore OpenBao from a snapshot" in `design/runbook/recovery.md` including the wipe. Pass:
+  the marker is gone, `homebox/app` is back, the recovery keys and break-glass from before
+  still work, `homebox-openbao` syncs. Homebox keeps running on its Secret throughout. Then
+  write the date and any correction into the runbook, and add OpenBao to the restore drill.
+- **Switch `openbao-backup` to `backup-tools` once that image is rebuilt without Critical
+  CVEs.** It downloads restic at run time until then (`design/decisions/backups.md`).
 - **Rotate the Sonarr Postgres password.** Sonarr prints it in its startup log, and it landed in an
   agent transcript on 2026-11-08.
 - **ZeroTier VM (.23) stayed down after both 2026-11-08 restarts.** Find out why it doesn't start

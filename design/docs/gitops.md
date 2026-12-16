@@ -116,6 +116,7 @@ gateway-api
                                                                       └── freshrss
               └── democratic-csi
               └── openebs
+                    └── openbao (also cert-manager) ─→ external-secrets-store ─→ homebox-secrets ─→ homebox
               └── reflector
               └── shared-gateway
                     └── immich

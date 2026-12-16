@@ -8,10 +8,14 @@
 
 Offsite target is restic over an rclone crypt remote to Filen cloud. One restic repo per
 job at `rclone:filen:backups/restic/{name}`. Every job is a `CronJob` in the app's own
-namespace running `ghcr.io/lucid-void/backup-tools`.
+namespace running `ghcr.io/lucid-void/backup-tools`. `openbao-backup` is the exception: the
+image-scan gate fails `backup-tools` for a new use, so it runs the rclone image and
+downloads a checksum-pinned restic. Its login and snapshot are init containers, which send
+no Gotify message when they fail; `KubeJobFailed` reports those.
 
 | Time | Job | Quiescing |
 |---|---|---|
+| 00:30 | openbao-backup | none — Raft snapshot over the API |
 | 01:00 | `etcd-snapshot` (in `kube-system`) | n/a |
 | 01:30 | changedetection-backup | scale to 0 |
 | 02:00 | homebox-backup | scale to 0 |
@@ -164,7 +168,8 @@ rebuild path, or an in-place restore into production.
   backup scripts still use the awk form.
 
 - **The four generic jobs share the `media` namespace's `restic-secret` and
-  `rclone-secret`** — Reflector mirrors both into `ai`, `freshrss` and `monitoring` from
+  `rclone-secret`** — as does `openbao-backup`. Reflector mirrors both into `ai`, `freshrss`,
+  `monitoring` and `openbao` from
   annotations on the SealedSecret templates in `media/minecraft-backup/app/`. Their
   repos therefore use the same restic password as `minecraft-backup`. Adding a namespace
   means adding it to both annotation lists on both files; template metadata is not

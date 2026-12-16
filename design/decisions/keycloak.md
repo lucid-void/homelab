@@ -127,11 +127,12 @@ takes bare strings, so composite roles are not expressible and the group carries
 | gitea, immich, freshrss, kavita, romm, openwebui, proxmox, flux | `user` | `admin` |
 | grafana | `viewer` | `editor`, `admin` |
 | reactive-resume | `user` | — |
-| crosswatch, paperless (admin-only) | `admin` | — |
+| crosswatch, openbao, paperless (admin-only) | `admin` | — |
 | litellm (admin-only) | `proxy_admin` | — |
 
 Groups mirror it: `/<service>/user`, `/<service>/admin` (and `/grafana/editor`), except
-that CrossWatch and LiteLLM only have `/crosswatch/admin` and `/litellm/admin`, and
+that CrossWatch, LiteLLM and OpenBao only have `/crosswatch/admin`, `/litellm/admin` and
+`/openbao/admin`, and
 Reactive Resume only has `/reactive-resume/user`. `/paperless/user` still exists, but its members
 are refused at login. Parent groups hold no roles, with one leftover: `/jellyfin` carries
 `user`. Children inherit from parents, not siblings.

@@ -1,0 +1,207 @@
+# OpenBao and External Secrets Operator
+
+**Contents:** Current state · Bootstrap · No circular dependency · Sealed files · First login · Recovery keys · Adding an app · Rollback · Rules · Residual risks · Verify
+
+**Read before editing:** `kubernetes/apps/openbao/`, `kubernetes/apps/external-secrets/`, `kubernetes/apps/homebox/homebox/secrets/`, `kubernetes/apps/keycloak/clients/app/openbao.yml`
+
+Restoring a snapshot: `design/runbook/recovery.md`, "Restore OpenBao from a snapshot".
+
+## Current state
+
+A pilot. OpenBao stores secrets, External Secrets Operator (ESO) copies them into
+Kubernetes Secrets, and one value uses it: Homebox's API-key pepper. Everything else stays
+in Sealed Secrets. **No other app moves until the restore test in `design/TODO.md` has passed.**
+
+```
+openbao-unseal (SealedSecret) ──unseals──> OpenBao ──ESO──> Secret homebox/homebox-openbao ──> Homebox
+```
+
+- **OpenBao**: three replicas, Raft on `openebs-hostpath`, static seal, so a restarted pod
+  unseals itself. One replica may be lost; with two lost, reads stop but every Secret ESO
+  already wrote stays.
+- **ESO** uses its HashiCorp Vault provider, which ESO documents for OpenBao. Its native
+  OpenBao provider is still alpha.
+- **Login**: Keycloak client `openbao`, admin only. Break-glass is the local user
+  `breakglass`, accepted only from inside an OpenBao pod.
+- **Listeners**: 8200 with TLS from a private cert-manager CA (ESO, Raft, backup) and 8300
+  plain HTTP for the Gateway only. Cilium checks a backend certificate only against a CA in
+  a ConfigMap, and cert-manager writes Secrets. WireGuard encrypts that hop between nodes.
+- **Backup**: `openbao-backup`, daily 00:30, a Raft snapshot over the API → restic → Filen.
+
+## Bootstrap
+
+OpenBao configures itself once, on empty storage, from the `initialize` blocks in
+`openbao/app/bootstrap-configmap.yml`, then revokes the root token. Nobody ever holds one.
+
+- **Editing `init.hcl` changes nothing on a running cluster.** Make the same change live
+  from an admin session, and keep the file equal, because a rebuild starts from it.
+- **Never put `initialize` blocks in the main config.** Raft joining runs in the background
+  while self-initialization runs at once, so every replica with the blocks and an empty disk
+  starts its own one-node cluster (reproduced 2026-12-16). `select.sh` gives them to
+  `openbao-0` only, and only when its disk is empty and no other replica is in DNS.
+- **That guard needs the chart's `podManagementPolicy: OrderedReady`.** With `Parallel` the
+  first start would see its peers and nobody would initialize.
+- **Never cold-start with `openbao-0`'s disk missing while `openbao-1` and `-2` still hold
+  data.** Pods start in order, so `openbao-0` sees no peers and starts a new cluster. Losing
+  that disk while the others run is fine, it rejoins. If all three are down and that disk is
+  gone, wipe all three and restore the snapshot.
+- **A failed init request is permanent.** OpenBao marks the storage failed and refuses to
+  unseal. With nothing stored yet: scale to 0, delete all three PVCs, scale back to 3.
+- **The Keycloak config is the one request allowed to fail**, because writing it contacts
+  Keycloak. "First login" step 3 repeats it.
+
+## No circular dependency
+
+Never store in OpenBao anything that is needed to start or restore it. These stay in Sealed
+Secrets: the unseal key, the break-glass password, the OIDC client secret, the shared restic
+and rclone credentials, Flux's deploy keys and `cluster-secrets`.
+
+- OpenBao waits only for sealed-secrets, cert-manager and openebs. Its CA is private, so it
+  needs no ACME, DNS or internet.
+- Keycloak down: only the Keycloak login fails. Unsealing, ESO and break-glass still work.
+- OpenBao or ESO down: the Secrets already written stay (`deletionPolicy: Retain`).
+- Cluster rebuild: OpenBao comes up configured but empty, `homebox-secrets` is not ready and
+  Homebox waits, until the snapshot is restored.
+
+## Sealed files
+
+Four files, all created by the owner. Three Secrets live in `openbao`, one in `keycloak`.
+
+| File | Secret | Key |
+|---|---|---|
+| `openbao/openbao/app/unseal-sealed.yml` | `openbao-unseal` | `unseal-1.key`: 64 hex characters (32 bytes) |
+| `openbao/openbao/app/breakglass-sealed.yml` | `openbao-breakglass` | `password`: at most 72 bytes (bcrypt) |
+| `openbao/openbao/app/oidc-sealed.yml` | `openbao-oidc` | `client-secret` |
+| `keycloak/clients/app/openbao-client-sealed.yml` | `openbao-client-secret` | `secret`: the same value as `client-secret` |
+
+No value may end in a newline. From the repo root, in bash:
+
+```bash
+d=$(mktemp -d /dev/shm/bao.XXXXXX)      # memory only
+for f in unseal-1.key password client-secret; do openssl rand -hex 32 | tr -d '\n' > "$d/$f"; done
+wc -c "$d"/*                            # 64 each
+
+seal() { mise exec -- kubeseal --cert kubernetes/flux/pub-cert.pem --format yaml; }
+k() { mise exec -- kubectl create secret generic "$@" --dry-run=client -o yaml; }
+app=kubernetes/apps/openbao/openbao/app
+clients=kubernetes/apps/keycloak/clients/app
+
+k openbao-unseal        -n openbao  --from-file="$d/unseal-1.key"         | seal > $app/unseal-sealed.yml
+k openbao-breakglass    -n openbao  --from-file="$d/password"             | seal > $app/breakglass-sealed.yml
+k openbao-oidc          -n openbao  --from-file="$d/client-secret"        | seal > $app/oidc-sealed.yml
+k openbao-client-secret -n keycloak --from-file=secret="$d/client-secret" \
+  | mise exec -- kubectl label --local -f - operator.keycloak.org/kind=KeycloakOIDCClient --dry-run=client -o yaml \
+  | seal > $clients/openbao-client-sealed.yml
+```
+
+Copy `unseal-1.key` and `password` from `$d` into the off-rack password manager, then
+`shred -u "$d"/* && rmdir "$d"`.
+
+Changing `openbao-breakglass` or `openbao-oidc` later does not change OpenBao, which read
+them once. Change the value in OpenBao as well.
+
+## First login
+
+The image has no shell. The CLI in the pod keeps its token in the pod until it restarts or
+the token is revoked.
+
+```bash
+bao() { mise exec -- kubectl exec -i -n openbao openbao-0 -c openbao -- bao "$@"; }
+mise exec -- kubectl exec -it -n openbao openbao-0 -c openbao -- \
+  bao login -no-print -method=userpass username=breakglass
+```
+
+1. `bao operator raft list-peers`: three voters, one leader.
+2. Create the recovery keys, next section.
+3. `bao read auth/oidc/config`. "No value found" means Keycloak did not know the client yet
+   during self-initialization. Repeat the request:
+   ```bash
+   bao write auth/oidc/config oidc_discovery_url="https://sso.<domain>/realms/homelab" \
+     oidc_client_id=openbao oidc_client_secret=@/openbao/oidc/client-secret default_role=admin
+   ```
+4. Copy Homebox's pepper in without showing it. It must be the same value: a new one
+   invalidates every Homebox API key.
+   ```bash
+   mise exec -- kubectl get secret -n homebox homebox-secret -o jsonpath='{.data.HBOX_AUTH_API_KEY_PEPPER}' \
+     | base64 -d | bao kv put -mount=kv homebox/app HBOX_AUTH_API_KEY_PEPPER=-
+   ```
+5. `bao token revoke -self`.
+6. Log in at `https://openbao.<domain>` with method OIDC, role `admin` or empty.
+
+Without the CLI, break-glass also works in a browser:
+`kubectl port-forward -n openbao pod/openbao-0 8300`, then `http://localhost:8300/ui`,
+method Username.
+
+## Recovery keys
+
+Self-initialization creates none. They are needed to make a new root token when both the
+Keycloak login and break-glass are lost. They do not unseal anything; the static key does.
+
+```bash
+bao operator rotate-keys -init -target=recovery -key-shares=1 -key-threshold=1
+```
+
+It prints the key once. Store it off the rack, next to the unseal key.
+
+## Adding an app
+
+Only after the restore test has passed, and only for a secret that is not in the list under
+"No circular dependency".
+
+1. Store the value: `bao kv put -mount=kv <namespace>/<app> KEY=-`, value on stdin.
+2. Allow the path: add it to `policy-eso` in `init.hcl` **and** live with
+   `bao policy write external-secrets -`.
+3. Allow the namespace: `conditions` in `external-secrets/store/clustersecretstore.yml`.
+4. Add an `ExternalSecret` with a **new** target name, in its own Kustomization with
+   `wait: true` that the app depends on. Copy Homebox's.
+5. Keep the SealedSecret until the app has run on the new Secret for a while.
+
+## Rollback
+
+1. Homebox: in `kubernetes/apps/homebox/homebox/ks.yml`, remove the `patches` block and the
+   `homebox-secrets` line under `dependsOn`. It returns to `homebox-secret`, which the
+   SealedSecret still maintains with the same value.
+2. Once Homebox runs on that, remove the `homebox-secrets` Kustomization. Its ExternalSecret
+   has to go while ESO still runs, because ESO clears its finalizer.
+3. Then remove `kubernetes/apps/external-secrets/` and `kubernetes/apps/openbao/`, the
+   Keycloak client and its `entitlements.conf` block, and the monitoring entries.
+4. The `openbao` namespace and its PVCs stay on purpose (`prune: disabled`). Delete them by
+   hand when nothing in them is needed; deleting the PVCs deletes the data.
+
+## Rules
+
+- **Name ExternalSecret files `externalsecrets.yml`.** `externalsecret.yml` matches the
+  `*secret.yml` gitignore pattern and is left out of the commit without a warning.
+- **Two controllers never own one Secret.** An ExternalSecret gets its own target name; it
+  must not write to a name a SealedSecret manages.
+- **Use the `-distroless` image.** The Alpine and UBI variants carried Critical CVEs, which
+  fail the image-scan gate. It has no shell, so the HelmRelease replaces the chart's
+  `/bin/sh` start command.
+- **Scan ESO's image by hand when bumping its chart.** The CI image gate reads images from
+  the diff, and ESO's is a chart default that never appears there.
+- **Change the unseal key with `previous_key_id`/`previous_key`, never by replacing it.** Add
+  `unseal-2`, keep `unseal-1` as the previous key until every pod has restarted. Untested here. Keep every old key as long
+  as snapshots made with it exist (12 months), or those cannot be restored.
+- **Snapshots need `/tmp` writable.** With a read-only root and no `tmp` volume a restore
+  fails halfway through the procedure, not at deploy time.
+
+## Residual risks
+
+- **Anyone with the Sealed Secrets key and OpenBao's data can read everything.** The unseal
+  key is in public git, encrypted only with that key; the data is in the Raft volumes and in
+  the Filen snapshots. The gain over Sealed Secrets is access control, an audit log and
+  rotation without a commit, not protection from the loss of that key.
+- **ESO can read and write every Secret in the cluster** (the chart's ClusterRole). Limiting
+  it to namespaces means one ESO per namespace.
+- **The shared restic and rclone credentials are now in one more namespace**, `openbao`.
+- **`admin` is all-powerful**, and both the Keycloak login and break-glass get it.
+- **Cluster admins can read any value** through the Secrets ESO writes or `kubectl exec`.
+
+## Verify
+
+```bash
+mise exec -- kubectl get pods -n openbao -o wide
+mise exec -- kubectl get clustersecretstore openbao
+mise exec -- kubectl get externalsecret -A
+curl -s https://openbao.<domain>/v1/sys/health
+```

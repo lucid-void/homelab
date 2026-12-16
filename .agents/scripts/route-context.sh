@@ -91,6 +91,8 @@ case "$P" in
   kubernetes/apps/homebox/*)             emit design/decisions/homebox.md ;;&
   kubernetes/apps/obsidian/*)            emit design/decisions/obsidian-livesync.md ;;&
   kubernetes/apps/changedetection/*)     emit design/decisions/changedetection.md ;;&
+  kubernetes/apps/openbao/*|kubernetes/apps/external-secrets/*|kubernetes/apps/homebox/homebox/secrets/*|kubernetes/apps/keycloak/clients/app/openbao.yml)
+                                          emit design/decisions/openbao.md ;;&
 
   # --- keycloak: the OIDC clients path also governs Proxmox, which is bare metal ---
   kubernetes/apps/keycloak/*)            emit design/decisions/keycloak.md ;;&

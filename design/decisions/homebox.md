@@ -13,8 +13,10 @@ change.
 
 `v0.26.x` adds a mandatory API-key pepper — the app panics on startup
 (`auth.api_key_pepper must be set to at least 32 bytes`) unless
-`HBOX_AUTH_API_KEY_PEPPER` (≥32 bytes) is set. It is provided via the `homebox-secret`
-SealedSecret and wired into the app env with `secretKeyRef`. Without it, every rollout
+`HBOX_AUTH_API_KEY_PEPPER` (≥32 bytes) is set. It comes from OpenBao (the pilot,
+`openbao.md`): ESO writes `homebox-openbao`, and a patch in `homebox/ks.yml` points the app's
+`secretKeyRef` at it. The `homebox-secret` SealedSecret holds the same value as the rollback
+copy; don't delete it. Without it, every rollout
 times out (pod never Ready) and Flux rolls back, leaving the HelmRelease stalled.
 
 ## Rules

@@ -11,6 +11,7 @@ One job: get back from a failure or data loss. Tools and conventions: [CONTEXT.m
 - [Recreate all control planes (full cluster wipe)](#recreate-all-control-planes-full-cluster-wipe)
 - [Restore etcd from a snapshot](#restore-etcd-from-a-snapshot)
 - [Restore an application backup from a given date](#restore-an-application-backup-from-a-given-date)
+- [Restore OpenBao from a snapshot](#restore-openbao-from-a-snapshot)
 - [Disaster recovery: rebuild application data from Filen](#disaster-recovery-rebuild-application-data-from-filen)
 - [The Synology is lost](#the-synology-is-lost)
 - [The restore drill failed](#the-restore-drill-failed)
@@ -277,6 +278,55 @@ a single file to stdout — handy for piping a `.pgdump` straight into `pg_resto
 > that wrote them; a different value reads as an empty database. Restore into
 > `/opt/couchdb/data` with couchdb scaled to 0, then scale back up.
 
+## Restore OpenBao from a snapshot
+
+> Tested 2026-12-16 in Docker only: the backup job's snapshot went into a new three-node
+> cluster with the same unseal key. Not yet run on the cluster (`design/TODO.md`).
+
+A restore replaces everything in OpenBao: secrets, policies, logins, recovery keys. It needs
+the unseal key the snapshot was made with. Apps keep running on the Secrets they have.
+
+1. **Fetch the snapshot.** It is encrypted with the unseal key, so a file on disk is safe as
+   long as that key is. Take the image tag from the backup CronJobs.
+   ```bash
+   kubectl run restic-restore -n openbao --restart=Never --image=ghcr.io/lucid-void/backup-tools:<tag> \
+     --overrides='{"spec":{"securityContext":{"runAsUser":65534,"fsGroup":65534},
+       "containers":[{"name":"r","image":"ghcr.io/lucid-void/backup-tools:<tag>","command":["sleep","3600"],
+       "envFrom":[{"secretRef":{"name":"restic-secret"}}],
+       "env":[{"name":"RESTIC_REPOSITORY","value":"rclone:filen:backups/restic/openbao-backup"},
+              {"name":"RCLONE_CONFIG","value":"/rclone-config/rclone.conf"},{"name":"HOME","value":"/tmp"}],
+       "volumeMounts":[{"name":"rc","mountPath":"/rclone-config","readOnly":true}]}],
+       "volumes":[{"name":"rc","secret":{"secretName":"rclone-secret","defaultMode":288}}]}}'
+   kubectl exec -n openbao restic-restore -- restic snapshots --no-lock
+   kubectl exec -n openbao restic-restore -- restic dump --no-lock latest /work/openbao.snap > openbao.snap
+   kubectl delete pod -n openbao restic-restore
+   ```
+   The `RESTIC_REPOSITORY` override matters: the shared secret points at the Minecraft repo.
+2. **Only if OpenBao is broken or must be rebuilt: wipe it.** This deletes all data in it, so
+   check `openbao.snap` is there and not empty first. A healthy cluster skips this step.
+   ```bash
+   kubectl scale statefulset openbao -n openbao --replicas=0
+   kubectl wait --for=delete pod/openbao-0 pod/openbao-1 pod/openbao-2 -n openbao --timeout=120s
+   kubectl delete pvc -n openbao data-openbao-0 data-openbao-1 data-openbao-2
+   kubectl scale statefulset openbao -n openbao --replicas=3
+   ```
+   All three, always: a pod that keeps its old disk comes up as a second, old cluster.
+3. **Log in with break-glass and restore.** The password is the current one, from
+   `openbao-breakglass`.
+   ```bash
+   kubectl exec -it -n openbao openbao-0 -c openbao -- bao login -no-print -method=userpass username=breakglass
+   kubectl exec -i -n openbao openbao-0 -c openbao -- bao operator raft snapshot restore /dev/stdin < openbao.snap
+   ```
+   No `-force`. If it asks for one, the unseal key is not the snapshot's.
+4. **Log in again and check.** The old token is gone, and the password is now the one from
+   the time of the snapshot.
+   ```bash
+   kubectl exec -n openbao openbao-0 -c openbao -- bao operator raft list-peers
+   kubectl exec -n openbao openbao-0 -c openbao -- bao kv metadata get -mount=kv homebox/app
+   kubectl get externalsecret -A
+   shred -u openbao.snap
+   ```
+
 ## Disaster recovery: rebuild application data from Filen
 
 > **Untested.** Written 2026-12-10 from the repo state. It strings existing procedures
@@ -311,6 +361,8 @@ from GitHub.
 3. **Gitea first**, so Flux can move off GitHub. Restore `gitea-backup` (`/db/gitea.pgdump`
    plus `/data`; steps 4 and 5 below show how), then follow "Gitea restored from backup"
    and switch Flux back.
+   Then OpenBao ("Restore OpenBao from a snapshot"): Homebox doesn't deploy until its value
+   is back.
 4. **Re-seed Postgres, one database at a time, with its app scaled to 0.** Sources:
    - `postgres-backup` → `/db/<db>.pgdump` for every name in
      `kubernetes/apps/postgres/backup/app/databases.yml`;

@@ -4,17 +4,20 @@
 
 ## Overview
 
-Two secret systems coexist, plus one substitution mechanism built on the first:
+Two secret systems coexist, plus one substitution mechanism built on the first and a pilot of a third:
 
 | System | Scope | Stored in git? | Use case |
 |---|---|---|---|
 | **Sealed Secrets** | Kubernetes app secrets | Yes (encrypted) | All application secrets in `kubernetes/apps/` |
 | **SOPS + age** | Talos, OpenTofu and Packer secrets | Yes (encrypted) | `kubernetes/talos/talsecret.sops.yaml`, `kubernetes/talos/talenv.sops.yaml`, `infra/terraform/secrets.sops.tfvars`, `infra/packer/credentials.sops.pkr.hcl` |
+| **OpenBao + ESO** (pilot) | One value: Homebox's API-key pepper | No, only the `ExternalSecret` that points at it | `kubernetes/apps/homebox/homebox/secrets/`; see `design/decisions/openbao.md` |
 | **Flux `substituteFrom`** | The Cloudflare API token | Placeholder only | Two raw `Secret` manifests filled from the sealed `cluster-secrets` — see below |
 
 SOPS is **not** used for Kubernetes application secrets — only for Talos, OpenTofu and
 Packer (rules in `.sops.yaml`, wired up in the `justfile`). All k8s app secrets are
-SealedSecrets.
+SealedSecrets, except the OpenBao pilot's one value. **Seal a new secret as usual; don't put
+it in OpenBao** until the pilot's restore test has passed. OpenBao's own unseal key,
+break-glass password and OIDC secret stay sealed for good.
 
 ---
 
@@ -357,3 +360,4 @@ and the Packer credentials (`infra/packer/credentials.sops.pkr.hcl`); the `justf
 recipes decrypt them on the fly.
 
 The SOPS age key is the root of the trust chain: age key → decrypt sealed-secrets backup → restore cluster.
+OpenBao hangs off the same chain: sealed-secrets key → unseal key → everything in OpenBao.

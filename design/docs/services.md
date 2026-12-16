@@ -21,6 +21,9 @@ Every service is reachable only on the internal network or via Netbird VPN.
 | Cilium | kube-system | HelmRelease | — | — | CNI, Gateway API controller, kube-proxy replacement |
 | Gateway API CRDs | kube-system | Kustomization (git) | — | — | v1.6.1 experimental channel; installs HTTPRoute, GRPCRoute, TCPRoute (v1), etc. |
 | Sealed Secrets | kube-system | HelmRelease | — | — | Controller name `sealed-secrets-controller`; key rotation disabled |
+| OpenBao | openbao | HelmRelease | `openbao.<domain>` | Keycloak OIDC (client `openbao`, gate `admin`); break-glass only from inside a pod | Pilot secrets store; 3 replicas, Raft on `openebs-hostpath`. See `design/decisions/openbao.md` |
+| openbao-backup | openbao | CronJob | — | — | Daily 00:30; Raft snapshot over the API; restic → rclone-filen |
+| External Secrets Operator | external-secrets | HelmRelease | — | — | Copies OpenBao values into Secrets; `ClusterSecretStore` `openbao`, limited to the `homebox` namespace |
 | Reflector | kube-system | HelmRelease | — | — | Mirrors Secrets/ConfigMaps across namespaces |
 | flux-operator | flux-system | HelmRelease | — | — | Installs Flux from the `FluxInstance` `flux`; see `design/decisions/flux.md` |
 | flux-web | flux-system | HelmRelease (flux-operator chart, `web.serverOnly`) | `flux.<domain>` (HTTPRoute) | Keycloak OIDC, client `flux`; `user` → `flux-web-viewer` (no Secrets), `admin` → `flux-web-admin` | Flux Web UI; its own Kustomization so it cannot block the operator |
@@ -177,6 +180,7 @@ the `KeycloakOIDCClient`'s `metadata.name`.
 | CrossWatch | `https://crosswatch.<domain>/api/app-auth/oidc/callback` | Keycloak OIDC, admin-only: gated on the `admin` client role. Path read from `api/authOidcAPI.py` in the running image (`_callback_url`); the app never shows it in its UI. Issuer is `https://sso.<domain>/realms/homelab` |
 | Proxmox VE | `https://pve.<domain>:8006` (+ `:443`) | Bare-metal host (172.16.20.3), not in-cluster. Redirect = web UI base URL (no path); `client_secret_basic`. Creds in `auth/proxmox-oidc-secret`, copied into the Proxmox `keycloak` realm manually (`pveum`, username claim `username` → `<user>@keycloak`). Not the default realm, so a Keycloak outage cannot lock the hypervisor out. See `design/runbook/operations.md`. |
 | Open WebUI | `https://chat.<domain>/oauth/oidc/callback` | `client_secret_post`, pinned client-side via `OAUTH_TOKEN_ENDPOINT_AUTH_METHOD`. **`ENABLE_OAUTH_SIGNUP` defaults to `false`** — without it the button renders and the first login fails with no account to create. **`OAUTH_MERGE_ACCOUNTS_BY_EMAIL` also defaults to `false`**, so a pre-existing account with the same email is orphaned rather than linked |
+| OpenBao | `https://openbao.<domain>/ui/vault/auth/oidc/oidc/callback` | The second `oidc` is the auth mount's name. `http://localhost:8250/oidc/callback` is for `bao login` on a workstation |
 | Reactive Resume | `https://cv.<domain>/api/auth/callback/custom` | `custom` is the app's fixed id for its generic OAuth provider, not the client id |
 | Grafana | `https://grafana.<domain>/login/generic_oauth` | Role from `role_attribute_path` over `grafana_roles`. **`oauth_allow_insecure_email_lookup` defaults false**, so Grafana matches only on `sub` — a pre-existing user with the same email collides instead of linking |
 

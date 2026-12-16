@@ -63,6 +63,7 @@ large file whole.
 - Postgres, CNPG, DB passwords, Reflector: cnpg.md
 - PVCs, storage classes, NFS, Synology shares, `extraMounts`: design/docs/storage.md
 - Sealed Secrets, OIDC bootstrap secrets: design/docs/secrets.md
+- OpenBao, External Secrets Operator, `ExternalSecret`, unseal key, break-glass: openbao.md
 - HelmRelease values, app-template, Reloader: helm-charts.md
 - restic, rclone offsite copies, etcd snapshots, backup schedules, the weekly restore drill: backups.md
 - VictoriaMetrics, Grafana, VMRule alert rules, workload sizing, Gatus, coverage-audit: monitoring.md
