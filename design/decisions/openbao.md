@@ -26,6 +26,9 @@ openbao-unseal (SealedSecret) ──unseals──> OpenBao ──ESO──> Secr
 - **Listeners**: 8200 with TLS from a private cert-manager CA (ESO, Raft, backup) and 8300
   plain HTTP for the Gateway only. Cilium checks a backend certificate only against a CA in
   a ConfigMap, and cert-manager writes Secrets. WireGuard encrypts that hop between nodes.
+- **Network policy** (`openbao/app/networkpolicy.yml`): 8300 only from the Gateway's
+  `ingress` identity; 8200 only from the replicas, ESO, `openbao-backup` and the node (probes);
+  8201 only between replicas. Everything else inbound is dropped.
 - **Backup**: `openbao-backup`, daily 00:30, a Raft snapshot over the API → restic → Filen.
 
 ## Bootstrap
@@ -190,6 +193,8 @@ Only after the restore test has passed, and only for a secret that is not in the
   on, and `deletionPolicy: Retain` does not stop that (checked 2026-12-16). The price: a
   Secret deleted by hand returns at the next refresh, not at once, and an unused one has to
   be cleaned up by hand.
+- **A new client of OpenBao needs a rule in `networkpolicy.yml`**, or it times out. That
+  includes a renamed ESO release or backup job: both are matched by `app.kubernetes.io/name`.
 - **Use the `-distroless` image.** The Alpine and UBI variants carried Critical CVEs, which
   fail the image-scan gate. It has no shell, so the HelmRelease replaces the chart's
   `/bin/sh` start command.
@@ -211,6 +216,8 @@ Only after the restore test has passed, and only for a secret that is not in the
   it to namespaces means one ESO per namespace.
 - **The shared restic and rclone credentials are now in one more namespace**, `openbao`.
 - **`admin` is all-powerful**, and both the Keycloak login and break-glass get it.
+- **Node-level access bypasses the network policy**: Cilium always admits a pod's own node, so
+  a host-network pod there can reach 8300.
 - **Cluster admins can read any value** through the Secrets ESO writes or `kubectl exec`.
 
 ## Verify

@@ -19,6 +19,10 @@ spec:
       backoffLimit: 0
       ttlSecondsAfterFinished: 86400
       template:
+        metadata:
+          labels:
+            # OpenBao's network policy admits the job by this label.
+            app.kubernetes.io/name: openbao-backup
         spec:
           serviceAccountName: openbao-backup
           automountServiceAccountToken: false

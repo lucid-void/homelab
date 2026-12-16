@@ -205,8 +205,8 @@ topic rather than reading it whole; owner-only items are at the top.
   reaches no one. Pick a secondary channel (SMTP sidecar, a separate webhook, an
   Alertmanager receiver that bypasses Gotify). The stuck-`Certificate` half is done:
   `cert-manager-monitoring` (`design/decisions/monitoring.md`).
-- Per-namespace NetworkPolicies — zero `CiliumNetworkPolicy` objects exist cluster-wide,
-  so effectively all pods can reach all other pods. Hubble UI is now deployed
+- Per-namespace NetworkPolicies — only `restore-drill`, `gitea-runner`, `hermes` and
+  `openbao` have a `CiliumNetworkPolicy`, so most pods can reach each other. Hubble UI is now deployed
   (`hubble-relay`, `hubble-ui` in `kube-system`), which was the prerequisite for
   deriving default-deny rules from observed traffic rather than guesswork — start with
   `postgres` (cleartext intra-cluster Postgres + any pod RCE = full DB access).
