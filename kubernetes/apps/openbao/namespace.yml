@@ -1,0 +1,9 @@
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: openbao
+  labels:
+    # Deleting the namespace deletes the Raft volumes, and `openebs-hostpath` reclaims
+    # them at once. Reverting the PR must not destroy the secret store.
+    kustomize.toolkit.fluxcd.io/prune: disabled

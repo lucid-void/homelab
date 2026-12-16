@@ -1,0 +1,217 @@
+---
+# One-time self-initialization. OpenBao runs it once, on empty storage, then revokes the
+# root token. Editing it later changes nothing on a running cluster.
+#
+# It is NOT part of the main config on purpose: OpenBao joins Raft in the background and
+# self-initializes at once, so every replica that carries these blocks on an empty disk
+# starts a cluster of its own. `select.sh` hands them to openbao-0 only, and only when no
+# other replica exists. See design/decisions/openbao.md, "Bootstrap".
+#
+# Flux substitutes this path: write shell variables as $VAR, never with braces.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: openbao-bootstrap
+  namespace: openbao
+data:
+  select.sh: |
+    #!/bin/sh
+    # Copies init.hcl into the config directory only for the very first node.
+    set -eu
+    out=/bootstrap-out
+    domain="openbao-internal.$POD_NAMESPACE.svc.cluster.local"
+    rm -f "$out/init.hcl"
+
+    if [ -e /openbao/data/vault.db ]; then
+      echo "storage exists: nothing to initialize"
+      exit 0
+    fi
+    if [ "$POD_NAME" != "openbao-0" ]; then
+      echo "empty storage on $POD_NAME: will join the existing cluster"
+      exit 0
+    fi
+
+    # Our own record proves that DNS answers and that the headless Service is filled.
+    # Without it, a DNS outage would look like "no other replica" and split the cluster.
+    tries=0
+    until nslookup "$POD_NAME.$domain" >/dev/null 2>&1; do
+      tries=$((tries + 1))
+      if [ "$tries" -ge 60 ]; then
+        echo "cannot resolve $POD_NAME.$domain: refusing to decide"
+        exit 1
+      fi
+      sleep 5
+    done
+
+    for peer in openbao-1 openbao-2; do
+      if nslookup "$peer.$domain" >/dev/null 2>&1; then
+        echo "$peer exists: will join it, not initialize"
+        exit 0
+      fi
+    done
+    echo "first node of a new cluster: enabling self-initialization"
+    cp /bootstrap/init.hcl "$out/init.hcl"
+  init.hcl: |
+    initialize "secrets" {
+      request "mount-kv" {
+        operation = "update"
+        path      = "sys/mounts/kv"
+        data = {
+          type        = "kv"
+          description = "Application secrets, one path per namespace"
+          options     = { version = "2" }
+        }
+      }
+    }
+
+    initialize "policies" {
+      request "policy-admin" {
+        operation = "update"
+        path      = "sys/policies/acl/admin"
+        data = {
+          policy = <<EOT
+    path "*" {
+      capabilities = ["create", "read", "update", "patch", "delete", "list", "sudo"]
+    }
+    EOT
+        }
+      }
+      request "policy-eso" {
+        operation = "update"
+        path      = "sys/policies/acl/external-secrets"
+        data = {
+          policy = <<EOT
+    path "kv/data/homebox/*" {
+      capabilities = ["read"]
+    }
+    EOT
+        }
+      }
+      request "policy-snapshot" {
+        operation = "update"
+        path      = "sys/policies/acl/raft-snapshot"
+        data = {
+          policy = <<EOT
+    path "sys/storage/raft/snapshot" {
+      capabilities = ["read"]
+    }
+    EOT
+        }
+      }
+    }
+
+    initialize "kubernetes" {
+      request "enable-kubernetes" {
+        operation = "update"
+        path      = "sys/auth/kubernetes"
+        data      = { type = "kubernetes" }
+      }
+      # No reviewer token: OpenBao re-reads its own pod's service account token.
+      request "configure-kubernetes" {
+        operation = "update"
+        path      = "auth/kubernetes/config"
+        data      = { kubernetes_host = "https://kubernetes.default.svc" }
+      }
+      request "role-eso" {
+        operation = "update"
+        path      = "auth/kubernetes/role/external-secrets"
+        data = {
+          bound_service_account_names      = ["openbao-reader"]
+          bound_service_account_namespaces = ["external-secrets"]
+          audience                         = "openbao"
+          token_policies                   = ["external-secrets"]
+          token_ttl                        = "10m"
+          token_max_ttl                    = "1h"
+        }
+      }
+      request "role-snapshot" {
+        operation = "update"
+        path      = "auth/kubernetes/role/raft-snapshot"
+        data = {
+          bound_service_account_names      = ["openbao-backup"]
+          bound_service_account_namespaces = ["openbao"]
+          audience                         = "openbao"
+          token_policies                   = ["raft-snapshot"]
+          token_ttl                        = "10m"
+          token_max_ttl                    = "10m"
+        }
+      }
+    }
+
+    # Break-glass. Only accepted from inside an OpenBao pod (kubectl exec or port-forward),
+    # so the password alone is useless from the LAN or through the Gateway. Lockout is off:
+    # otherwise anyone who can reach the login page could keep this account locked.
+    initialize "breakglass" {
+      request "enable-userpass" {
+        operation = "update"
+        path      = "sys/auth/userpass"
+        data      = { type = "userpass" }
+      }
+      request "disable-lockout" {
+        operation = "update"
+        path      = "sys/auth/userpass/tune"
+        data      = { user_lockout_config = { lockout_disable = true } }
+      }
+      request "create-breakglass" {
+        operation = "update"
+        path      = "auth/userpass/users/breakglass"
+        data = {
+          password = {
+            eval_source = "file"
+            eval_type   = "string"
+            path        = "/openbao/breakglass/password"
+          }
+          token_policies    = ["admin"]
+          token_bound_cidrs = ["127.0.0.1/32", "::1/128"]
+          token_ttl         = "1h"
+          token_max_ttl     = "4h"
+        }
+      }
+    }
+
+    # Keycloak login, last. Writing the config contacts Keycloak, and a failed request
+    # aborts self-initialization for good, so this one may fail: the owner then repeats it
+    # from a break-glass session (design/decisions/openbao.md).
+    initialize "keycloak" {
+      request "enable-oidc" {
+        operation = "update"
+        path      = "sys/auth/oidc"
+        data = {
+          type   = "oidc"
+          config = { listing_visibility = "unauth" }
+        }
+      }
+      request "role-oidc-admin" {
+        operation = "update"
+        path      = "auth/oidc/role/admin"
+        data = {
+          role_type    = "oidc"
+          user_claim   = "sub"
+          oidc_scopes  = ["profile", "email"]
+          bound_claims = { openbao_roles = ["admin"] }
+          claim_mappings = { preferred_username = "username" }
+          allowed_redirect_uris = [
+            "https://openbao.${CLUSTER_DOMAIN}/ui/vault/auth/oidc/oidc/callback",
+            "http://localhost:8250/oidc/callback",
+          ]
+          token_policies = ["admin"]
+          token_ttl      = "1h"
+          token_max_ttl  = "8h"
+        }
+      }
+      request "configure-oidc" {
+        operation     = "update"
+        path          = "auth/oidc/config"
+        allow_failure = true
+        data = {
+          oidc_discovery_url = "https://sso.${CLUSTER_DOMAIN}/realms/homelab"
+          oidc_client_id     = "openbao"
+          oidc_client_secret = {
+            eval_source = "file"
+            eval_type   = "string"
+            path        = "/openbao/oidc/client-secret"
+          }
+          default_role = "admin"
+        }
+      }
+    }

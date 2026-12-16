@@ -1,0 +1,237 @@
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: openbao
+  namespace: openbao
+spec:
+  interval: 30m
+  timeout: 10m
+  chart:
+    spec:
+      chart: openbao
+      version: "0.30.8"
+      sourceRef:
+        kind: HelmRepository
+        name: openbao
+        namespace: flux-system
+  # Retry in place. The repo's usual `remediation` uninstalls a failed first install,
+  # which here only hides a half-initialized store behind a fresh-looking one.
+  install:
+    strategy:
+      name: RetryOnFailure
+      retryInterval: 5m
+  upgrade:
+    strategy:
+      name: RetryOnFailure
+      retryInterval: 5m
+  # The chart always starts OpenBao through /bin/sh, and the distroless image has none.
+  # It is distroless because the Alpine and UBI images carry Critical CVEs, which fail the
+  # image-scan gate. What the chart's shell did is covered by its BAO_* variables.
+  postRenderers:
+    - kustomize:
+        patches:
+          - target:
+              kind: StatefulSet
+              name: openbao
+            patch: |
+              - op: replace
+                path: /spec/template/spec/containers/0/command
+                value: ["/usr/bin/bao", "server"]
+              - op: replace
+                path: /spec/template/spec/containers/0/args
+                value:
+                  - -config=/openbao/config/extraconfig-from-values.hcl
+                  - -config=/openbao/bootstrap
+              - op: replace
+                path: /spec/template/spec/containers/0/lifecycle
+                value:
+                  preStop:
+                    sleep:
+                      seconds: 5
+  values:
+    global:
+      tlsDisable: false
+    injector:
+      enabled: false
+    server:
+      image:
+        registry: docker.io
+        repository: openbao/openbao-distroless
+        tag: "2.7.3"
+      # One at a time, each waiting for the last to be unsealed. The chart's OnDelete
+      # would need someone to delete pods by hand after every upgrade.
+      updateStrategyType: RollingUpdate
+      # A config change rolls the pods.
+      configAnnotation: true
+      resources:
+        requests:
+          cpu: 50m
+          memory: 256Mi
+        limits:
+          memory: 512Mi
+      # 200 only once unsealed; standbys count as ready.
+      readinessProbe:
+        path: /v1/sys/health?standbyok=true
+        port: 8200
+      extraEnvironmentVars:
+        BAO_CACERT: /openbao/tls/ca.crt
+      statefulSet:
+        securityContext:
+          pod:
+            runAsNonRoot: true
+            runAsUser: 65532
+            runAsGroup: 65532
+            fsGroup: 65532
+            seccompProfile:
+              type: RuntimeDefault
+          container:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+      volumes:
+        - name: tls
+          secret:
+            secretName: openbao-tls
+            defaultMode: 0440
+        - name: unseal
+          secret:
+            secretName: openbao-unseal
+            defaultMode: 0440
+        - name: breakglass
+          secret:
+            secretName: openbao-breakglass
+            defaultMode: 0440
+        - name: oidc
+          secret:
+            secretName: openbao-oidc
+            defaultMode: 0440
+        - name: bootstrap-src
+          configMap:
+            name: openbao-bootstrap
+        - name: bootstrap
+          emptyDir: {}
+        # A snapshot restore unpacks here; with a read-only root it fails without it.
+        - name: tmp
+          emptyDir: {}
+      volumeMounts:
+        - name: tls
+          mountPath: /openbao/tls
+          readOnly: true
+        - name: unseal
+          mountPath: /openbao/unseal
+          readOnly: true
+        - name: breakglass
+          mountPath: /openbao/breakglass
+          readOnly: true
+        - name: oidc
+          mountPath: /openbao/oidc
+          readOnly: true
+        - name: bootstrap
+          mountPath: /openbao/bootstrap
+          readOnly: true
+        - name: tmp
+          mountPath: /tmp
+      extraInitContainers:
+        # Needs a shell and nslookup, nothing else. rclone's image is used because the
+        # backup job already pulls it and it passes the image-scan gate.
+        - name: bootstrap-select
+          image: docker.io/rclone/rclone:1.76.1
+          command: ["/bin/sh", "/bootstrap/select.sh"]
+          env:
+            - name: POD_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            - name: POD_NAMESPACE
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.namespace
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              memory: 64Mi
+          volumeMounts:
+            - name: bootstrap-src
+              mountPath: /bootstrap
+              readOnly: true
+            - name: bootstrap
+              mountPath: /bootstrap-out
+            - name: data
+              mountPath: /openbao/data
+              readOnly: true
+      dataStorage:
+        size: 2Gi
+        storageClass: openebs-hostpath
+      service:
+        # The Gateway's listener, see the config below.
+        extraPorts:
+          - name: http-gateway
+            port: 8300
+            targetPort: 8300
+      ha:
+        enabled: true
+        replicas: 3
+        # BAO_K8S_POD_NAME is the pod-name variable the chart defines before this one.
+        # The certificate covers this name; the chart's default is the pod IP.
+        apiAddr: "https://$(BAO_K8S_POD_NAME).openbao-internal:8200"
+        raft:
+          enabled: true
+          setNodeId: true
+          config: |
+            ui = true
+
+            listener "tcp" {
+              address         = "[::]:8200"
+              cluster_address = "[::]:8201"
+              tls_cert_file   = "/openbao/tls/tls.crt"
+              tls_key_file    = "/openbao/tls/tls.key"
+              tls_auto_reload = true
+            }
+
+            # For the shared Gateway only, which ends the browser's TLS. Cilium can verify a
+            # backend only against a CA in a ConfigMap, and cert-manager writes Secrets.
+            # WireGuard encrypts this hop between nodes.
+            listener "tcp" {
+              address         = "[::]:8300"
+              cluster_address = "[::]:8301"
+              tls_disable     = true
+            }
+
+            storage "raft" {
+              path = "/openbao/data"
+              retry_join {
+                leader_api_addr     = "https://openbao-0.openbao-internal:8200"
+                leader_ca_cert_file = "/openbao/tls/ca.crt"
+              }
+              retry_join {
+                leader_api_addr     = "https://openbao-1.openbao-internal:8200"
+                leader_ca_cert_file = "/openbao/tls/ca.crt"
+              }
+              retry_join {
+                leader_api_addr     = "https://openbao-2.openbao-internal:8200"
+                leader_ca_cert_file = "/openbao/tls/ca.crt"
+              }
+            }
+
+            seal "static" {
+              current_key_id = "unseal-1"
+              current_key    = "file:///openbao/unseal/unseal-1.key"
+            }
+
+            service_registration "kubernetes" {}
+
+            # Secret values are HMACed in the audit log.
+            audit "file" "stdout" {
+              options {
+                file_path = "stdout"
+              }
+            }

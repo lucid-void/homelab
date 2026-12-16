@@ -8,9 +8,11 @@ resources:
   # - ./coredns.yml
   - ./democratic-csi.yml
   - ./external-dns.yml
+  - ./external-secrets.yml
   - ./jetstack.yml
   # - ./metrics-server.yml
   # - ./netdata.yml
+  - ./openbao.yml
   - ./openebs.yml
   # - ./postfinance.yml
   - ./prometheus-community.yml

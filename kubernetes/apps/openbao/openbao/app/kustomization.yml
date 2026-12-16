@@ -1,0 +1,12 @@
+---
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ./certificates.yml
+  - ./bootstrap-configmap.yml
+  # The three sealed files below are created by the owner, not by the PR that added this
+  # line. Until they exist the build fails on purpose. Commands: design/decisions/openbao.md.
+  - ./unseal-sealed.yml
+  - ./breakglass-sealed.yml
+  - ./oidc-sealed.yml
+  - ./helmrelease.yml
