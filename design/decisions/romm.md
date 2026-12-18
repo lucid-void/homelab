@@ -63,3 +63,11 @@ in `config.yml` (the `romm-configfile` ConfigMap) renames the file to add
   dry-run.
 - **`config.yml` is read-only** (ConfigMap). RomM's UI can no longer save exclusions or
   platform bindings; put them in the ConfigMap.
+- **Keep the Switch titledb import off** (`ENABLE_SCHEDULED_UPDATE_SWITCH_TITLEDB: "false"`,
+  no manual "Update Switch TitleDB" task). While its store
+  (`/romm/resources/metadata/switch_titledb.*.sqlite` on the romm-config PVC, since 5.5.0)
+  exists, the feed's `titledb` block is filled, and CyberFoil turns each entry into its
+  own row with no download URL: every game shows twice, once unselectable. Disabling the
+  schedule does not delete the store; remove the file by hand. Trade-off: Switch matching
+  loses the titledb name lookup from a title id; IGDB still matches by name, and existing
+  matches stay.
