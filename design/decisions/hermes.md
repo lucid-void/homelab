@@ -87,7 +87,12 @@ ones holding cluster power run no agent code:
   and CLAUDE.md are disabled, so every tool call still goes through Hermes and the
   sandbox. Both the CLI and the plugin are baked into `kubernetes/images/hermes-agent/`
   (pinned version, pinned plugin sha). The `config` initContainer copies the plugin into
-  `/opt/data/plugins` on every start. Auth is `CLAUDE_CODE_OAUTH_TOKEN` from
+  `/opt/data/plugins` on every start. Hermes's plugin auto-update (on by default since
+  v1.0.4, `plugins.auto_apply`) only moves git and catalog installs, ones with a row in
+  `/opt/data/plugins/.install-metadata.json`; this copy has neither a row nor a `.git`,
+  so Hermes lists it as a manual drop and never touches it. Installing the plugin from
+  the desktop app's Plugins tab would make it a catalog install that does auto-update.
+  Auth is `CLAUDE_CODE_OAUTH_TOKEN` from
   `hermes-claude-secret` (`seal-secrets.sh claude`). Plugin settings in `config.yaml`:
   `max_concurrent: 2` (about 250 MB per Claude Code process, sized into the 3Gi limit) and
   `extra_usage: stop` (never bill paid extra usage). Hermes has no per-channel default
