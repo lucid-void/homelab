@@ -15,14 +15,17 @@ spec:
   # Give Flux time to observe completion before TTL deletes the Job.
   # Idempotent (IF [NOT] EXISTS / ALTER ... UPDATE), so re-runs on reconcile are safe.
   ttlSecondsAfterFinished: 300
-  activeDeadlineSeconds: 600
+  # Long enough for a one-off REINDEX of clip_index + face_index after a VectorChord
+  # version change (see below); a run with nothing to update takes seconds.
+  activeDeadlineSeconds: 1800
   backoffLimit: 10
   template:
     spec:
       restartPolicy: OnFailure
       containers:
         - name: psql
-          image: ghcr.io/cloudnative-pg/postgresql:17.6-bookworm
+          # psql client only; keep its major equal to the cluster's.
+          image: ghcr.io/cloudnative-pg/postgresql:19.0-standard-bookworm
           command:
             - psql
             - -v
@@ -35,13 +38,44 @@ spec:
             - DROP SCHEMA IF EXISTS vectors CASCADE
             - -c
             - CREATE EXTENSION IF NOT EXISTS "vector"
-            # Immich v3 migrates embeddings from pgvector to VectorChord (vchord). vchord
-            # is built on pgvector, so ensure pgvector is current, then create vchord.
-            # Both are idempotent; ALTER ... UPDATE is a no-op when already at the latest.
+            # pg_upgrade and image bumps swap the .so files but leave each extension's
+            # SQL-level version where it was; ALTER ... UPDATE moves it to the image's
+            # default_version (no-op when already there). Immich's role is not superuser
+            # and vchord's control file requires one, so Immich cannot do this itself.
             - -c
             - ALTER EXTENSION "vector" UPDATE
+            # vchord: create it on a fresh DB; otherwise update it, and only when the
+            # version actually changed rebuild Immich's two vchordrq indexes, as Immich's
+            # docs require after a VectorChord upgrade. The version check keeps the
+            # REINDEX from rerunning every time Flux recreates this Job (TTL 300s).
+            # REINDEX takes an exclusive lock on the index: smart search and face
+            # matching block until it finishes.
             - -c
-            - CREATE EXTENSION IF NOT EXISTS vchord CASCADE
+            - |
+              DO $$
+              DECLARE
+                before text;
+                after text;
+                idx text;
+              BEGIN
+                SELECT extversion INTO before FROM pg_extension WHERE extname = 'vchord';
+                IF before IS NULL THEN
+                  CREATE EXTENSION vchord CASCADE;
+                  RETURN;
+                END IF;
+                ALTER EXTENSION vchord UPDATE;
+                SELECT extversion INTO after FROM pg_extension WHERE extname = 'vchord';
+                IF after IS DISTINCT FROM before THEN
+                  RAISE NOTICE 'vchord % -> %, reindexing vector indexes', before, after;
+                  FOREACH idx IN ARRAY ARRAY['clip_index', 'face_index'] LOOP
+                    IF to_regclass(idx) IS NOT NULL THEN
+                      EXECUTE format('REINDEX INDEX %I', idx);
+                      RAISE NOTICE 'reindexed %', idx;
+                    END IF;
+                  END LOOP;
+                END IF;
+              END
+              $$
             - -c
             - CREATE EXTENSION IF NOT EXISTS "uuid-ossp"
             - -c

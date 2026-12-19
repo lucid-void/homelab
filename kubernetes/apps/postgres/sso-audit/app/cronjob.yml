@@ -28,7 +28,7 @@ spec:
             runAsGroup: 65534
           containers:
             - name: audit
-              image: ghcr.io/lucid-void/backup-tools:v1.1.0
+              image: ghcr.io/lucid-void/backup-tools:v1.2.0
               command: ["/bin/bash", "/scripts/audit.sh"]
               env:
                 - name: PGHOST

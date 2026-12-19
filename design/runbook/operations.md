@@ -214,8 +214,10 @@ kubectl get pods -n flux-system
 
 ## Upgrade Postgres to a new major version (CNPG)
 
-> **Untested.** Written 2026-12-10 from CloudNativePG's "Postgres major version upgrades"
-> page and the repo state. Never rehearsed here. Correct it on first use.
+> **Not yet run on the cluster.** Written 2026-12-10 from CloudNativePG's "Postgres
+> major version upgrades" page. On 2026-12-19, `pg_upgrade --link` 17 → 19 and the
+> `immich-db-extensions` SQL were rehearsed locally in Docker, from the `v1.1.0` image
+> to `v2.0.0`; CNPG's own Job has not run here. Correct this on first use.
 
 The shared `postgres` cluster serves every app database at once (the `Database` CRs
 under `kubernetes/apps/*/database/`), so a major upgrade moves all of them together.
@@ -231,10 +233,12 @@ the new major, and the replica is re-cloned from it.
    in the new image.
 2. **Build the new image.** `kubernetes/images/postgres-cnpg-immich/Dockerfile` with
    `PG_MAJOR` raised, `PG_MINOR` set to the new major's current minor (the base tag is
-   `<major>.<minor>-bookworm`, so a stale minor 404s or pins an old build), and **the same
-   `PG_BASE_TAG`** — set all three in the workflow env too, and bump `IMAGE_VERSION`.
-   CNPG only upgrades between images on
-   the same OS distribution (`bookworm` → `bookworm`). Keep pgvector's `OPTFLAGS` as the
+   `<major>.<minor>-<PG_BASE_TAG>`, so a stale minor 404s or pins an old build), and the
+   **same Debian release** in `PG_BASE_TAG` — set all three in the workflow env too, and
+   bump `IMAGE_VERSION`. CNPG only upgrades between images on the same OS distribution
+   (`bookworm` → `bookworm`). The flavour may change: the legacy `17.6-bookworm` tags stop
+   at 18, so 19 uses `standard-bookworm`. VectorChord comes from `pgsty/vchord`; the
+   old `supervc-stack` repo has no 19 build. Keep pgvector's `OPTFLAGS` as the
    Dockerfile has it (`design/decisions/immich.md`; a `-march=native` build SIGILLs here).
 3. **Rehearse on a copy, never first on production.** The restore drill already boots
    the production image on restored dumps. Run the new image there by hand once, or
@@ -242,23 +246,30 @@ the new major, and the replica is re-cloned from it.
    its major. Unknown which of the two is less work; neither exists yet.
 4. On 17.0–17.5, `max_slot_wal_keep_size` must be `-1` (the default) or `pg_upgrade` fails.
    Move to 17.6+ first if the cluster sets it.
-   Check the data-checksum setting too: PostgreSQL 18's `initdb` enables checksums by
-   default, `pg_upgrade` needs old and new to match, and this cluster was initialised
-   on 17. Confirm in CNPG's major-upgrade docs how it handles that before the rehearsal.
+   Data checksums need no action: PostgreSQL 18+ `initdb` enables them by default and
+   `pg_upgrade` needs old and new to match, but CNPG (1.31, `tryAddDataChecksums` in
+   the upgrade command) reads the old setting from `pg_controldata` and passes the
+   matching `initdb` flag.
+5. **Move every `pg_dump`/`pg_restore` client in the same PR.** `pg_dump` refuses to
+   dump a newer server, so the backup CronJobs (`postgres-backup`, `immich-backup`,
+   `paperless-backup`, `gitea-backup`), `postgres-sso-audit` and the restore drills
+   need a `backup-tools` tag whose `postgresqlNN-client` is the new major, and the
+   `immich-db-extensions` Job's psql image moves too. Build that `backup-tools` tag
+   ahead, like the Postgres image.
 
 **Upgrade** (a quiet evening; expect tens of minutes down, unmeasured):
 
-5. Run `postgres-backup`, `immich-backup`, `paperless-backup` and `gitea-backup` by hand
+6. Run `postgres-backup`, `immich-backup`, `paperless-backup` and `gitea-backup` by hand
    (`kubectl create job --from=cronjob/<name> …`) and read each log. There is no PITR,
    and a pre-upgrade dump is the only way back once the upgrade has succeeded.
-6. In git, add the new major to
+7. In git, add the new major to
    `kubernetes/apps/postgres/cluster/app/imagecatalog.yml` (keep the old entry):
    ```yaml
    - major: 18
      image: ghcr.io/lucid-void/postgres-cnpg-immich:<new tag>
    ```
    and set `imageCatalogRef.major: 18` in `cluster.yml`. Merge it and let Flux apply.
-7. Watch it:
+8. Watch it:
    ```bash
    kubectl get cluster postgres -n postgres -w
    kubectl get jobs -n postgres | grep major-upgrade
@@ -268,17 +279,21 @@ the new major, and the replica is re-cloned from it.
 **If the Job fails:** revert `imageCatalogRef.major` in git. CNPG deletes the failed Job
 and starts the old major again. Nothing has been modified, so no restore is needed.
 **After it succeeds** there is no in-place way back. A rollback means a fresh cluster on
-the old major, re-seeded from the step-5 dumps (step 4 of "Disaster recovery: rebuild
+the old major, re-seeded from the step-6 dumps (step 4 of "Disaster recovery: rebuild
 application data from Filen" in [recovery.md](recovery.md)).
 
 **After:**
 
-8. `pg_upgrade` doesn't carry optimizer statistics. Run `ANALYZE` in every database,
-   from the primary:
-   `kubectl exec -n postgres <primary-pod> -c postgres -- vacuumdb -U postgres --all --analyze-only`.
-9. If the Job's log mentions `update_extensions.sql`, run it on the primary:
+9. `pg_upgrade` to 18+ carries most optimizer statistics, not all (extended statistics
+   are dropped). Fill the gaps from the primary:
+   `kubectl exec -n postgres <primary-pod> -c postgres -- vacuumdb -U postgres --all --analyze-in-stages --missing-stats-only`.
+10. Extensions. The `immich-db-extensions` Job runs `ALTER EXTENSION ... UPDATE` for
+   `vector` and `vchord` on every Flux run, and REINDEXes `clip_index` and `face_index`
+   once when the `vchord` version changes; check its log. Other databases use only
+   contrib extensions. If the upgrade Job's log mentions `update_extensions.sql` for
+   anything else, run it on the primary:
    `psql -U postgres -f /var/lib/postgresql/data/pgdata/update_extensions.sql`.
-10. Log in to each app; let the nightly backups and the weekly restore drill run. Move
+11. Log in to each app; let the nightly backups and the weekly restore drill run. Move
     the restore drill's Postgres image to the new tag too (it pins the same image,
     `design/decisions/backups.md`).
 

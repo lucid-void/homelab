@@ -68,13 +68,13 @@ spec:
             # A CNPG image has no entrypoint of its own, hence initdb by hand;
             # uid 26 is its postgres user (initdb needs a passwd entry).
             - name: postgres
-              image: ghcr.io/lucid-void/postgres-cnpg-immich:v1.1.0
+              image: ghcr.io/lucid-void/postgres-cnpg-immich:v2.0.0
               restartPolicy: Always
               command: ["/bin/sh", "-c"]
               args:
                 - >-
-                  /usr/lib/postgresql/17/bin/initdb -D /pgdata/data --auth=trust -U postgres
-                  && exec /usr/lib/postgresql/17/bin/postgres -D /pgdata/data
+                  /usr/lib/postgresql/19/bin/initdb -D /pgdata/data --auth=trust -U postgres
+                  && exec /usr/lib/postgresql/19/bin/postgres -D /pgdata/data
                   -c listen_addresses=127.0.0.1 -c shared_preload_libraries=vchord.so
               volumeMounts:
                 - name: pgdata
@@ -89,7 +89,7 @@ spec:
                 requests: {cpu: 100m, memory: 512Mi}
                 limits: {memory: 2Gi}
             - name: load-immich
-              image: ghcr.io/lucid-void/backup-tools:v1.1.0
+              image: ghcr.io/lucid-void/backup-tools:v1.2.0
               command: ["/bin/bash", "/scripts/load-immich.sh"]
               env:
                 # must equal the immich-server container's image tag below
@@ -169,7 +169,7 @@ spec:
                 limits: {memory: 4Gi}
           containers:
             - name: driver
-              image: ghcr.io/lucid-void/backup-tools:v1.1.0
+              image: ghcr.io/lucid-void/backup-tools:v1.2.0
               command: ["/bin/bash", "/scripts/drive-immich.sh"]
               env:
                 - name: HOME

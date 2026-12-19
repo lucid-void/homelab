@@ -34,8 +34,10 @@ separate Secret consumed through `extraEnvFrom`.
 **Major-version upgrades** are CNPG's offline in-place `pg_upgrade --link`, triggered by
 a new `major` in the `ClusterImageCatalog` plus `imageCatalogRef.major`. Every database
 and every app on Postgres is down for its duration. The procedure is in
-`design/runbook/operations.md`, "Upgrade Postgres to a new major version". It is written but has
-never been rehearsed.
+`design/runbook/operations.md`, "Upgrade Postgres to a new major version". The 17 → 19
+upgrade was rehearsed locally in Docker only, not on the cluster. It moves more than
+the catalog: every `pg_dump` client (`backup-tools`) has to be the new major too,
+because `pg_dump` refuses to dump a newer server.
 
 ## Rules
 

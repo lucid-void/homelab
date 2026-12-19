@@ -14,7 +14,8 @@ spec:
     apiGroup: postgresql.cnpg.io
     kind: ClusterImageCatalog
     name: postgres-cnpg-immich
-    major: 17
+    # Moving this is a major upgrade (offline pg_upgrade), not a rolling update.
+    major: 19
 
   bootstrap:
     initdb:
