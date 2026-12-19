@@ -153,6 +153,12 @@ merge its own PR.
 mise exec -- kubectl -n gitea-runner logs sts/gitea-runner -c runner | grep 'declare successfully'
 mise exec -- kubectl -n gitea-runner logs sts/gitea-runner-nix -c runner | grep 'declare successfully'
 mise exec -- kubectl -n gitea-runner exec sts/gitea-runner-nix -c runner -- nix --version
+# Nix runner egress (its image has no curl): first two must be blocked, last two open
+mise exec -- kubectl -n gitea-runner exec sts/gitea-runner-nix -c runner -- bash -c '
+  for hp in kubernetes.default.svc:443 172.16.20.2:5000 cache.nixos.org:443 \
+            gitea-http.gitea.svc.cluster.local:3000; do
+    timeout 5 bash -c "exec 3<>/dev/tcp/${hp%:*}/${hp#*:}" 2>/dev/null \
+      && echo "open    $hp" || echo "blocked $hp"; done'
 # shared DB: last refresh, and the DB as the runner sees it
 mise exec -- kubectl -n gitea-runner get jobs -l app.kubernetes.io/name=grype-db-refresh
 mise exec -- kubectl -n gitea-runner exec sts/gitea-runner -c runner -- ls -l /grype-db/6
