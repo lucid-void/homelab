@@ -9,10 +9,15 @@ on:
   workflow_dispatch:
 
 env:
-  ALPINE_VERSION: "3.21"
+  # Passed as a build-arg, so it overrides the Dockerfile ARG: keep the two equal.
+  # It sat at 3.21 while Renovate moved the Dockerfile to 3.25, and 3.21 has no
+  # postgresql19-client.
+  ALPINE_VERSION: "3.25"
   KUBECTL_VERSION: "1.32.0"
   RCLONE_VERSION: "1.74.1"
-  IMAGE_VERSION: "1.1.0"
+  # v1.2.0: postgresql19-client (was 17). Only for the PostgreSQL 19 cluster: pin it
+  # together with the catalog move to major 19, not before.
+  IMAGE_VERSION: "1.2.0"
   REGISTRY: ghcr.io
   IMAGE_NAME: lucid-void/backup-tools
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true

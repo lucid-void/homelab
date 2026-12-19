@@ -14,7 +14,9 @@ RUN apk add --no-cache \
         unzip \
         ca-certificates \
         restic \
-        postgresql17-client \
+        # Client major must be >= the shared CNPG cluster's server major: pg_dump
+        # refuses to dump a newer server. Move it with the cluster, not after it.
+        postgresql19-client \
     && curl -fsSL \
         "https://downloads.rclone.org/v${RCLONE_VERSION}/rclone-v${RCLONE_VERSION}-linux-amd64.zip" \
         -o /tmp/rclone.zip \

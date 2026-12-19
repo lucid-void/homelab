@@ -57,7 +57,7 @@ rebuilding from git is primary, so the snapshot only covers in-cluster state git
 held. Never restore-tested.
 
 `backup-tools` bundles bash, curl, **jq** (added in image v1.1.0 — older tags lack
-it), kubectl, restic, rclone and postgresql17-client — but **not** python3, and its
+it), kubectl, restic, rclone and postgresql19-client (v1.2.0+; v1.1.0 has 17) — but **not** python3, and its
 `find` is busybox (no `-printf`, no `-readable`).
 
 Gotify notifications are priority 5 on success, 8 on failure. The token is in

@@ -6,7 +6,7 @@
 
 Bootstrap and maintenance logic runs as `Job`/`CronJob`/`initContainer` workloads
 across the cluster, usually on the `backup-tools` image (bash, curl, jq, kubectl,
-restic, rclone, postgresql17-client) with the script delivered via
+restic, rclone, postgresql19-client (v1.2.0+; v1.1.0 has 17)) with the script delivered via
 `configMapGenerator` rather than baked into the image.
 
 ## Rules
