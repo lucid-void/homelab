@@ -50,9 +50,12 @@ spec:
             # REINDEX from rerunning every time Flux recreates this Job (TTL 300s).
             # REINDEX takes an exclusive lock on the index: smart search and face
             # matching block until it finishes.
+            # Dollar-quote with a tag ($do$), never bare $$: Kubernetes expands
+            # container command/args and turns $$ into $ (the escape for $(VAR)), so
+            # `DO $$` reaches psql as `DO $` and fails with a syntax error.
             - -c
             - |
-              DO $$
+              DO $do$
               DECLARE
                 before text;
                 after text;
@@ -75,7 +78,7 @@ spec:
                   END LOOP;
                 END IF;
               END
-              $$
+              $do$
             - -c
             - CREATE EXTENSION IF NOT EXISTS "uuid-ossp"
             - -c
