@@ -40,7 +40,7 @@ spec:
     # default of true — the chart appends the -rootless suffix to this tag, so
     # do not add it here.
     image:
-      tag: "28.4.0"
+      tag: "28.5.0"
 
     # Disable bundled databases
     postgresql:
