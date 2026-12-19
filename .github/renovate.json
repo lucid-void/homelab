@@ -122,7 +122,8 @@
       "customType": "regex",
       "description": "gitea-runner (act_runner) binary baked into the gitea-runner image. Downloaded by version in the Dockerfile, so no manager sees it. The project moved from gitea/act_runner to gitea/runner on gitea.com.",
       "managerFilePatterns": [
-        "/^kubernetes/images/gitea-runner/Dockerfile$/"
+        "/^kubernetes/images/gitea-runner/Dockerfile$/",
+        "/^kubernetes/images/gitea-runner-nix/Dockerfile$/"
       ],
       "matchStrings": [
         "ARG GITEA_RUNNER_VERSION=(?<currentValue>[0-9][^\\s]*)"
@@ -134,7 +135,7 @@
     },
     {
       "customType": "regex",
-      "description": "Nix baked into the gitea-runner-nix image. Downloaded by version from releases.nixos.org in the Dockerfile (checked against that release's .sha256), so no manager sees it. Nix tags carry no v prefix.",
+      "description": "Nix in the gitea-runner-nix image: the official binary tarball from releases.nixos.org, checked against that release's .sha256, so no manager sees it. Nix tags carry no v prefix.",
       "managerFilePatterns": [
         "/^kubernetes/images/gitea-runner-nix/Dockerfile$/"
       ],
@@ -143,6 +144,19 @@
       ],
       "depNameTemplate": "NixOS/nix",
       "datasourceTemplate": "github-tags"
+    },
+    {
+      "customType": "regex",
+      "description": "nixpkgs commit the gitea-runner-nix image takes its job tools from (bash, coreutils, gitMinimal, nodejs-slim, ...). Renovate moves NIXPKGS_REV to the head of NIXPKGS_BRANCH; a new NixOS release branch is a hand edit of NIXPKGS_BRANCH.",
+      "managerFilePatterns": [
+        "/^kubernetes/images/gitea-runner-nix/Dockerfile$/"
+      ],
+      "matchStrings": [
+        "ARG NIXPKGS_BRANCH=(?<currentValue>\\S+)\\nARG NIXPKGS_REV=(?<currentDigest>[0-9a-f]{40})"
+      ],
+      "depNameTemplate": "nixpkgs",
+      "packageNameTemplate": "https://github.com/NixOS/nixpkgs",
+      "datasourceTemplate": "git-refs"
     },
     {
       "customType": "regex",
