@@ -16,7 +16,7 @@ FROM debian:trixie-20261020-slim AS build
 # The runner and Nix downloads are checked against each release's own .sha256
 # file, so a version bump needs no hash edit. NIXPKGS_REV is a commit on
 # NIXPKGS_BRANCH; the tools are substituted from cache.nixos.org, never built.
-ARG GITEA_RUNNER_VERSION=6.2.0
+ARG GITEA_RUNNER_VERSION=6.2.1
 ARG NIX_VERSION=2.36.1
 ARG NIXPKGS_BRANCH=nixos-26.11
 ARG NIXPKGS_REV=278fc0985ac9e8660f513971a9192699f0b63dd1
