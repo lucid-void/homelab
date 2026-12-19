@@ -94,7 +94,7 @@ spec:
               env:
                 # must equal the immich-server container's image tag below
                 - name: IMMICH_IMAGE_VERSION
-                  value: v3.4.2
+                  value: v3.4.3
                 - name: HOME
                   value: /tmp
                 - name: GOTIFY_TOKEN
@@ -139,7 +139,7 @@ spec:
             # The real server, same tag as production. No machine-learning
             # container and no config file: nothing here needs OIDC or ML.
             - name: immich-server
-              image: ghcr.io/immich-app/immich-server:v3.4.2
+              image: ghcr.io/immich-app/immich-server:v3.4.3
               restartPolicy: Always
               env:
                 - {name: IMMICH_HOST, value: 127.0.0.1}
