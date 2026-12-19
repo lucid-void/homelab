@@ -16,6 +16,10 @@ data:
       # pod's 2Gi.
       capacity: 1
       timeout: 1h
+      # JavaScript actions run on the image's Node (nixpkgs). The Node the
+      # runner would download needs a distro glibc loader, which this
+      # from-scratch image does not have.
+      node_download: false
       # Host mode only, and only `nix`: workflows opt in with `runs-on: nix`.
       # Never a docker:// label: there is no daemon, and adding one means a
       # privileged pod.

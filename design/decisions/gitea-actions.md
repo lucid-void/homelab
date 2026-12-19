@@ -38,9 +38,13 @@ built on GitHub): Debian slim with git, curl, jq, python3 and the runner binary 
 label `nix:host` only, `capacity: 1`, 2Gi memory limit, registered at repository level
 on `lucid-void/nixos-dotfiles` with its own sealed `gitea-runner-nix-secret`
 (`seal-secrets.sh runner-nix`). It runs Nix **evaluation** only (`nix flake check
---no-build`, `nix eval`): image `ghcr.io/lucid-void/gitea-runner-nix` is the runner
-image plus single-user Nix owned by uid 1000, with `/etc/nix/nix.conf` on the read-only
-root setting flakes on, `sandbox = false` (no user namespaces in a restricted pod),
+--no-build`, `nix eval`). Image `ghcr.io/lucid-void/gitea-runner-nix` is minimal, `FROM scratch`:
+the static runner binary, the official Nix tarball's closure (single-user, owned by uid
+1000) and the job tools (bash, coreutils, gitMinimal, nodejs-slim 24, ...) from a nixpkgs
+commit Renovate moves, substituted, never built. Debian is only its build stage. No
+distro glibc loader, so the runner config sets `node_download: false` and actions run on
+the image's Node. Its one accepted Critical is libssh2, which Nix itself links (curl,
+libgit2). `/etc/nix/nix.conf` on the read-only root sets flakes on, `sandbox = false` (no user namespaces in a restricted pod),
 `allow-import-from-derivation = false` and `max-jobs = 0`, so any local build fails
 with `local builds are disabled`. Substitution from cache.nixos.org still works. A job
 can override all of this with `--option` or `NIX_CONFIG`, so eval-only guards against
