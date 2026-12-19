@@ -234,6 +234,25 @@ version")
   (`design/decisions/immich.md`, "Upgrading Immich", written 2026-12-10, untested). The
   rollback
   (restore the pre-upgrade `pg_dump`, previous tag) has never been run.
+- **Immich v4 follow-ups** (`kubernetes/apps/immich/immich/app/helmrelease.yml`; found
+  after the 2026-12-19 upgrade to v4.0.0):
+  - Mount `/cache` on `immich-server`. v4 recommends it, and it will soon hold
+    reverse-geocoding data. Ephemeral and on fast storage (`emptyDir` or
+    `openebs-hostpath`), not NFS. Today only the ML container mounts `/cache`.
+  - Replace the deprecated `IMMICH_LOG_LEVEL` with `IMMICH_CONFIG_LOGGING_LEVEL`.
+  - Schema drift: primary key `geodata_places_pkey` is missing. Run
+    `immich-admin schema-check` in the server pod and fix what it reports.
+  - The v4 core plugin import fails with a duplicate key on `plugin_name_uq`. It is
+    non-fatal; check whether it recurs after the next restart.
+  - v4 makes the v2 ML models the default, which re-indexes smart search. Either pin
+    `MACHINE_LEARNING_MODEL_REVISION` or accept the re-index.
+- **Decide whether to upgrade `blocky-logs` (`network`) to PostgreSQL 19.** It stays on
+  `major: 17` (`postgres-cnpg-immich:v1.1.0`) after the shared cluster's 17 → 19
+  upgrade, so the catalog keeps a 17 entry for it. Same procedure, single instance, no
+  backups to take (`design/decisions/dns.md`).
+- **Fix the stale `OPTFLAGS=""` comment in `kubernetes/apps/postgres/cluster/app/imagecatalog.yml`.**
+  `main` builds pgvector with `OPTFLAGS="-march=x86-64-v3"` (`design/decisions/immich.md`).
+  The PostgreSQL 19 PR (#180) fixes it; delete this entry once that merges.
 - Obsidian LiveSync shares one CouchDB **admin** credential across every device — not
   revocable per-device, far more powerful than the vault it protects. Enable LiveSync's
   client-side E2EE passphrase (stops the server reading the vault at all — highest
