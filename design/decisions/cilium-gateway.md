@@ -58,6 +58,12 @@ confirm the bridge supports 9000 before changing anything here.
   CRD deletes it from the cluster. 1.6.1 only *adds* (`xbackends`), but a future bump
   may not.
 
+- **An HTTPRoute with no `timeouts` gets Envoy's 15s route timeout.** Cilium only writes
+  `route.timeout` when `timeouts.request` or `timeouts.backendRequest` is set, and Envoy's
+  default for an unset value is 15s, so any single request slower than that returns 504.
+  Set `timeouts.request` on a route that serves long uploads or slow responses
+  (`openspeedtest` uses `60s`). Envoy streams bodies; the Gateway adds no body-size cap.
+
 - **`externalTrafficPolicy: Local` works with L2 announcements on 1.20, despite the docs.**
   Cilium's L2 page still calls them incompatible, but `pkg/l2announcer` withdraws the
   announcement on any node with no live local backend. `network/blocky` relies on this for real

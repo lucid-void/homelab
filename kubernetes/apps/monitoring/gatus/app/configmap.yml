@@ -165,6 +165,17 @@ data:
           - "[STATUS] == 200"
           - "[BODY].res == pong"
 
+      # Static nginx page; / is the only path it serves.
+      - name: OpenSpeedTest
+        group: apps
+        url: https://speed.${CLUSTER_DOMAIN}
+        interval: 1m
+        conditions:
+          - "[STATUS] == 200"
+          - "[CERTIFICATE_EXPIRATION] > 360h"
+        headers:
+          Connection: close
+
       - name: Paperless
         group: apps
         url: https://paperless.${CLUSTER_DOMAIN}

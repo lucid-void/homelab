@@ -128,6 +128,7 @@ Every service is reachable only on the internal network or via Netbird VPN.
 | searxng | hermes | HelmRelease | — (ClusterIP `searxng:8080`) | none (NetworkPolicy: Hermes only) | Bare SearXNG, Hermes's `web_search` backend; JSON format on, limiter off |
 | agent-sandbox controller | agent-sandbox-system | Kustomization (git) | — | — | `kubernetes-sigs/agent-sandbox`; `Sandbox` CRD (+ unused extensions) |
 | Degoog | degoog | HelmRelease | `degoog.<domain>` | — | Self-hosted search engine aggregator; `ghcr.io/degoog-org/degoog:0.18.0`; `nfs-client` PVC for engines/plugins/themes data; custom `currency-slot` plugin ("10 usd to eur", ECB rates via Frankfurter) lives in git and is mounted from a ConfigMap, the rest come from the Store. The Google engine fetches through the Store's FlareSolverr transport, pointed at `suwayomi-flaresolverr.media:8191/v1` (set in the UI, so it lives in `plugin-settings.json` on the PVC, not in git) |
+| OpenSpeedTest | openspeedtest | HelmRelease | `speed.<domain>` | — (no SSO: no accounts or data, LAN-only) | Browser speed test through the shared Gateway (Envoy), so results match the path every app uses; `docker.io/openspeedtest/latest`, stateless. HTTPRoute sets `timeouts.request: 60s` because Cilium otherwise keeps Envoy's 15s route timeout, too short for a slow client's ~35 MB upload POST |
 
 ---
 
