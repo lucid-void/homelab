@@ -180,6 +180,17 @@ topic rather than reading it whole; owner-only items are at the top.
   to confirm it holds nothing worth keeping, remove `pvc.yml`, the `existingClaim` line and
   the `gitea/gitea-data` entry in `coverage-audit`'s `exemptions.json`. Do not repoint the
   chart at `gitea-data`.
+- **Needs the owner. Give homelab-ops (the Orca bot) its own Gitea user.** Today the gitea
+  MCP token (`~/.config/gitea-mcp/token` on the workstation) belongs to the `renovate`
+  user, so agent PRs show as authored by `renovate`, and the token lacks `write:issue`, so
+  PR comments fail. To do: create a dedicated bot user with `write:repository`,
+  `write:issue` and `read:*` scopes and no merge rights on `main`, issue its token, swap it
+  into the MCP config, and record the account in `design/decisions/gitea.md`.
+- **Make the pull request review bot review Renovate PRs only** — PRs authored by
+  `renovate` on `renovate/*` branches, not worker or owner PRs. Depends on the item above:
+  until agent PRs have their own author, "authored by `renovate`" cannot tell them apart,
+  so filter on the `renovate/` branch prefix meanwhile, and add the author check once
+  homelab-ops has its own user.
 - **Run each new backup job once and read its log.** `media-config-backup`,
   `open-webui-backup`, `freshrss-backup` and `telegram-bot-backup` (added 2026-11-14 as `flight-tracker-backup`) have
   not completed a run yet. Watch for restic exit 3 (a file the job's uid cannot read) and
