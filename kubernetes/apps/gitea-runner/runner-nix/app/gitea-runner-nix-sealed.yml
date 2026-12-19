@@ -1,0 +1,13 @@
+---
+apiVersion: bitnami.com/v1alpha1
+kind: SealedSecret
+metadata:
+  name: gitea-runner-nix-secret
+  namespace: gitea-runner
+spec:
+  encryptedData:
+    GITEA_RUNNER_REGISTRATION_TOKEN: AgAs/02QiBgWvGHnVFB0eauzbi1e64OYLu+FbEAtI8S8mLf0NBgbud3saffI3HrP6B5zh1Qp38oQhtiTmI+kypvfQpHWp4BT87hNSH8XlSUHm+1jmQ/w48KnRx7VmIHwwEwyK2DWpHTQWlvQyznawPOvD1nhYGGKbiT6ylnLuLAjt3h9KRfhist1cqsuecOEk2pkPfIvsHXfP5dTJnHQ6WaSZw6xAgSumXfushiGKzH2qz7255c6dwB3vqxuuW5whJL11L7BayDP3koDUKEKNGm8ClYdZUtSZ/CfnTaJCUrz7a8FmWdtO89TCuy4F4p9+EkBuFfOc1lfgEGfS9paFdxYMlc197n5BqDv6d4m3+msJbh9IvIf203/3gjz+8W/HSoc+GPPWnocBVqtl6yA0RFfoWwwCvzC9VJojzlZdPaF3RV9TduKPxkhZlkOB8P6KCIPqodXsDmZn6V1CF3HA10B+/tzC7tl9UteDI5hnKkH1DK+qofkFxkeSxWUIitVPqet2Yuj7awswk0qaW/Q4B8HpsUzBuBezFP4nRKYFXOmDtBT0wZJVd5WX9ZA11Fj3VoD/TPcm9ZqLgvsnKGnVOgFxIoPM81mXnM3TpsV36GB9p4iRvhAiUJ3nShitHgZw9hFVz4pecM/KHQB9w0kDHz7h4Plb4eqYBKXECUISxCUyOk3Yv+Fmjr7Ajtq8wfSLWobljAqwREPLHcmQ+zWhO6e8MfWXqB3YwTE7GV+BMIveZSHchyfU2ub
+  template:
+    metadata:
+      name: gitea-runner-nix-secret
+      namespace: gitea-runner
