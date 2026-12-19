@@ -29,7 +29,7 @@ spec:
           app:
             image:
               repository: ghcr.io/haveagitgat/tdarr
-              tag: "3.12.00"
+              tag: "3.14.00"
             env:
               TZ: Europe/Brussels
               PUID: "2202"
@@ -78,7 +78,7 @@ spec:
           app:
             image:
               repository: ghcr.io/haveagitgat/tdarr_node
-              tag: "3.12.00"
+              tag: "3.14.00"
             env:
               TZ: Europe/Brussels
               PUID: "2202"
