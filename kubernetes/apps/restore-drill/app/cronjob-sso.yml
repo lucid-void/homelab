@@ -88,7 +88,7 @@ spec:
             # A self-signed certificate for sso.${CLUSTER_DOMAIN}, as a keystore for
             # Keycloak and as PEM for the things that must trust it.
             - name: cert-keycloak
-              image: quay.io/keycloak/keycloak:26.8.2
+              image: quay.io/keycloak/keycloak:26.8.3
               command: ["/bin/sh", "-c"]
               args:
                 - >-
@@ -190,7 +190,7 @@ spec:
               env:
                 # must equal the keycloak container's image tag below
                 - name: KEYCLOAK_IMAGE_VERSION
-                  value: "26.8.2"
+                  value: "26.8.3"
                 - name: HOME
                   value: /tmp
                 - name: GOTIFY_TOKEN
@@ -219,7 +219,7 @@ spec:
                 requests: {cpu: 100m, memory: 128Mi}
                 limits: {memory: 1Gi}
             - name: keycloak
-              image: quay.io/keycloak/keycloak:26.8.2
+              image: quay.io/keycloak/keycloak:26.8.3
               restartPolicy: Always
               args:
                 - start
