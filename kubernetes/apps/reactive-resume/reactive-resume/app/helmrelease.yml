@@ -44,7 +44,7 @@ spec:
             image:
               repository: ghcr.io/reactive-resume/reactive-resume
               # Full tag only: upstream moves `v6` and `v6.1`.
-              tag: v6.1.2
+              tag: v6.1.3
             env:
               TZ: Europe/Brussels
               APP_URL: https://cv.${CLUSTER_DOMAIN}
