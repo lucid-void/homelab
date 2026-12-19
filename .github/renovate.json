@@ -174,7 +174,7 @@
     },
     {
       "customType": "regex",
-      "description": "VectorChord version in the postgres-cnpg-immich image. Same story as pgvector — a pinned release zip no manager tracks. Note the repo was transferred from tensorchord to supervc-stack; releases are tagged without a leading 'v'.",
+      "description": "VectorChord version in the postgres-cnpg-immich image. Same story as pgvector — a pinned release zip no manager tracks. Upstream moved twice: tensorchord to supervc-stack (repo transfer), then to pgsty/vchord when supervc-stack stopped maintaining it (last release 1.1.1, no PostgreSQL 19 build). Releases are tagged without a leading 'v'.",
       "managerFilePatterns": [
         "/^kubernetes/images/postgres-cnpg-immich/Dockerfile$/",
         "/^\\.github/workflows/postgres-cnpg-immich\\.yml$/"
@@ -182,7 +182,7 @@
       "matchStrings": [
         "VECTORCHORD_VERSION[:=]\\s*[\"']?(?<currentValue>[0-9][^\"'\\s]*)[\"']?"
       ],
-      "depNameTemplate": "supervc-stack/VectorChord",
+      "depNameTemplate": "pgsty/vchord",
       "datasourceTemplate": "github-releases"
     },
     {

@@ -1,12 +1,17 @@
-ARG PG_MAJOR=17
-# Postgres minor of the CNPG base image. `17-bookworm` is a rolling tag that moves to
-# every new minor, so a rebuild for any other reason (pgvector, VectorChord) would
-# silently ship a different Postgres than the cluster runs. Raise it deliberately, and
-# reset it when PG_MAJOR moves. Keep in step with the workflow env.
-ARG PG_MINOR=6
-ARG PG_BASE_TAG=bookworm
+ARG PG_MAJOR=19
+# Postgres minor of the CNPG base image. `19-standard-bookworm` is a rolling tag that
+# moves to every new minor, so a rebuild for any other reason (pgvector, VectorChord)
+# would silently ship a different Postgres than the cluster runs. Raise it
+# deliberately, and reset it when PG_MAJOR moves. Keep in step with the workflow env.
+ARG PG_MINOR=0
+# Image flavour + Debian release of the CNPG base image. The legacy flavourless tags
+# (`17.6-bookworm`) stop at 17/18; `standard` is CNPG's default flavour (locales,
+# pgaudit, failover slots), `system` (in-tree Barman Cloud) is deprecated and unused
+# here. Keep the Debian release on `bookworm`: CNPG's in-place major upgrade only works
+# between images of the same OS distribution, and the 17 image is bookworm.
+ARG PG_BASE_TAG=standard-bookworm
 ARG PGVECTOR_VERSION=1.0.0
-ARG VECTORCHORD_VERSION=1.1.1
+ARG VECTORCHORD_VERSION=1.5.0
 
 # Build pgvector from source (pinned version, no apt version drift)
 FROM ghcr.io/cloudnative-pg/postgresql:${PG_MAJOR}.${PG_MINOR}-${PG_BASE_TAG} AS builder
@@ -69,7 +74,9 @@ LABEL org.opencontainers.image.description="CNPG PostgreSQL ${PG_MAJOR}.${PG_MIN
 
 USER root
 
-# pgvector
+# pgvector. The `standard` base already ships PGDG's postgresql-${PG_MAJOR}-pgvector;
+# this overwrites its vector.so and control file with the pinned, portable build above
+# so the version Immich sees is PGVECTOR_VERSION, not whatever PGDG packaged.
 COPY --from=builder /pgvector-artifacts/ /pgvector-artifacts/
 RUN cp /pgvector-artifacts/vector.so /usr/lib/postgresql/${PG_MAJOR}/lib/ \
     && cp /pgvector-artifacts/vector*.control /usr/share/postgresql/${PG_MAJOR}/extension/ \
@@ -79,14 +86,15 @@ RUN cp /pgvector-artifacts/vector.so /usr/lib/postgresql/${PG_MAJOR}/lib/ \
 # VectorChord — zip layout: pkglibdir/vchord.so  sharedir/extension/*.{control,sql}
 # (pgvecto.rs removed: Immich v3 dropped pgvecto.rs support and now runs on VectorChord.)
 #
-# Org is supervc-stack, not tensorchord: the repo was transferred (same repo, not a
-# fork). GitHub still redirects the old path, so builds pinned to tensorchord kept
-# working -- but that redirect dies the moment anyone creates a repo at the old
-# name, which would break this build with a 404 at an arbitrary future date.
+# Source is pgsty/vchord. supervc-stack/VectorChord (formerly tensorchord) is no
+# longer maintained: its last release is 1.1.1 with no PostgreSQL 19 build, and its
+# maintainers point to pgsty/vchord as where development continues (VectorChord
+# issue #464). Immich uses pgsty/vchord too. Same zip layout, same extension name
+# `vchord`, and it ships the upgrade scripts from 1.1.1, so it is a drop-in.
 RUN apt-get update \
     && apt-get install -y --no-install-recommends curl ca-certificates unzip \
     && curl -fsSL \
-        "https://github.com/supervc-stack/VectorChord/releases/download/${VECTORCHORD_VERSION}/postgresql-${PG_MAJOR}-vchord_${VECTORCHORD_VERSION}_x86_64-linux-gnu.zip" \
+        "https://github.com/pgsty/vchord/releases/download/${VECTORCHORD_VERSION}/postgresql-${PG_MAJOR}-vchord_${VECTORCHORD_VERSION}_x86_64-linux-gnu.zip" \
         -o /tmp/vchord.zip \
     && unzip /tmp/vchord.zip -d /tmp/vchord \
     && cp /tmp/vchord/pkglibdir/vchord.so /usr/lib/postgresql/${PG_MAJOR}/lib/ \

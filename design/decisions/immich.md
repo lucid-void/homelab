@@ -15,9 +15,11 @@ access method) in the shared CNPG Postgres, via the custom image
 sets `shared_preload_libraries: [vchord.so]`). `pgvecto.rs` (`vectors`) was fully
 removed after the Immich v3 migration.
 
-VectorChord's upstream org is `supervc-stack` (moved from `tensorchord` via a repo
-transfer — the Dockerfile fetches from the new org since GitHub's rename redirect does
-not survive someone re-creating the old path). pgvector and VectorChord build from
+VectorChord is fetched from `pgsty/vchord`. The original repo (`tensorchord`, then
+`supervc-stack` by transfer) stopped at 1.1.1 with no PostgreSQL 19 build; its
+maintainers point to `pgsty/vchord`, which Immich also uses. It is a drop-in: same zip
+layout, same `vchord` extension, and it ships the upgrade scripts from 1.1.1.
+pgvector and VectorChord build from
 pinned source/release archives that no Renovate manager sees natively, so both are
 covered by `customManagers` in `renovate.json`; each version lives in **two** places
 (Dockerfile `ARG` default + workflow `env`) that must move together. `IMAGE_VERSION` in
@@ -42,9 +44,11 @@ the build workflow is the newest **built** tag; `imagecatalog.yml` pins the
   is unaffected (byte-identical to `v1.1.0`); only `vector.so` differs. Both the
   workflow and `imagecatalog.yml` note this inline.
 - **Gate any new pgvector build with the AVX-512 symbol check before deploying it**
-  (see Verify) — only `*Avx512*`-guarded symbols (pgvector's own
-  `__builtin_cpu_supports` helpers) may appear; `cosine_distance` or similar in the
-  list means the build is not portable.
+  (see Verify) — only runtime-dispatched symbols may appear: `*Avx512*` (pgvector's own
+  `__builtin_cpu_supports` helpers) and, from pgvector 1.0, `*.arch_x86_64_v4` clones
+  (target_clones behind an IFUNC resolver; `readelf -s vector.so | grep IFUNC` lists
+  the dispatchers). `cosine_distance` or similar in the list means the build is not
+  portable.
 - **Never move `imagecatalog.yml` forward casually** — it is a deploy trigger, not a
   version to chase: moving it rolls the Postgres pods. Renovate is disabled on it
   (`matchFileNames` rule, `enabled: false`) while `IMAGE_VERSION` in the build workflow
