@@ -134,6 +134,18 @@
     },
     {
       "customType": "regex",
+      "description": "Nix baked into the gitea-runner-nix image. Downloaded by version from releases.nixos.org in the Dockerfile (checked against that release's .sha256), so no manager sees it. Nix tags carry no v prefix.",
+      "managerFilePatterns": [
+        "/^kubernetes/images/gitea-runner-nix/Dockerfile$/"
+      ],
+      "matchStrings": [
+        "ARG NIX_VERSION=(?<currentValue>[0-9][^\\s]*)"
+      ],
+      "depNameTemplate": "NixOS/nix",
+      "datasourceTemplate": "github-tags"
+    },
+    {
+      "customType": "regex",
       "description": "pgvector version in the postgres-cnpg-immich image. Built from source via a pinned tarball, so no manager sees it — without this it silently never updates. The Dockerfile ARG default and the workflow env are two sources of truth and must move together, hence both files. pgvector publishes git tags only, no GitHub releases, so the datasource is github-tags; github-releases finds nothing.",
       "managerFilePatterns": [
         "/^kubernetes/images/postgres-cnpg-immich/Dockerfile$/",
