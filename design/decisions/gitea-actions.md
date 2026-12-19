@@ -1,7 +1,10 @@
 # Gitea Actions — the runner and the PR checks
 
+**Contents:** Current state (runners, Nix runner, trust model, caching, branch protection, workflows) · Rules · Verify
+
 **Read before editing:** `kubernetes/apps/gitea-runner/`, `.gitea/workflows/`,
-`.github/scripts/gitea_comment.py`, `kubernetes/images/gitea-runner/`
+`.github/scripts/gitea_comment.py`, `kubernetes/images/gitea-runner/`,
+`kubernetes/images/gitea-runner-nix/`
 
 ## Current state
 
@@ -30,6 +33,21 @@ built on GitHub): Debian slim with git, curl, jq, python3 and the runner binary 
   which needs a valid registration token sealed in `gitea-runner-secret`.
 - The runner talks to Gitea at `http://gitea-http.gitea.svc.cluster.local:3000`, and
   jobs get that same URL as `GITHUB_SERVER_URL`, so checkout never uses the Gateway.
+
+**Nix runner** (`gitea-runner-nix`, own Flux Kustomization, `runner-nix/`). One pod,
+label `nix:host` only, `capacity: 1`, 2Gi memory limit, registered at repository level
+on `lucid-void/nixos-dotfiles` with its own sealed `gitea-runner-nix-secret`
+(`seal-secrets.sh runner-nix`). It runs Nix **evaluation** only (`nix flake check
+--no-build`, `nix eval`): image `ghcr.io/lucid-void/gitea-runner-nix` is the runner
+image plus single-user Nix owned by uid 1000, with `/etc/nix/nix.conf` on the read-only
+root setting flakes on, `sandbox = false` (no user namespaces in a restricted pod),
+`allow-import-from-derivation = false` and `max-jobs = 0`, so any local build fails
+with `local builds are disabled`. Substitution from cache.nixos.org still works. A job
+can override all of this with `--option` or `NIX_CONFIG`, so eval-only guards against
+mistakes; the hard bounds are the memory limit and emptyDir sizes. `/nix` is a 10Gi
+`emptyDir` that the `seed-nix` initContainer fills from the image's `/nix` (store and
+database, ~130 MB) once per pod, so a restart drops everything jobs fetched. Same pod
+box and the same CiliumNetworkPolicy shape as the PR-check runners.
 
 **Trust model.** A PR's checks run that PR's own workflow files, so anyone who can open
 a PR, Hermes included, can run any command in the runner pod. The pod is therefore
@@ -92,6 +110,10 @@ merge its own PR.
 - **Never give the runner a Docker daemon, `privileged`, or a `docker://` label** — any
   PR author would get root on the node. Workflows needing `container:` or `services:`
   do not belong on this runner.
+- **Never turn on builds on `gitea-runner-nix`** (`max-jobs`, IFD, `sandbox = true`) —
+  it is sized and boxed for evaluation; builds belong on a machine made for them.
+- **The Nix runner needs its own CiliumNetworkPolicy** — the namespace has no default
+  deny, so a pod no policy selects is unrestricted.
 - **Never widen the runner's egress to a private range or an in-cluster Service** beyond
   Gitea — that hands it to every PR author. Re-run the probe in Verify after any change.
 - **`.gitea/workflows/` must always exist** — when it is missing, Gitea falls back to
@@ -125,6 +147,8 @@ merge its own PR.
 
 ```bash
 mise exec -- kubectl -n gitea-runner logs sts/gitea-runner -c runner | grep 'declare successfully'
+mise exec -- kubectl -n gitea-runner logs sts/gitea-runner-nix -c runner | grep 'declare successfully'
+mise exec -- kubectl -n gitea-runner exec sts/gitea-runner-nix -c runner -- nix --version
 # shared DB: last refresh, and the DB as the runner sees it
 mise exec -- kubectl -n gitea-runner get jobs -l app.kubernetes.io/name=grype-db-refresh
 mise exec -- kubectl -n gitea-runner exec sts/gitea-runner -c runner -- ls -l /grype-db/6

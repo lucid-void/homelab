@@ -4,3 +4,4 @@ kind: Kustomization
 resources:
   - ./namespace.yml
   - ./runner/ks.yml
+  - ./runner-nix/ks.yml

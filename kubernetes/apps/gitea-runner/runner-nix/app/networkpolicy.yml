@@ -1,0 +1,43 @@
+---
+# The Nix runner's whole reachable world: the same box as the PR-check runner
+# (../../runner/app/networkpolicy.yml), since its jobs run any command a
+# nixos-dotfiles workflow holds. No ingress. Egress: DNS; Gitea's HTTP port
+# (runner API and git checkout over the in-cluster Service); and the public
+# internet for flake inputs (GitHub tarballs) and cache.nixos.org. Private
+# ranges are excluded: no LAN, no kube-apiserver, no other Service. Without
+# this policy the pod would be unrestricted (there is no default deny).
+# See design/decisions/gitea-actions.md.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: gitea-runner-nix
+  namespace: gitea-runner
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: gitea-runner-nix
+  ingress: []
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: ANY
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: gitea
+            app.kubernetes.io/name: gitea
+      toPorts:
+        - ports:
+            - port: "3000"
+              protocol: TCP
+    - toCIDRSet:
+        - cidr: 0.0.0.0/0
+          except:
+            - 10.0.0.0/8
+            - 172.16.0.0/12
+            - 192.168.0.0/16
+            - 100.64.0.0/10
