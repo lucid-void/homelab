@@ -32,7 +32,8 @@ logs the cluster-internal source IP (`10.244.x.x`), not the real client IP. Gatu
 
 **Cache/session/queue run on one standalone valkey pod on `emptyDir`** (the chart's
 `valkey` subchart, `architecture: standalone`, `primary.persistence.enabled: false`;
-since #216, 2026-12). It replaced a 6-pod `valkey-cluster` on `nfs-client`:
+since #216, 2026-12). It replaced a 6-pod `valkey-cluster` on `nfs-client`, whose
+volumes and NAS data were deleted on 2026-12-20:
 
 - Gitea runs one pod, so cluster HA bought little: Gitea is down whenever its own pod is.
 - Valkey on NFS is the fsync/locking trap that also keeps RomM's and Minecraft's valkey
@@ -147,8 +148,8 @@ PRs are reviewed on request. Its trigger is an Orca automation outside this repo
   `persistence.claimName` to another claim: that starts Gitea on an empty volume.
   `gitea-backup` mounts `gitea-shared-storage`. The old `gitea-data` claim was never
   mounted (its `existingClaim` value was a silent no-op on this chart) and was removed
-  in #216; its PV was `Retain`, so the files stay on the NAS under
-  `/volume2/Kubernetes/v/gitea-gitea-data`.
+  in #216. On 2026-12-20 its released PV and the six `valkey-data-gitea-valkey-cluster-*`
+  PVCs and PVs were deleted with reclaim `Delete`, so their NAS directories are gone too.
 - **Never declare `cache.ADAPTER`, `session.PROVIDER` or `queue.TYPE` while valkey is
   enabled** — the chart overwrites all three unconditionally, so a `memory`/`channel`
   value in git is not what the pod runs.
