@@ -8,8 +8,15 @@
 
 Images are pinned to a minor semver or an exact tag (e.g. `traefik:v3.1`) — never a
 rolling major tag (`latest`, `3`). Never add a digest (`@sha256:…`) to a tag — see
-*No digest pinning* below. The `trivy-operator` and `openspeedtest` digest pins were
-removed on 2026-12-20 under that decision; their tags stayed.
+*No digest pinning* below. The `trivy-operator`, `openspeedtest` and `gitea-runner-nix`
+digest pins were removed on 2026-12-20 under that decision; their tags stayed.
+
+Both custom runner images, `ghcr.io/lucid-void/gitea-runner` and
+`ghcr.io/lucid-void/gitea-runner-nix`, use the same hand-bumped `v1.0.0` tag, which their
+CI workflow re-pushes on every image change. Neither sets `imagePullPolicy`, so it
+defaults to `IfNotPresent`: a rebuild reaches a pod only when the pod lands on a node
+that has not cached the tag. To roll a rebuild out on purpose, bump `IMAGE_VERSION` in
+the workflow and the tag in the manifests together.
 
 **linuxserver.io (lscr) images are the exception and must use the full tag**, e.g.
 `plex:1.43.3.10896-cb3ebc72d-ls321`, `sabnzbd:5.1.2-ls270`. lscr's short `X.Y.Z` tag is

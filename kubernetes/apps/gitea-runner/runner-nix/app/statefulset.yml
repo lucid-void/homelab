@@ -38,7 +38,7 @@ spec:
         # once per pod. Copies the two subdirectories, not /nix itself: the
         # emptyDir root is not ours to chmod.
         - name: seed-nix
-          image: ghcr.io/lucid-void/gitea-runner-nix:v1.0.0@sha256:d2254cb428058f458ed49b3c0c71a1787ebedc35f201d16080f0dae92422fae0
+          image: ghcr.io/lucid-void/gitea-runner-nix:v1.0.0
           command: ["/bin/bash", "-c"]
           args:
             - |
@@ -59,7 +59,7 @@ spec:
         # Registers once, when /data/.runner is missing. Only this container
         # mounts the registration token, so job processes never see it.
         - name: register
-          image: ghcr.io/lucid-void/gitea-runner-nix:v1.0.0@sha256:d2254cb428058f458ed49b3c0c71a1787ebedc35f201d16080f0dae92422fae0
+          image: ghcr.io/lucid-void/gitea-runner-nix:v1.0.0
           command: ["/bin/bash", "-c"]
           args:
             - |
@@ -85,7 +85,7 @@ spec:
             limits: { memory: 128Mi }
       containers:
         - name: runner
-          image: ghcr.io/lucid-void/gitea-runner-nix:v1.0.0@sha256:d2254cb428058f458ed49b3c0c71a1787ebedc35f201d16080f0dae92422fae0
+          image: ghcr.io/lucid-void/gitea-runner-nix:v1.0.0
           args: ["--config", "/etc/gitea-runner/config.yaml", "daemon"]
           securityContext: *containerSecurity
           volumeMounts:
