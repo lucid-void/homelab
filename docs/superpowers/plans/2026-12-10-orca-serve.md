@@ -1,5 +1,13 @@
 # Orca server in the cluster — Implementation Plan
 
+> **Note, 2026-12-20: not deployed, and its premise is gone.** The in-cluster MCP servers
+> this plan reuses (kubernetes-mcp, flux-mcp, gitea-mcp, victoriametrics-mcp in namespace
+> `hermes`), the `hermes-operator` RBAC it copies, `hermes-claude-secret` and
+> `kubernetes/apps/hermes/` were removed with Hermes Agent on 2026-12-20 (see
+> `design/decisions/hermes.md`). Reviving this needs a new design for cluster access;
+> the Hermes references below are history.
+
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Run `orca serve` as an always-on pod in namespace `orca`, paired from the desktop and mobile apps over LAN/Netbird, with Claude Code agents that push PRs to Gitea as `orca`, act on the cluster through the Hermes MCP servers, and read it with in-pod read-only `kubectl`/`flux`.

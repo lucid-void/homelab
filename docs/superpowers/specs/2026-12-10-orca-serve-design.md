@@ -1,5 +1,13 @@
 # Orca server in the cluster — design
 
+> **Note, 2026-12-20: not deployed, and its premise is gone.** The in-cluster MCP servers
+> this plan reuses (kubernetes-mcp, flux-mcp, gitea-mcp, victoriametrics-mcp in namespace
+> `hermes`), the `hermes-operator` RBAC it copies, `hermes-claude-secret` and
+> `kubernetes/apps/hermes/` were removed with Hermes Agent on 2026-12-20 (see
+> `design/decisions/hermes.md`). Reviving this needs a new design for cluster access;
+> the Hermes references below are history.
+
+
 Date: 2026-12-10. Implemented state goes to a new `design/decisions/orca.md` (and a
 routing line in `AGENTS.md`/`.claude/CLAUDE.md`).
 

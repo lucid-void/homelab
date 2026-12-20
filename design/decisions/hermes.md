@@ -1,26 +1,25 @@
 # Hermes Agent
 
-> **Status: Deprecated — 2026-12-20.** The owner deprecated Hermes Agent and it was
-> removed from the cluster: `kubernetes/apps/hermes/` (gateway, sandbox, route, the
-> four MCP servers, SearXNG, namespace `hermes`), `kubernetes/images/hermes-*`, the two
-> GHCR build workflows, its Renovate rule and LiteLLM's `hermes` model alias are gone
-> from git. Everything below is the **historical record** of what ran, not the
-> implemented state; do not follow it to rebuild without a fresh owner decision.
+> **Status: Deprecated — removed 2026-12-20** (PRs #197 and #229). The owner deprecated
+> Hermes Agent and it was removed from the cluster: `kubernetes/apps/hermes/` (gateway,
+> sandbox, route, the four MCP servers kubernetes-mcp, flux-mcp, gitea-mcp and
+> victoriametrics-mcp, SearXNG, namespace `hermes`), `kubernetes/images/hermes-*`, the two
+> GHCR build workflows, its Renovate rule and LiteLLM's `hermes` model alias went in #197;
+> the Hermes-only leftovers, the agent-sandbox controller (`kubernetes/apps/agent-sandbox/`)
+> and `litellm-openrouter-secret`, went in #229. Everything below is the **historical
+> record** of what ran, not the implemented state; do not follow it to rebuild without a
+> fresh owner decision.
 >
-> What survives outside git: the PVs behind `hermes-data` and `home-hermes-sandbox`
-> (`nfs-client` reclaims with `Retain`, so they sit `Released` with their NFS data;
-> find them with `kubectl get pv | grep hermes`); the `hermes` Keycloak/Gitea account and
-> its Gitea token; the LiteLLM virtual key `hermes` (in LiteLLM's database); the
-> Telegram bot; the public GHCR packages `lucid-void/hermes-agent` and
-> `lucid-void/hermes-sandbox`. Hermes-only leftovers, the agent-sandbox controller and
-> `litellm-openrouter-secret`, went in a follow-up PR; revoke the OpenRouter key by hand.
+> Its volumes and data were deleted the same day: the PVs behind `hermes-data` and
+> `home-hermes-sandbox` and their NFS directories are gone, so nothing of Hermes's state
+> can be restored. What survives outside git: the `hermes` Keycloak/Gitea account and its
+> Gitea token; the LiteLLM virtual key `hermes` (in LiteLLM's database); the Telegram bot;
+> the public GHCR packages `lucid-void/hermes-agent` and `lucid-void/hermes-sandbox`; the
+> OpenRouter key, to revoke by hand.
 >
-> Rollback: `git revert` the removal PR; Flux recreates everything, and the data comes
-> back only if the `Released` PVs are rebound (clear their `claimRef`) or the NFS
-> directories are copied into the new volumes.
+> Rollback: `git revert` #229 and #197; Flux recreates the workloads with empty volumes.
 
-**Was read before editing:** the paths above, now deleted, plus
-`kubernetes/apps/agent-sandbox/`.
+**Was read before editing:** the paths above, all deleted on 2026-12-20.
 
 **Contents:** Current state · Owner setup · Rules · Verify
 

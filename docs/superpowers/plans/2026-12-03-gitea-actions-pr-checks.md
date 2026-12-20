@@ -1,5 +1,11 @@
 # Gitea Actions PR Checks Implementation Plan
 
+> **Note, 2026-12-20:** Hermes Agent, its `hermes` namespace and the `hermes-sandbox`
+> image were removed (see `design/decisions/hermes.md`). The Hermes PRs, the `hermes` Gitea
+> merge test and the `hermes-sandbox.yml` workflow below are history; the runner, its
+> egress limits and the merge restrictions still stand for any PR author.
+
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Run `manifest-scan` and `image-scan` on Gitea PRs from an unprivileged in-cluster runner, as required checks only the owner can get past.
