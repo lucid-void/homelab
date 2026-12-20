@@ -58,7 +58,7 @@ spec:
       image:
         registry: docker.io
         repository: openbao/openbao-distroless
-        tag: "2.7.3"
+        tag: "2.7.4"
       # One at a time, each waiting for the last to be unsealed. The chart's OnDelete
       # would need someone to delete pods by hand after every upgrade.
       updateStrategyType: RollingUpdate
