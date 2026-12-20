@@ -17,12 +17,7 @@ spec:
     # design/decisions/immich.md first. Renovate is blocked from bumping this file;
     # move it by hand.
     #
-    # The 17 entry is the rollback for blocky-logs (network) until its 17 -> 19
-    # major-upgrade Job has succeeded: reverting its major to 17 needs this entry.
-    # Nothing else uses 17 (the shared cluster runs 19). Remove it once blocky-logs
-    # reports major 19 in status.pgDataImageInfo.
-    - major: 17
-      image: ghcr.io/lucid-void/postgres-cnpg-immich:v1.1.0
+    # Both clusters using this catalog (postgres, and blocky-logs in network) run 19.
     # PostgreSQL 19, pgvector 1.0.0, VectorChord 1.5.0. Selecting it (cluster.yml
     # imageCatalogRef.major) runs CNPG's offline pg_upgrade --link: every app on this
     # cluster is down for its duration. design/runbook/operations.md, "Upgrade

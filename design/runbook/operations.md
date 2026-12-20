@@ -214,10 +214,10 @@ kubectl get pods -n flux-system
 
 ## Upgrade Postgres to a new major version (CNPG)
 
-> **Not yet run on the cluster.** Written 2026-12-10 from CloudNativePG's "Postgres
-> major version upgrades" page. On 2026-12-19, `pg_upgrade --link` 17 → 19 and the
-> `immich-db-extensions` SQL were rehearsed locally in Docker, from the `v1.1.0` image
-> to `v2.0.0`; CNPG's own Job has not run here. Correct this on first use.
+> **Run on the cluster.** Written 2026-12-10 from CloudNativePG's "Postgres major
+> version upgrades" page and rehearsed locally in Docker on 2026-12-19 (`v1.1.0` →
+> `v2.0.0`). On 2026-12-20, `blocky-logs` went 17 → 19 in place through this procedure
+> (PR 233): CNPG's major-upgrade Job completed and the cluster came back healthy on 19.
 
 The shared `postgres` cluster serves every app database at once (the `Database` CRs
 under `kubernetes/apps/*/database/`), so a major upgrade moves all of them together.
