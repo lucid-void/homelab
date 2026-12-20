@@ -51,7 +51,9 @@ spec:
               REDIS_PORT: "6379"
               MACHINE_LEARNING_URL: http://immich-machine-learning:3003
               UPLOAD_LOCATION: /usr/src/app/upload
-              IMMICH_LOG_LEVEL: log
+              # v4 name; IMMICH_LOG_LEVEL is deprecated on the server (the ML container
+              # still uses IMMICH_LOG_LEVEL, but it is unset there).
+              IMMICH_CONFIG_LOGGING_LEVEL: log
               IMMICH_CONFIG_FILE: /immich-config/immich.json
             envFrom:
               - secretRef:
@@ -132,6 +134,15 @@ spec:
         existingClaim: immich-model-cache
         advancedMounts:
           machine-learning:
+            app:
+              - path: /cache
+      server-cache:
+        # v4 recommends /cache on the server (reverse-geocoding data will move here).
+        # Ephemeral and on fast node-local disk, never NFS; rebuilt on restart.
+        type: emptyDir
+        sizeLimit: 2Gi
+        advancedMounts:
+          server:
             app:
               - path: /cache
       oidc-config:
