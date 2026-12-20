@@ -29,7 +29,7 @@ from the PV UID:
 
 ```
 /volume2/Kubernetes/v/<namespace>-<pvc-name>
-e.g. /volume2/Kubernetes/v/gitea-valkey-data-gitea-valkey-cluster-0
+e.g. /volume2/Kubernetes/v/gitea-gitea-shared-storage
 ```
 
 The StorageClass is also `reclaimPolicy: Retain`. Together these mean:

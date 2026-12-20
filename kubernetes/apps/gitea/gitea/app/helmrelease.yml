@@ -48,33 +48,36 @@ spec:
     postgresql-ha:
       enabled: false
 
-    # Bundled cache. Chart v11 RENAMED this dependency `redis-cluster` ->
-    # `valkey-cluster`; the old key is not in values.yaml at all, so a leftover
-    # `redis-cluster.enabled: false` is a silent no-op and the cluster deploys
-    # anyway (it defaults to enabled). Always set the CURRENT key explicitly.
+    # Bundled cache: ONE standalone valkey pod on emptyDir (issue #216). Gitea
+    # runs a single pod, so a 6-pod valkey cluster bought little HA, sat on NFS
+    # (fsync trap) and kept its replica pairing as imperative runtime state. The
+    # cost: a valkey restart or reschedule drops sessions (users log in again)
+    # and anything still queued. See design/decisions/gitea.md.
     #
-    # `cluster.nodes` is the TOTAL pod count including replicas
-    # (nodes = primaries + primaries * replicas), so 3 primaries each with one
-    # replica = 6. The chart's own default (nodes: 3 / replicas: 0) is 3
-    # primaries with NO failover: losing one primary drops its hash slots,
-    # `cluster_state` goes to fail, and gitea hard-fails on cache/session/queue.
+    # The chart refuses to render with both subcharts enabled. Keep the
+    # cluster key explicitly false: it defaults to enabled.
     valkey-cluster:
+      enabled: false
+    valkey:
       enabled: true
-      cluster:
-        nodes: 6
-        replicas: 1
-      # Sized from a 30d VictoriaMetrics peak of 32Mi per node. The Bitnami
-      # subchart's default `resourcesPreset` reserved 128Mi x 6 pods = 768Mi of
-      # scheduler capacity for a workload that never exceeded 32Mi -- gitea's
-      # cache, session and queue are all tiny. Request is 2x observed peak and
-      # the limit 4x, so a queue backlog still has headroom. Setting `resources`
-      # makes the subchart ignore `resourcesPreset` entirely (including the
-      # ephemeral-storage numbers the preset also carried).
-      # Note the nesting: the Bitnami subchart puts its node config under its own
-      # `valkey` key, so the path is `valkey-cluster.valkey.resources`. Setting a
-      # bare `valkey-cluster.resources` renders no error and changes nothing --
-      # the preset silently stays in effect. Verify with `helm template`.
-      valkey:
+      architecture: standalone
+      # No auth, as the cluster before it: valkey is reachable only inside the
+      # cluster, and a password would be one more secret. The gitea chart builds
+      # its connection string from `global.valkey.password` (default `changeme`),
+      # so blank it too or gitea sends a password the server never set.
+      auth:
+        enabled: false
+      global:
+        valkey:
+          password: ""
+      primary:
+        # emptyDir data dir: cache/session/queue are disposable.
+        persistence:
+          enabled: false
+        # Sized from a 30d VictoriaMetrics peak of 32Mi per cluster node; setting
+        # `resources` makes the Bitnami subchart ignore `resourcesPreset`. The
+        # path is `valkey.primary.resources`: a wrong path renders no error and
+        # leaves the preset in effect. Verify with `helm template`.
         resources:
           requests:
             cpu: 25m
@@ -82,8 +85,6 @@ spec:
           limits:
             cpu: 150m
             memory: 128Mi
-    valkey:
-      enabled: false
 
     # Gitea uses the chart's default claim, `gitea-shared-storage`: the repositories,
     # app.ini and keys live there, and gitea-backup backs it up. Never set
@@ -156,7 +157,7 @@ spec:
           SSH_DOMAIN: gitea.${CLUSTER_DOMAIN}
           LFS_START_SERVER: true
 
-        # NOTE: do not set cache / session / queue here. While valkey-cluster is
+        # NOTE: do not set cache / session / queue here. While valkey is
         # enabled the chart unconditionally overwrites ADAPTER, PROVIDER, TYPE
         # and the CONN_STR/HOST/PROVIDER_CONFIG values (`_helpers.tpl`, "valkey
         # queue" block) — anything declared here is silently discarded, so git

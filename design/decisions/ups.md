@@ -64,7 +64,9 @@ FSD ("forced shutdown") is raised per UPS name, so each name works as a shutdown
    node's `nut-client` runs `/sbin/poweroff`. That path calls the Shutdown API **without force**,
    and `/sbin/poweroff` has no force option, so it cordons and drains: up to 1 min for the
    cordon, plus up to 5 min of evictions (`DrainTimeout`). The `postgres-primary` PDB (0
-   disruptions) and `gitea-valkey-cluster` always stall that drain for the full 5 min.
+   disruptions) always stalls that drain for the full 5 min. (The old 6-pod
+   `gitea-valkey-cluster` did too; its standalone replacement has a `maxUnavailable: 1`
+   PDB over one pod, which should not.)
    **Why not a pod:** an in-cluster upsmon/talosctl would depend on Kubernetes being healthy
    during the outage. **Why not removing the PDBs:** the CNPG primary PDB is by design, and
    any future chart's PDB would silently bring the stall back.

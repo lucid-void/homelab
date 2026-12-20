@@ -11,8 +11,8 @@ spec:
       app.kubernetes.io/name: *app
   dependsOn:
     # openebs-hostpath, not nfs-client: CouchDB fsyncs on every write and the
-    # NFS/fsync-locking trap is already documented for RomM's valkey and the
-    # gitea valkey TODO.
+    # NFS/fsync-locking trap is already documented for RomM's valkey and
+    # gitea's valkey (design/decisions/gitea.md).
     - name: openebs
     - name: shared-gateway
     - name: sealed-secrets

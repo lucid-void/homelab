@@ -102,8 +102,8 @@ Every service is reachable only on the internal network or via Netbird VPN.
 | Paperless-ngx | paperless | HelmRelease | `paperless.<domain>` | Keycloak OIDC (django-allauth) | `nfs-client` PVCs (data + media); CNPG Postgres |
 | paperless-backup | paperless | CronJob | — | — | Daily 04:00; Postgres dump + data/media PVCs; restic → rclone-filen |
 | Proton Mail Bridge | paperless | HelmRelease | — (ClusterIP `protonmail-bridge`: `:143` IMAP for Paperless, `:25` SMTP for Keycloak) | Proton account, entered once via CLI; state in the pod's vault | `openebs-hostpath` PVC (vault + gluon SQLite + message cache). Not backed up — recovery is a re-login |
-| Gitea | gitea | HelmRelease | `gitea.<domain>` (HTTPS via HTTPRoute; git-over-SSH on `:22` via TCPRoute) | Keycloak OIDC (web); SSH keys (git) | `nfs-client` PVC (repos/LFS/attachments); CNPG Postgres; bundled `valkey-cluster` for cache/session/queue |
-| gitea-valkey-cluster | gitea | StatefulSet (chart dep) | — | — | Cache/session/queue backing Gitea. 3 primaries + 1 replica each (`nodes: 6`, `replicas: 1`); `valkey-data-*` `nfs-client` PVCs. Disposable data — recreate rather than repair |
+| Gitea | gitea | HelmRelease | `gitea.<domain>` (HTTPS via HTTPRoute; git-over-SSH on `:22` via TCPRoute) | Keycloak OIDC (web); SSH keys (git) | `nfs-client` PVC (repos/LFS/attachments); CNPG Postgres; bundled standalone `valkey` for cache/session/queue |
+| gitea-valkey-primary | gitea | StatefulSet (chart dep) | — | — | Cache/session/queue backing Gitea. One standalone pod, no auth, data on `emptyDir`: a restart drops sessions and queued jobs |
 | gitea-backup | gitea | CronJob | — | — | Daily 05:00; Postgres dump + the `gitea-shared-storage` PVC (the one Gitea really uses); restic → rclone-filen |
 | FreshRSS | freshrss | HelmRelease | `rss.<domain>` | Keycloak OIDC (Apache mod_auth_openidc) | `nfs-client` PVC (config); CNPG Postgres |
 | freshrss-backup | freshrss | CronJob | — | — | Daily 06:00; `freshrss-data` PVC, no downtime; restic → rclone-filen |

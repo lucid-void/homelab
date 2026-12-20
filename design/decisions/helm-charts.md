@@ -44,7 +44,7 @@ causes `ImagePullBackOff`. The HelmRelease overrides it:
   `Ready` proves the release installed, not that your values were understood. Live
   examples: `k8s-cleaner` declared a **top-level** `resources:` block while the chart
   reads `controller.resources`, so the container ran `resources: {}`; gitea's
-  `valkey-cluster.resources` does nothing because the real path is
+  old `valkey-cluster.resources` did nothing because the real path was
   `valkey-cluster.valkey.resources`.
 - **Check the *subchart's* `values.yaml`, not the parent's `@param` list** — the parent
   only documents keys it chose to surface, and subcharts are where the wrong-path

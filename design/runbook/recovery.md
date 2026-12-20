@@ -99,7 +99,7 @@ Step 1 is load-bearing and is the non-obvious part. `nfs-client` derives its sha
 from `<namespace>-<pvcname>` (`idTemplate` in the democratic-csi values) and the class is
 `Retain`, so the **recreated PVC re-adopts the exact same directory**. Skip the
 rename and `pg_basebackup` finds a populated PGDATA and you are back where you started.
-Same trap as the Gitea valkey rebuild; see `design/docs/storage.md`.
+Same trap that hit rebuilds of the old Gitea valkey cluster; see `design/docs/storage.md`.
 
 The first join attempt may `Error` if the primary crashes mid-basebackup — the Job
 retries on its own. At ~500 MB the basebackup takes seconds, so it completes even

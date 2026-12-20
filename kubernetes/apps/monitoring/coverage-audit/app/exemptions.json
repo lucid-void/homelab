@@ -9,7 +9,7 @@
   "backup": {
     "ai/clef-data": "re-downloadable venv and weights",
     "ai/llama-models": "re-downloadable weights",
-    "gitea/valkey-data-gitea-valkey-cluster-*": "disposable cache, recreate rather than repair",
+    "gitea/valkey-data-gitea-valkey-cluster-*": "left over from the removed valkey cluster (#216), mounted by nothing; delete these PVCs by hand, then this line",
     "immich/immich-model-cache": "re-downloadable ML models",
     "security/*trivy-server*": "trivy-server's vulnerability DB cache, re-downloaded on demand",
     "media/media-nfs": "the Synology media share itself, not app state",

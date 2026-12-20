@@ -30,16 +30,29 @@ dual-ARP/RST trap. The Gateway Service is `externalTrafficPolicy: Cluster`, so G
 logs the cluster-internal source IP (`10.244.x.x`), not the real client IP. Gatus checks
 `tcp://gitea.<domain>:22` as a separate check from the HTTPS one.
 
-**Cache/session/queue run on a bundled valkey cluster, not memory.** Chart v11 renamed
-the dependency `redis-cluster` → `valkey-cluster`; a values file still setting
-`redis-cluster.enabled: false` is a silent no-op (default `enabled: true`), and while
-valkey is enabled the chart unconditionally overwrites `cache.ADAPTER`/
+**Cache/session/queue run on one standalone valkey pod on `emptyDir`** (the chart's
+`valkey` subchart, `architecture: standalone`, `primary.persistence.enabled: false`;
+since #216, 2026-12). It replaced a 6-pod `valkey-cluster` on `nfs-client`:
+
+- Gitea runs one pod, so cluster HA bought little: Gitea is down whenever its own pod is.
+- Valkey on NFS is the fsync/locking trap that also keeps RomM's and Minecraft's valkey
+  on `emptyDir`.
+- The cluster's replica-to-primary pairing (`CLUSTER REPLICATE`) lived in each node's
+  `nodes.conf`, imperative runtime state that every rebuild lost.
+- A live check on 2026-12-20 found all 6 pods on cp-1 and cp-2 anyway, so a single node
+  loss could still take slots down.
+
+**Accepted cost:** a valkey restart or reschedule drops every session (users log in
+again) and whatever was queued at that moment. Valkey runs **without auth**, as the
+cluster did: it is reachable only in-cluster, and a password would be one more secret.
+The gitea chart builds its connection string from `valkey.global.valkey.password`
+(default `changeme`), so that is blanked alongside `valkey.auth.enabled: false`.
+
+While valkey is enabled the chart unconditionally overwrites `cache.ADAPTER`/
 `session.PROVIDER`/`queue.TYPE` and their connection strings (`_helpers.tpl`, "valkey
 queue" block) — any `memory`/`channel` values in the HelmRelease are silently discarded.
-`cluster.nodes` is the **total** pod count including replicas
-(`nodes = primaries + primaries * replicas`), so 3 primaries + 1 replica each is
-`nodes: 6, replicas: 1`; the chart default `nodes: 3 / replicas: 0` is 3 primaries with
-no failover.
+The chart fails to render with both `valkey` and `valkey-cluster` enabled, and
+`valkey-cluster` defaults to enabled, so keep it explicitly `false`.
 
 **OIDC.** Callback URI: `https://gitea.<domain>/user/oauth2/Keycloak/callback` — the
 provider name segment is case-sensitive and must match `gitea.oauth[].name` exactly.
@@ -152,35 +165,9 @@ PRs are reviewed on request. Its trigger is an Orca automation outside this repo
   `gateway.cilium.io/backend-service`/`-port`) pointing straight at the pod's `:2222`, so
   a working TCPRoute leaves no trace in the CEC. `enable-gateway-api-proxy-protocol`
   cannot recover the client IP here because this path never reaches Envoy.
-- **Scaling the valkey cluster is not a plain `nodes` bump** — new pods never join on
-  their own, so their `cluster_state:ok` readiness probe never passes, Helm times out on
-  `--wait`, and Flux rolls back. Neither documented path works unattended:
-  `cluster.update.addNodes: true` runs as a `post-upgrade` hook, but `--wait` blocks on
-  the StatefulSet being Ready *before* post-upgrade hooks fire, so it deadlocks; cluster
-  creation otherwise happens only in pod 0's entrypoint
-  (`VALKEY_CLUSTER_CREATOR=yes`), which fires only when pod 0's data dir is empty. The
-  rollout that works: `flux suspend` → scale the StatefulSet to 0 → wipe the data
-  directories in place (commands below) → resume → scale to the target.
-- **Deleting the valkey PVCs does not clear the data** — `nfs-client` share paths are
-  derived from namespace+PVC name and the class is `Retain`, so a same-named PVC
-  re-adopts the old directory and pod 0 skips cluster creation, re-forming the old
-  topology with stale node IDs. Wipe the directory contents in place instead:
-
-  ```bash
-  kubectl scale sts <name> -n <ns> --replicas=0
-  # run a throwaway root pod mounting each PVC, then:
-  #   find /d -mindepth 1 -maxdepth 1 -exec rm -rf {} +
-  kubectl scale sts <name> -n <ns> --replicas=<n>
-  ```
 - **Scaling the StatefulSet to 0 makes Helm's `--wait` succeed trivially** (0/0 reads as
   Ready) — a stuck `pending-upgrade` release can flip to `deployed` while the live
   StatefulSet is empty. Check `spec.replicas` against the chart, not just HR `Ready`.
-- **After any valkey recreate, pair replicas onto a different node than their primary
-  with `CLUSTER REPLICATE`** — `valkey-cli --cluster create` pairs each primary with the
-  replica on its own node by default, so a single node loss kills both and takes the
-  slots down. This pairing lives in each node's `nodes.conf`, which is runtime state:
-  it survives restarts but not a rebuild, so re-check `cluster nodes` against
-  pod→node placement after every recreate.
 
 ## Verify
 
