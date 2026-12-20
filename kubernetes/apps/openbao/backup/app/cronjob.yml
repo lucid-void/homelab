@@ -66,7 +66,7 @@ spec:
           # message; the KubeJobFailed alert reports it instead.
           initContainers:
             - name: login
-              image: docker.io/openbao/openbao-distroless:2.7.3
+              image: docker.io/openbao/openbao-distroless:2.7.4
               command: ["/usr/bin/bao", "agent", "-config=/scripts/agent.hcl"]
               env: &baoEnv
                 - name: BAO_ADDR
@@ -99,7 +99,7 @@ spec:
                   mountPath: /scripts
                   readOnly: true
             - name: snapshot
-              image: docker.io/openbao/openbao-distroless:2.7.3
+              image: docker.io/openbao/openbao-distroless:2.7.4
               command: ["/usr/bin/bao", "operator", "raft", "snapshot", "save", "/work/openbao.snap"]
               env: *baoEnv
               securityContext: *sc
