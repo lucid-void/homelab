@@ -10,6 +10,19 @@ k8sServicePort: 7445
 # take effect on existing workloads.
 MTU: 9000
 
+# BPF masquerading, which BPF host routing needs. Without it the agent logs
+# "BPF host routing requires enable-bpf-masquerade. Falling back to legacy host
+# routing" and pod/Service traffic still goes through host netfilter. Needs Talos
+# `forwardKubeDNSToHost: false` on every node first, or CoreDNS breaks (Talos
+# known issue, see design/decisions/dns.md). Issue #207, step 1.
+bpf:
+  masquerade: true
+
+# Run the BPF datapath (NodePort/LB, masquerading) on the LAN NIC only. Left to
+# auto-detection, Cilium also attaches to the Netbird `wt0` interface on every
+# node, which is not a cluster network.
+devices: ens18
+
 # Resource requests. Sized from a 30d VictoriaMetrics window (p90 / peak MiB,
 # `container_memory_working_set_bytes` pinned to metrics_path="/metrics/cadvisor").
 # Before this, every Cilium container ran with NO requests at all: the 100m/10Mi

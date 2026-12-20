@@ -21,6 +21,11 @@ load-bearing and must stay explicit:
 - `gatewayAPI.enableAlpn: true`
 - `MTU: 9000`
 
+`bpf.masquerade: true` turns on BPF host routing (it is a hard requirement; without it
+the agent falls back to legacy host routing through netfilter), and `devices: ens18` keeps
+the BPF datapath off the Netbird `wt0` interface. Routing is still VXLAN tunnel mode
+(issue #207 tracks native routing).
+
 Jumbo frames run end to end: node `ens18` is pinned to `mtu: 9000` in `talconfig.yaml`,
 and the Proxmox tap is already 9000 via `infra/terraform/kubernetes.tf`, propagated into
 the guest by virtio `host_mtu`. All three control planes are VMs on the same Proxmox
@@ -39,6 +44,13 @@ confirm the bridge supports 9000 before changing anything here.
   picks the Netbird `wt0` interface (MTU 1280) and throttles ALL pod traffic to
   ~1200–1280 byte frames (`cilium_vxlan` and pod `lxc*` at 1280, `cilium_wg0` at 1200).
   The talconfig Netbird IP guards do not cover MTU detection.
+- **Never turn on `bpf.masquerade` without Talos `forwardKubeDNSToHost: false`** on every
+  node — Talos documents CoreDNS breaking with the two together (see `dns.md`). Turning
+  the Talos setting back on needs `bpf.masquerade` off first.
+- **Keep `devices` pinned to `ens18`** — auto-detection also attaches the BPF programs to
+  `wt0`. If Netbird clients lose a LoadBalancer IP (`.50`–`.54`) after this, check whether
+  the Netbird routing peer is also that IP's L2-announcement holder: with no program on
+  `wt0`, its forwarded traffic gets no BPF service translation on that node.
 - **1.6.1 is the floor for TCPRoute — do not roll the bundle below it** — Cilium 1.20
   added TCPRoute/UDPRoute, but `HasTCPRouteSupport` checks the
   **`gateway.networking.k8s.io/v1`** GVK, and TCPRoute only reaches `v1` in bundle 1.6;
