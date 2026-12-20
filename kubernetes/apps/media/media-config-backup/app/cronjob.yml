@@ -24,7 +24,7 @@ spec:
         spec:
           serviceAccountName: media-config-backup
           restartPolicy: Never
-          # No podAffinity: the ten apps run on different nodes. The nfs-client CSI driver has
+          # No podAffinity: the eleven apps run on different nodes. The nfs-client CSI driver has
           # attachRequired: false, so an RWO claim is not pinned to one node.
           securityContext:
             runAsNonRoot: true
@@ -72,6 +72,10 @@ spec:
               persistentVolumeClaim:
                 claimName: tdarr-config
                 readOnly: true
+            - name: tautulli-config
+              persistentVolumeClaim:
+                claimName: tautulli-config
+                readOnly: true
             - name: rclone-config
               secret:
                 secretName: rclone-secret
@@ -97,7 +101,7 @@ spec:
                 - name: NAMESPACE
                   value: media
                 - name: SCALE_DOWN
-                  value: "crosswatch kavita prowlarr sabnzbd seerr suwayomi-app"
+                  value: "crosswatch kavita prowlarr sabnzbd seerr suwayomi-app tautulli"
                 - name: RCLONE_CONFIG
                   value: /rclone-config/rclone.conf
                 - name: HOME
@@ -138,6 +142,9 @@ spec:
                   readOnly: true
                 - name: tdarr-config
                   mountPath: /data/tdarr
+                  readOnly: true
+                - name: tautulli-config
+                  mountPath: /data/tautulli
                   readOnly: true
                 - name: rclone-config
                   mountPath: /rclone-config

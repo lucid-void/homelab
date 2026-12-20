@@ -373,6 +373,17 @@ data:
         headers:
           Connection: close
 
+      # /status answers without Tautulli's login; / is a 303 to it.
+      - name: Tautulli
+        group: media
+        url: https://tautulli.${CLUSTER_DOMAIN}/status
+        interval: 1m
+        conditions:
+          - "[STATUS] == 200"
+          - "[CERTIFICATE_EXPIRATION] > 360h"
+        headers:
+          Connection: close
+
       - name: Seerr
         group: media
         url: https://seerr.${CLUSTER_DOMAIN}/api/v1/status

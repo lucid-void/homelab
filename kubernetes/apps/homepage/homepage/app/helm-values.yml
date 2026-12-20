@@ -46,6 +46,10 @@ config:
             href: https://plex.${CLUSTER_DOMAIN}
             description: Media server
             icon: plex.png
+        - Tautulli:
+            href: https://tautulli.${CLUSTER_DOMAIN}
+            description: Plex activity and stats
+            icon: tautulli.png
         - Jellyfin:
             href: https://jellyfin.${CLUSTER_DOMAIN}
             description: Media server (SSO)
