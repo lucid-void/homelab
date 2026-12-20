@@ -15,6 +15,9 @@ https://gitea.<domain>/lucid-void/homelab/issues?state=open&labels=8
 
 - NFS and intra-cluster Postgres traffic run cleartext on the internal VLAN — accepted
   risk; private network, VPN-gated (see `design/architecture.md` → Key decisions).
+- No image digest pinning or signature verification — accepted risk, decided on
+  2026-12-20 (Gitea #222); see `design/decisions/images.md` → *No digest pinning or
+  signature verification*.
 - 64 single-replica Deployments, 2 PDBs, and `postgres-primary` allows 0 disruptions —
   a Talos rolling upgrade blocks on it and takes most services down as it proceeds.
   Reasonable homelab trade-off; design/runbook/operations.md's upgrade section should state it

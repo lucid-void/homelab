@@ -1,6 +1,6 @@
 # Image pinning
 
-**Contents:** Current state · Rules · Verify · Mutable upstream tags: how to confirm, and the Renovate rules · Release age · Image vulnerability scanning (CI)
+**Contents:** Current state · Rules · Verify · Mutable upstream tags: how to confirm, and the Renovate rules · Release age · No digest pinning or signature verification (accepted risk) · Image vulnerability scanning (CI)
 
 **Read before editing:** `.github/renovate.json` (read-only — do not modify it here), `.gitea/workflows/image-scan.yml`, `.github/scripts/`, any manifest carrying an image tag
 
@@ -9,7 +9,8 @@
 Images are pinned to a minor semver or an exact tag (e.g. `traefik:v3.1`) — never a
 rolling major tag (`latest`, `3`). A digest may be added to the tag, written
 `tag: "X.Y.Z@sha256:…"` so Renovate bumps both together (`trivy-operator`,
-`openspeedtest`); a bare digest with no tag is not allowed.
+`openspeedtest`); a bare digest with no tag is not allowed. Those two predate the policy
+below: do not add a digest to any other image.
 
 **linuxserver.io (lscr) images are the exception and must use the full tag**, e.g.
 `plex:1.43.3.10896-cb3ebc72d-ls321`, `sabnzbd:5.1.2-ls270`. lscr's short `X.Y.Z` tag is
@@ -105,6 +106,23 @@ a yanked or hot-fixed release never reaches a PR. `minimumReleaseAgeBehaviour:
 timestamp-optional` goes with it: many registries publish no release timestamp, and the
 default (`timestamp-required`) would hold those updates forever with no error — the same
 silence as "already current".
+
+## No digest pinning or signature verification (accepted risk)
+
+Decided by the owner on 2026-12-20 (Gitea #222).
+
+- **Decision:** minor-semver (or lscr full) tags only. No digest pinning, no image
+  signature verification.
+- **Why:** with digests Renovate opens a PR for every upstream rebuild, too many to
+  review. The remaining guards are tag pinning, `minimumReleaseAge`, and the
+  `image-scan` CI gate.
+- **Rejected:** digest pinning across the repo; Kyverno or cosign `verifyImages`, even
+  for the custom `ghcr.io/lucid-void/*` images.
+- **Accepted risk:** a re-pushed tag or a compromised registry or upstream image is
+  pulled without any check that it is the image that was reviewed.
+- **Revisit if:** a supply-chain incident hits an image we run; Renovate can group or
+  auto-merge digest bumps so the PR volume stops being a cost; or the cluster gains
+  anything exposed beyond the VPN-gated private network.
 
 ## Image vulnerability scanning (CI)
 
