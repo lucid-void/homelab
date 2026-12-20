@@ -188,9 +188,10 @@ rebuild path, or an in-place restore into production.
   sit on different nodes, and the `nfs-client` CSIDriver has `attachRequired: false`, so
   an RWO claim is not held to one node. The uid matches the media apps' `PUID`/`PGID`,
   so files they write `0600` stay readable.
-- **`gitea-backup` mounts `gitea-shared-storage`, not `gitea-data`** — the HelmRelease's
-  `existingClaim: gitea-data` never took effect, and the job backed up that unused
-  volume until 2026-11-14. Snapshots in the Gitea repo older than that hold a database
+- **`gitea-backup` mounts `gitea-shared-storage`, Gitea's only data claim** — the old
+  `gitea-data` claim was never mounted by Gitea (its `existingClaim` value was a silent
+  no-op) and has been removed, but the job backed up that unused volume until
+  2026-11-14. Snapshots in the Gitea repo older than that hold a database
   dump but no repositories.
 - **`gitea-backup` runs as `1000:1000`, Gitea's own uid** — `/data/gitea` is mode `0700`,
   so as 65534 every snapshot lacked the config tree, including `app.ini` and the keys

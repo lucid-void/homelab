@@ -130,11 +130,12 @@ PRs are reviewed on request. Its trigger is an Orca automation outside this repo
   `main`. If a Gitea merge never deploys, check the mirror row's *Last update* in
   Settings → Repository before suspecting Flux.
 
-- **Gitea's data is on `gitea-shared-storage`, not `gitea-data`** — `persistence.existingClaim`
-  in the HelmRelease is a silent no-op on this chart, so the pod mounts the chart's
-  default claim and `gitea-data` (`pvc.yml`) is mounted by nothing. Never "correct" the
-  value to the chart's real key: that repoints Gitea at the unused volume. `gitea-backup`
-  mounts `gitea-shared-storage`. Cleanup is tracked in Gitea issue #216.
+- **Gitea's data is on `gitea-shared-storage`, the chart's default claim** — never set
+  `persistence.claimName` to another claim: that starts Gitea on an empty volume.
+  `gitea-backup` mounts `gitea-shared-storage`. The old `gitea-data` claim was never
+  mounted (its `existingClaim` value was a silent no-op on this chart) and was removed
+  in #216; its PV was `Retain`, so the files stay on the NAS under
+  `/volume2/Kubernetes/v/gitea-gitea-data`.
 - **Never declare `cache.ADAPTER`, `session.PROVIDER` or `queue.TYPE` while valkey is
   enabled** — the chart overwrites all three unconditionally, so a `memory`/`channel`
   value in git is not what the pod runs.

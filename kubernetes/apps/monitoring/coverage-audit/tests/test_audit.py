@@ -61,9 +61,9 @@ class Claims(unittest.TestCase):
                 "spec": {"jobTemplate": {"spec": {"template": {"spec": {"volumes": vols}}}}}}
 
     def test_only_backup_cronjobs_count(self):
-        got = audit.backed_up_claims([self.cj("gitea", "gitea-backup", ["gitea-data"]),
+        got = audit.backed_up_claims([self.cj("gitea", "gitea-backup", ["gitea-shared-storage"]),
                                       self.cj("media", "tdarr-trash-purge", ["media-nfs"])])
-        self.assertEqual(got, {"gitea/gitea-data"})
+        self.assertEqual(got, {"gitea/gitea-shared-storage"})
 
     def test_cronjob_without_volumes(self):
         cj = self.cj("postgres", "postgres-backup", [])
