@@ -12,7 +12,9 @@ spec:
     apiGroup: postgresql.cnpg.io
     kind: ClusterImageCatalog
     name: postgres-cnpg-immich
-    major: 17
+    # Same catalog and major as the shared cluster. Moving this is CNPG's offline
+    # pg_upgrade (design/runbook/operations.md), not a rolling update.
+    major: 19
   bootstrap:
     initdb:
       database: blocky
