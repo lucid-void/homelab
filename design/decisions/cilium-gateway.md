@@ -23,13 +23,18 @@ load-bearing and must stay explicit:
 
 `bpf.masquerade: true` turns on BPF host routing (it is a hard requirement; without it
 the agent falls back to legacy host routing through netfilter), and `devices: ens18` keeps
-the BPF datapath off the Netbird `wt0` interface. Routing is still VXLAN tunnel mode
-(issue #207 tracks native routing).
+the BPF datapath off the Netbird `wt0` interface. Routing is native (`routingMode: native`,
+`autoDirectNodeRoutes: true`, `ipv4NativeRoutingCIDR: 10.244.0.0/16`): every node holds a
+kernel route to each peer's podCIDR via that peer's `ens18` IP, which works only because all
+nodes share one L2 segment. WireGuard still encrypts pod → remote-pod traffic, but in native
+mode a LAN client → LoadBalancer IP → pod on another node is node-to-node traffic and goes
+unencrypted unless `encryption.nodeEncryption` is on (upstream "Which traffic is encrypted"
+table).
 
 Jumbo frames run end to end: node `ens18` is pinned to `mtu: 9000` in `talconfig.yaml`,
 and the Proxmox tap is already 9000 via `infra/terraform/kubernetes.tf`, propagated into
 the guest by virtio `host_mtu`. All three control planes are VMs on the same Proxmox
-host, so inter-node pod/VXLAN traffic rides the bridge rather than the physical switch —
+host, so inter-node pod traffic rides the bridge rather than the physical switch —
 confirm the bridge supports 9000 before changing anything here.
 
 ## Rules
@@ -42,7 +47,7 @@ confirm the bridge supports 9000 before changing anything here.
   token endpoint: Request failed").
 - **Never remove the explicit `MTU: 9000`** — Cilium's MTU auto-detection otherwise
   picks the Netbird `wt0` interface (MTU 1280) and throttles ALL pod traffic to
-  ~1200–1280 byte frames (`cilium_vxlan` and pod `lxc*` at 1280, `cilium_wg0` at 1200).
+  ~1200–1280 byte frames (pod `lxc*` at 1280, `cilium_wg0` at 1200; seen in tunnel mode).
   The talconfig Netbird IP guards do not cover MTU detection.
 - **Never turn on `bpf.masquerade` without Talos `forwardKubeDNSToHost: false`** on every
   node — Talos documents CoreDNS breaking with the two together (see `dns.md`). Turning
@@ -51,6 +56,10 @@ confirm the bridge supports 9000 before changing anything here.
   `wt0`. If Netbird clients lose a LoadBalancer IP (`.50`–`.54`) after this, check whether
   the Netbird routing peer is also that IP's L2-announcement holder: with no program on
   `wt0`, its forwarded traffic gets no BPF service translation on that node.
+- **Never add a node outside `172.16.20.0/24`, or on another L2 segment, while
+  `autoDirectNodeRoutes` is on** — the direct routes point straight at the peer's node IP
+  as next hop, so a node across a router gets unreachable pod routes. That needs BGP or a
+  return to `routingMode: tunnel`.
 - **1.6.1 is the floor for TCPRoute — do not roll the bundle below it** — Cilium 1.20
   added TCPRoute/UDPRoute, but `HasTCPRouteSupport` checks the
   **`gateway.networking.k8s.io/v1`** GVK, and TCPRoute only reaches `v1` in bundle 1.6;

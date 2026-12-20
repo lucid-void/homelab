@@ -47,7 +47,7 @@ is missing or was bypassed.
   pods on a node that cannot route `100.80.x.x` get DNS/API timeouts.
   Check: `kubectl get endpointslices -n default`. Fix: the per-node `advertise-address`
   patch on `cp-1/2/3`; apply the config and restart the kube-apiserver pods.
-- **A CiliumNode has a Netbird InternalIP** — cross-node VXLAN tunnels go to the wrong
+- **A CiliumNode has a Netbird InternalIP** — cross-node pod routes and WireGuard peers go to the wrong
   destination, so pods elsewhere cannot reach endpoints on that node.
   Check: `kubectl get ciliumnodes -o wide`. Fix: `kubectl delete ciliumnode <node>`;
   the agent recreates it from the node's InternalIP, which kubelet reports correctly

@@ -85,7 +85,7 @@ Declared in `talconfig.yaml` under each node's
 | OS | Talos Linux | Immutable, API-only, fully reproducible from config; no SSH attack surface |
 | Control plane count | 3, all schedulable | etcd quorum survives 1-node loss; general workloads need no worker VMs — the one worker, `llm-1`, is tainted and exists only to keep LLM inference off etcd members |
 | CNI | Cilium | eBPF dataplane, replaces kube-proxy, built-in Gateway API, Hubble observability |
-| Routing mode | VXLAN | Deployed and stable; native routing offers no practical benefit at homelab scale |
+| Routing mode | Native, auto direct node routes | All nodes share one L2 /24, so no encapsulation is needed; drops the VXLAN layer under WireGuard (issue #207) |
 | Ingress | Cilium Gateway API (not Traefik) | Cilium already required for CNI; single component to manage; Gateway API is the k8s standard |
 | TLS | cert-manager + wildcard cert | Single cert covers all services; DNS-01 requires no inbound ports |
 | DNS | external-dns with opt-in annotation | Prevents accidental wildcard DNS record creation; explicit per-route control |
@@ -106,7 +106,7 @@ Declared in `talconfig.yaml` under each node's
 
 See `design/docs/networking.md` for the full reference. Summary:
 
-- **CNI:** Cilium — VXLAN encapsulation, WireGuard node-to-node encryption, full
+- **CNI:** Cilium — native routing, WireGuard node-to-node encryption, full
   kube-proxy replacement
 - **Ingress:** Cilium Gateway API — single `shared` Gateway at `172.16.20.50` (L2
   announcement)

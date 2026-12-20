@@ -31,6 +31,20 @@ bpf:
 # node, which is not a cluster network.
 devices: ens18
 
+# Native routing instead of the VXLAN tunnel. All four nodes share one L2 /24 on
+# ens18, so each agent installs a kernel route to every peer's podCIDR via that
+# peer's node IP (autoDirectNodeRoutes); no BGP or external router needed. Traffic
+# inside ipv4NativeRoutingCIDR (the pod CIDR) is handed to the kernel unmasqueraded;
+# everything else, including pod -> LAN/NAS, is still BPF-masqueraded. WireGuard
+# stays on: pod -> remote-pod traffic still goes through cilium_wg0, now without
+# the VXLAN layer inside it, so new pods get a route MTU 50 bytes larger. Caveat
+# from the upstream encryption table: LAN client -> LoadBalancer IP -> pod on
+# another node counts as node-to-node traffic in native mode and is NOT encrypted
+# (it was in tunnel mode) unless encryption.nodeEncryption is on. Issue #207, step 2.
+routingMode: native
+autoDirectNodeRoutes: true
+ipv4NativeRoutingCIDR: 10.244.0.0/16
+
 # Resource requests. Sized from a 30d VictoriaMetrics window (p90 / peak MiB,
 # `container_memory_working_set_bytes` pinned to metrics_path="/metrics/cadvisor").
 # Before this, every Cilium container ran with NO requests at all: the 100m/10Mi

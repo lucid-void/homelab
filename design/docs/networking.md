@@ -51,9 +51,9 @@ Cilium is the CNI, kube-proxy replacement, and Gateway API controller.
 
 | Setting | Value |
 |---|---|
-| Routing mode | VXLAN encapsulation |
+| Routing mode | Native (`routingMode: native`, `autoDirectNodeRoutes: true`, `ipv4NativeRoutingCIDR: 10.244.0.0/16`) — all nodes on one L2 segment; see `design/decisions/cilium-gateway.md` |
 | Encryption | WireGuard node-to-node (`encryption.type: wireguard`) |
-| MTU | Jumbo frames — `MTU: 9000` set **explicitly** in Cilium values. The node NIC `ens18` is pinned to `mtu: 9000` in `talconfig.yaml` (and the Proxmox tap is 9000 in `infra/terraform/kubernetes.tf`). **Must be explicit:** Cilium's MTU auto-detection otherwise latches onto the Netbird `wt0` interface (1280) and throttles all pod traffic to ~1200–1280 byte frames. Cilium subtracts VXLAN + WireGuard overhead for pod/tunnel interfaces. Requires bridge/switch jumbo support end-to-end. |
+| MTU | Jumbo frames — `MTU: 9000` set **explicitly** in Cilium values. The node NIC `ens18` is pinned to `mtu: 9000` in `talconfig.yaml` (and the Proxmox tap is 9000 in `infra/terraform/kubernetes.tf`). **Must be explicit:** Cilium's MTU auto-detection otherwise latches onto the Netbird `wt0` interface (1280) and throttles all pod traffic to ~1200–1280 byte frames. Cilium subtracts WireGuard overhead from the pod route MTU. Requires bridge/switch jumbo support end-to-end. |
 | kube-proxy replacement | Full (`kubeProxyReplacement: true`, `k8sServiceHost: localhost`, `k8sServicePort: 7445` — KubePrism, VIP-independent) |
 | Hubble | Enabled — relay + UI |
 | L2 Announcements | Enabled (`l2announcements.enabled: true`) |
@@ -122,7 +122,7 @@ Netbird runs as a Talos extension (`siderolabs/netbird`) and adds a `wt0` WireGu
 | Component | Guard | Consequence if removed |
 |---|---|---|
 | etcd | `cluster.etcd.advertisedSubnets/listenSubnets: [172.16.20.0/24]` | etcd peers advertise Netbird IPs; quorum breaks across nodes |
-| kubelet | `machine.kubelet.nodeIP.validSubnets: [172.16.20.0/24]` | Node `InternalIP` is `100.80.x.x`; Cilium VXLAN tunnels go to wrong IPs |
+| kubelet | `machine.kubelet.nodeIP.validSubnets: [172.16.20.0/24]` | Node `InternalIP` is `100.80.x.x`; Cilium direct node routes and WireGuard peers point at wrong IPs |
 | kube-apiserver | Per-node `cluster.apiServer.extraArgs.advertise-address: <LAN IP>` | containerd picks `100.80.x.x` as `$(POD_IP)` for the static pod; API endpoint registers Netbird IP in the `kubernetes` Service endpoints |
 
 All three must be present. Symptom check:
