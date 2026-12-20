@@ -51,7 +51,7 @@ spec:
           # backup-tools bundles bash + curl, which is the whole dependency set.
           # No `apk add` at container start: an unbounded install is what wedged
           # three bootstrap Jobs for days in August 2026.
-          image: ghcr.io/lucid-void/backup-tools:v1.1.0
+          image: ghcr.io/lucid-void/backup-tools:v1.2.0
           command: ["/bin/bash", "/scripts/fetch-models.sh"]
           securityContext:
             readOnlyRootFilesystem: true

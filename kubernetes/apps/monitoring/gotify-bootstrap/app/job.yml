@@ -31,7 +31,7 @@ spec:
           # dependency set. This used to be a bare alpine image running
           # `apk add curl jq kubectl` at every start — a network fetch on every
           # run, and on 2026-08-15 a transient stall hung it for 39h.
-          image: ghcr.io/lucid-void/backup-tools:v1.1.0
+          image: ghcr.io/lucid-void/backup-tools:v1.2.0
           command: ["/bin/bash", "/scripts/bootstrap.sh"]
           env:
             - name: GOTIFY_ADMIN_PASS
