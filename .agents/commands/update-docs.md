@@ -61,10 +61,11 @@ Update `AGENTS.md` only if:
 
 Never add a gotcha's body to `AGENTS.md` — see "Where a new fact goes" below.
 
-### 5. Update design/TODO.md
+### 5. Update planned work and design/TODO.md
 
-- Mark items as done if they've been implemented
-- Add new known gaps discovered during the pass
+- Planned work goes in a Gitea issue on `lucid-void/homelab` labelled `planned` plus one
+  area label, never in `design/TODO.md`; close the issue when the work lands
+- Accepted gaps (known weaknesses deliberately left as they are) stay in `design/TODO.md`
 
 ## Where a new fact goes
 

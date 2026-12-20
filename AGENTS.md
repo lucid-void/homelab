@@ -97,7 +97,7 @@ large file whole.
 - UPS, NUT Pi, power-loss shutdown order: ups.md
 - topology, nodes, IP plan, Netbird, `talconfig.yaml`: design/architecture.md
 - bootstrap, upgrades, restore, recovery, VM provisioning (Packer, OpenTofu): design/runbook/CONTEXT.md
-- open work, known gaps: design/TODO.md
+- accepted gaps: design/TODO.md (planned work: Gitea issues labelled `planned`, never this file)
 
 ## Keeping docs in sync
 

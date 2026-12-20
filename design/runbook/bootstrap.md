@@ -140,7 +140,7 @@ sops -d /mnt/backups/keys/sealed-secrets-key.sops.yaml | kubectl apply -f -
 
 `/mnt/backups` is the workstation's mount of the Synology `backups` share
 (`/volume2/backups` on the NAS); how that mount is set up is not documented yet (tracked
-in `design/TODO.md`).
+in Gitea issue #198).
 
 **New cluster (fresh install):** skip the above.
 

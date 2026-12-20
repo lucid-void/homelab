@@ -75,7 +75,7 @@ Declared in `talconfig.yaml` under each node's
 
 | Topic | Decision |
 |---|---|
-| Tofu state | Local file `infra/terraform/terraform.tfstate` on the workstation — gitignored, not backed up (the `backend "pg"` block in `provider.tf` is commented out). If lost, the existing VMs and DNS records must be imported into a new state; a fresh `tofu apply` would try to create them again. See `design/TODO.md`. |
+| Tofu state | Local file `infra/terraform/terraform.tfstate` on the workstation — gitignored, not backed up (the `backend "pg"` block in `provider.tf` is commented out). If lost, the existing VMs and DNS records must be imported into a new state; a fresh `tofu apply` would try to create them again. See Gitea issue #198. |
 | UniFi backup | Not backed up — VLAN/firewall rules reconfigured manually after reset. |
 
 ### Design rationale

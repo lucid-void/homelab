@@ -10,7 +10,7 @@ Restoring a snapshot: `design/runbook/recovery.md`, "Restore OpenBao from a snap
 
 A pilot. OpenBao stores secrets, External Secrets Operator (ESO) copies them into
 Kubernetes Secrets, and one value uses it: Homebox's API-key pepper. Everything else stays
-in Sealed Secrets. **No other app moves until the restore test in `design/TODO.md` has passed.**
+in Sealed Secrets. **No other app moves until the restore test in Gitea issue #199 has passed.**
 
 ```
 openbao-unseal (SealedSecret) ──unseals──> OpenBao ──ESO──> Secret homebox/homebox-openbao ──> Homebox

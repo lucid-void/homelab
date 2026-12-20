@@ -5,7 +5,7 @@
 ## Current state
 
 Re-encodes H.264 to HEVC to shrink `/volume2/Media`. Status: manifests built; the libraries,
-the flow, the test encode and the pilot are runtime work still to do (`design/TODO.md`).
+the flow, the test encode and the pilot are runtime work still to do (Gitea issue #227).
 
 - **Server** in `media` (`bjw-s/app-template`): UI on 8265 behind `tdarr.<domain>`,
   node port 8266 cluster-internal, config on a `tdarr-config` `nfs-client` PVC. No Keycloak

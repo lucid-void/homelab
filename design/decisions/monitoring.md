@@ -72,7 +72,7 @@ sends nothing when there are no gaps. Deliberate gaps are listed with a reason i
   hostname or `namespace/pvc`; an exemption with an empty reason is reported and
   exempts nothing.
 - **An `UNDECIDED:` reason in `exemptions.json` is a backlog entry, not a decision** —
-  it silences the audit for a gap nobody has ruled on. `design/TODO.md` tracks them.
+  it silences the audit for a gap nobody has ruled on. Each one needs a Gitea issue labelled `planned`.
 - **`coverage-audit`'s Flux Kustomization has no `targetNamespace`** — it owns a Role in
   `homepage` beside everything else in `monitoring`, and `targetNamespace` would move
   both into one namespace.

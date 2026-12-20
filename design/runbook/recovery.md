@@ -218,8 +218,8 @@ talosctl bootstrap \
 `--recover-from` replaces the plain `talosctl bootstrap` in step 3 of the full wipe —
 running both re-initialises etcd and discards the snapshot.
 
-> **Untested.** No etcd snapshot has been restore-tested end-to-end (TODO.md →
-> Planned, "No backup has ever been restore-tested end-to-end"). Treat the steps above
+> **Untested.** No etcd snapshot has been restore-tested end-to-end (Gitea
+> issue #199). Treat the steps above
 > as the intended procedure, not a verified one.
 
 ## Restore an application backup from a given date
@@ -270,7 +270,7 @@ a single file to stdout — handy for piping a `.pgdump` straight into `pg_resto
 > **Untested in place.** The weekly restore drill restores Keycloak, Gitea and Immich
 > to scratch and boots them ("The restore drill failed" below); no application has
 > been restored **into production**, and no other app has been restore-tested at all
-> (TODO.md → Planned, "Restore-test one backup end to end").
+> (Gitea issue #199).
 
 > **Obsidian/CouchDB restores have two extra constraints.** The snapshot holds CouchDB
 > *shard files*, not markdown — restoring produces a database, and the vault only comes
@@ -302,7 +302,7 @@ the other disks survived, there is no quorum: restore the snapshot with the wipe
 ## Restore OpenBao from a snapshot
 
 > Steps 2 to 4 tested 2026-12-16 on a throwaway cluster, step 1 not. Not yet run on the real
-> one (`design/TODO.md`).
+> one (Gitea issue #199).
 
 A restore replaces everything in OpenBao: secrets, policies, logins, recovery keys. It needs
 the unseal key the snapshot was made with. Apps keep running on the Secrets they have.
@@ -367,7 +367,7 @@ rebuilt from git re-attaches the old data. Stop after step 2 and check the apps.
 **Before you start, you need:** the Sealed Secrets controller key backup and the SOPS age
 key that decrypts it. The restic and rclone credentials for Filen exist only as
 SealedSecrets, so **without that key backup nothing on Filen can be decrypted** (the
-CRITICAL key-storage item in `design/TODO.md`). Gitea runs in-cluster, so the repo comes
+key-storage issue, Gitea #198). Gitea runs in-cluster, so the repo comes
 from GitHub.
 
 1. **Rebuild the cluster from git.** Follow "Recreate all control planes"; its step 5

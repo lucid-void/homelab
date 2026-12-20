@@ -84,7 +84,22 @@ is pruned. Bootstrap starts from GitHub, and the runbook covers "Gitea down: poi
 at GitHub" and "Gitea restored from backup". The `github-deploy-key` stays for both.
 The Mend
 Renovate GitHub app was removed from the repo the same day; self-hosted Renovate against
-Gitea and Gitea Actions for the PR checks are in `design/TODO.md`.
+Gitea and Gitea Actions for the PR checks replaced it (`design/decisions/renovate.md`,
+`design/decisions/gitea-actions.md`).
+
+**Bot accounts** (as of 2026-12-20). Two Gitea users act on `lucid-void/homelab`
+besides the owner:
+
+- **`orca`** — the Orca bots (Homelab-ops, Pull request review and dispatched workers)
+  open PRs, comment and write issues through the gitea MCP as this user. It is a
+  **Write** collaborator on `lucid-void/homelab`, not an admin, so branch protection
+  stops it merging into `main`. Its token lives in Orca's MCP config on the workstation,
+  never in this repo. It replaced the `renovate` user's token that the gitea MCP used
+  before, so agent PRs no longer show as authored by `renovate`.
+- **`renovate`** — kept for self-hosted Renovate only (`design/decisions/renovate.md`).
+
+The pull request review bot triages PRs authored by `renovate` only; worker and owner
+PRs are reviewed on request. Its trigger is an Orca automation outside this repo.
 
 ## Rules
 
@@ -103,6 +118,9 @@ Gitea and Gitea Actions for the PR checks are in `design/TODO.md`.
 - **Pull requests must stay enabled on `homelab`** — the repo came out of the pull-mirror
   conversion with the PR unit off, and Renovate reports such a repo as `blocked` and
   skips it (`design/decisions/renovate.md`).
+- **Never give `orca` admin or a branch-protection bypass** — it is how agents write to
+  the repo; Write without merge rights keeps the owner the only one who lands on `main`.
+  Its token never goes in the repo.
 - **Never merge on GitHub or let anything open PRs there** — the next mirror sync
   force-pushes Gitea `main` over it.
 - **The push mirror PAT needs `Workflows: read and write`, not just Contents** — GitHub
@@ -116,7 +134,7 @@ Gitea and Gitea Actions for the PR checks are in `design/TODO.md`.
   in the HelmRelease is a silent no-op on this chart, so the pod mounts the chart's
   default claim and `gitea-data` (`pvc.yml`) is mounted by nothing. Never "correct" the
   value to the chart's real key: that repoints Gitea at the unused volume. `gitea-backup`
-  mounts `gitea-shared-storage`. Cleanup is tracked in `design/TODO.md`.
+  mounts `gitea-shared-storage`. Cleanup is tracked in Gitea issue #216.
 - **Never declare `cache.ADAPTER`, `session.PROVIDER` or `queue.TYPE` while valkey is
   enabled** — the chart overwrites all three unconditionally, so a `memory`/`channel`
   value in git is not what the pod runs.

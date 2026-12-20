@@ -118,7 +118,7 @@ git push
 Normal recovery never reaches this point: it restores the **old** controller key from
 backup (below), so every SealedSecret in git still decrypts and nothing is re-sealed. If
 that key is lost, every SealedSecret must be re-sealed by hand from plaintext against
-the new cert. No procedure for that is written — tracked in `design/TODO.md`.
+the new cert. No procedure for that is written — tracked in Gitea issue #198.
 
 ### Backing Up the Controller Key
 
@@ -150,7 +150,7 @@ backup and the age key copy both sit on the Synology. The restic and rclone cred
 for the Filen offsite backups exist in git only as SealedSecrets. Lose the Synology and
 the workstation together and the offsite backups cannot be decrypted — only the paper
 copy of the age key survives, and it decrypts nothing without the key backup file.
-Tracked in `design/TODO.md`.
+Tracked in Gitea issue #198.
 
 ### Restoring the Key on Cluster Recreate
 

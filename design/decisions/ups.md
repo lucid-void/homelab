@@ -28,7 +28,7 @@ instead. On 2026-12-06 a one-off test run of `apcmicrolink`, built from NUT mast
 full set over USB: real power, load, voltage, current, temperature and the battery part (RBC6).
 That driver has **no driver-assisted shutdown** (no killpower), and its USB mode is experimental.
 It also can't share the USB port with `usbhid-ups`, so it isn't used. Re-check is in
-`design/TODO.md`.
+Gitea issue #203.
 
 **Logs:** DietPi keeps `/var/log` (the journal included) in RAM to spare the SD card, so it is lost
 at every power-off. `ups-log.service` copies only the NUT lines (`ups-shutdown`, `upsmon`,

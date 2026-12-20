@@ -34,8 +34,8 @@ Gitea's push mirror (`design/decisions/gitea.md`).
   address contains the private domain, and every commit merged into `main` is pushed to
   public GitHub. `RENOVATE_GIT_AUTHOR` pins `renovate@homelab.invalid`.
 - **Never turn on `automerge` or `platformAutomerge`** — merging into Gitea `main` is
-  publishing to GitHub and deploying through Flux; the owner merges every PR, and the CVE
-  and manifest gates do not run on Gitea yet (`design/TODO.md`).
+  publishing to GitHub and deploying through Flux; the owner merges every PR, after reading the CVE
+  and manifest gates (`design/decisions/gitea-actions.md`).
 - **Never disable Renovate with `"enabled": false` in `.github/renovate.json`** — that
   file is the only config; to pause it, suspend the CronJob in git
   (`spec.suspend: true`).
