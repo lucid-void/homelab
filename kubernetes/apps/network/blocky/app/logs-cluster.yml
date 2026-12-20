@@ -39,6 +39,12 @@ spec:
                 lbipam.cilium.io/ips: "172.16.20.54"
             spec:
               type: LoadBalancer
+              # Local: only the node running the primary announces .54, so the
+              # Pi's connection never hops to another node unencrypted. Postgres
+              # now sees the Pi's own IP; pg_hba is CNPG's default (password
+              # auth from any address), so nothing matched on node IPs. Issue
+              # #207, see design/decisions/cilium-gateway.md.
+              externalTrafficPolicy: Local
   resources:
     requests:
       cpu: 50m

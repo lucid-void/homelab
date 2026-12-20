@@ -93,10 +93,10 @@ pool-a is exclusively for the `shared` Gateway. pool-b is for any other `LoadBal
 
 | Service | IP | Port | Why pinned |
 |---|---|---|---|
-| `media/plex` (`plex-direct`) | 172.16.20.51 | 32400 | Plex `ADVERTISE_IP` hardcodes it |
-| `media/minecraft-proxy` (Velocity) | 172.16.20.52 | 25565 | matcha/vanilla A records via external-dns |
+| `media/plex` (`plex-direct`) | 172.16.20.51 | 32400 | Plex `ADVERTISE_IP` hardcodes it; `externalTrafficPolicy: Local` |
+| `media/minecraft-proxy` (Velocity) | 172.16.20.52 | 25565 | matcha/vanilla A records via external-dns; `externalTrafficPolicy: Local` |
 | `network/blocky` | 172.16.20.53 | 53 TCP+UDP | DHCP hands it to every client; `externalTrafficPolicy: Local` for real client IPs |
-| `network/blocky-logs-lan` | 172.16.20.54 | 5432 | The Pi's query log connection |
+| `network/blocky-logs-lan` | 172.16.20.54 | 5432 | The Pi's query log connection; `externalTrafficPolicy: Local` |
 
 ### Never share one pool-b IP between Services
 

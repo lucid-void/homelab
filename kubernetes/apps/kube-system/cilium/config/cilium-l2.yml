@@ -33,12 +33,13 @@ spec:
 # Cilium's L2 announcer creates one Lease per *Service* and elects each leader
 # independently, so two Services sharing an address (via
 # lbipam.cilium.io/sharing-key) get announced by two different nodes at once.
-# Both then answer ARP for it, and because externalTrafficPolicy is Cluster the
-# receiving node SNATs the flow locally — so when a client's ARP entry flips to
-# the other node mid-connection, its packets are re-SNATed under a fresh source
-# port, reach the backend pod as an unknown 4-tuple, and get RST. Long-lived
-# connections die within seconds; short HTTP bursts finish before a flip and
-# look fine, which is what made this so slow to spot.
+# Both then answer ARP for it. Back when these Services ran externalTrafficPolicy
+# Cluster, the receiving node SNATed the flow locally, so when a client's ARP entry
+# flipped to the other node mid-connection, its packets were re-SNATed under a fresh
+# source port, reached the backend pod as an unknown 4-tuple, and got RST. (They run
+# Local now, issue #207; a flip would then hit a node with no local backend.)
+# Long-lived connections died within seconds; short HTTP bursts finish before a
+# flip and look fine, which is what made this so slow to spot.
 #
 # Consumers pin themselves with lbipam.cilium.io/ips so an IP can't silently
 # migrate between Services on reconcile.

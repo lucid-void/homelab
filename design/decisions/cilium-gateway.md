@@ -31,6 +31,22 @@ mode a LAN client → LoadBalancer IP → pod on another node is node-to-node tr
 unencrypted unless `encryption.nodeEncryption` is on (upstream "Which traffic is encrypted"
 table).
 
+Node encryption stays off; the pool-b Services avoid the hop instead. Every pool-b
+Service (`.51`–`.54`) runs `externalTrafficPolicy: Local`, so only a node with a ready
+local backend announces the IP and the packet never leaves that node in plaintext. The
+Gateway (`.50`) needs none of this: Envoy's hop to the backend pod is pod traffic and
+already goes through WireGuard. Why not node encryption (issue #207):
+
+- Cilium opts control-plane nodes out by default, and 3 of the 4 nodes are control
+  planes, so it would cover almost nothing.
+- Forcing them in (empty `node-encryption-opt-out-labels`) breaks on every reboot. The
+  agent keeps its WireGuard private key at `/var/run/cilium/state/cilium_wg0.key`, and on
+  Talos `/var/run` is a symlink to the `/run` tmpfs, so each reboot generates a new key
+  (seen live: the key file's mtime matches each node's last boot). Peers keep encrypting to
+  the old key, so the rebooted node cannot reach the API to publish the new one, and with
+  control planes in, etcd peer traffic is cut off too. KubePrism does not help: it only
+  proxies to the same apiservers.
+
 Jumbo frames run end to end: node `ens18` is pinned to `mtu: 9000` in `talconfig.yaml`,
 and the Proxmox tap is already 9000 via `infra/terraform/kubernetes.tf`, propagated into
 the guest by virtio `host_mtu`. All three control planes are VMs on the same Proxmox
@@ -56,6 +72,13 @@ confirm the bridge supports 9000 before changing anything here.
   `wt0`. If Netbird clients lose a LoadBalancer IP (`.50`–`.54`) after this, check whether
   the Netbird routing peer is also that IP's L2-announcement holder: with no program on
   `wt0`, its forwarded traffic gets no BPF service translation on that node.
+- **Keep `externalTrafficPolicy: Local` on every pool-b Service** — with native
+  routing and no node encryption, `Cluster` sends LAN client traffic to a pod on another
+  node unencrypted. In v1.20 the L2 announcer only campaigns for a `Local` Service on
+  nodes with an alive local backend and releases the lease when it loses that backend
+  (`pkg/l2announcer`). The upstream L2 docs page still calls `Local` incompatible; that
+  text predates this code. In-cluster clients (Gatus, mc-monitor) still reach every
+  backend. A new pool-b Service needs `Local` too.
 - **Never add a node outside `172.16.20.0/24`, or on another L2 segment, while
   `autoDirectNodeRoutes` is on** — the direct routes point straight at the peer's node IP
   as next hop, so a node across a router gets unreachable pod routes. That needs BGP or a

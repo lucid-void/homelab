@@ -96,6 +96,11 @@ spec:
           lbipam.cilium.io/ips: "172.16.20.52"
           external-dns.alpha.kubernetes.io/enabled: "true"
           external-dns.alpha.kubernetes.io/hostname: matcha.${CLUSTER_DOMAIN},vanilla.${CLUSTER_DOMAIN}
+        # Local: only the node running Velocity announces .52, so player traffic
+        # never hops to another node unencrypted. Velocity now sees real client
+        # IPs, so login-ratelimit applies per player, not per node. Issue #207,
+        # see design/decisions/cilium-gateway.md.
+        externalTrafficPolicy: Local
         ports:
           minecraft:
             port: 25565

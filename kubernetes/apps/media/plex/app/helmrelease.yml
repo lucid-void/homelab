@@ -80,6 +80,11 @@ spec:
           # Service, leaders elected independently) and reset any long-lived
           # connection whose ARP entry flipped. minecraft-proxy now owns .52.
           lbipam.cilium.io/ips: "172.16.20.51"
+        # Local: only the node running Plex announces .51 and takes the traffic, so
+        # LAN client -> .51 never hops to another node unencrypted. Plex now sees
+        # the real client IP instead of a node IP. Issue #207, see
+        # design/decisions/cilium-gateway.md.
+        externalTrafficPolicy: Local
         ports:
           plex:
             port: 32400
