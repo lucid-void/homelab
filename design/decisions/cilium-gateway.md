@@ -76,6 +76,14 @@ confirm the bridge supports 9000 before changing anything here.
   Set `timeouts.request` on a route that serves long uploads or slow responses
   (`openspeedtest` uses `60s`). Envoy streams bodies; the Gateway adds no body-size cap.
 
+- **Keep `rollOutCiliumPods`, `operator.rollOutPods` and `envoy.rollOutPods` on.** On a values
+  change the chart rewrites only `cilium-config`, and running agents keep their startup
+  config. These add a configmap checksum to each pod template, so a config change rolls the
+  pods (two nodes at a time). Without them, BPF masquerade sat in the ConfigMap while every
+  agent kept logging "Falling back to legacy host routing" (#207). The
+  Gateway API CRD case above is different: the config does not change there, so the
+  operator still needs a manual restart.
+
 - **`externalTrafficPolicy: Local` works with L2 announcements on 1.20, despite the docs.**
   Cilium's L2 page still calls them incompatible, but `pkg/l2announcer` withdraws the
   announcement on any node with no live local backend. `network/blocky` relies on this for real
