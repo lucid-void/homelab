@@ -41,7 +41,10 @@ on `lucid-void/nixos-dotfiles` with its own sealed `gitea-runner-nix-secret`
 --no-build`, `nix eval`). Image `ghcr.io/lucid-void/gitea-runner-nix` is minimal, `FROM scratch`:
 the static runner binary, the official Nix tarball's closure (single-user, owned by uid
 1000) and the job tools (bash, coreutils, gitMinimal, nodejs-slim 24, ...) from a nixpkgs
-commit Renovate moves, substituted, never built. Debian is only its build stage. No
+commit Renovate moves, substituted, never built. Renovate moves only `NIXPKGS_REV`: its
+git-refs datasource offers any nixpkgs ref (even the tag `v208`) as a newer
+`NIXPKGS_BRANCH`, so a `nixpkgs` packageRule allows the current branch only. A new
+NixOS release is a hand edit of `NIXPKGS_BRANCH` plus that rule's regex. Debian is only its build stage. No
 distro glibc loader, so the runner config sets `node_download: false` and actions run on
 the image's Node. Its one accepted Critical is libssh2, which Nix itself links (curl,
 libgit2). `/etc/nix/nix.conf` on the read-only root sets flakes on, `sandbox = false` (no user namespaces in a restricted pod),
