@@ -35,6 +35,17 @@ kubectl get ciliumnodes -o wide   # all INTERNALIP must be 172.16.20.x (not 100.
 kubectl get endpointslices -n default   # all endpoints must be 172.16.20.x
 ```
 
+## Cilium agent: `table filter is incompatible, use 'nft' tool`
+
+The agent on one node logs `iptables ... table filter is incompatible, use 'nft' tool`
+and stops reconciling its rules. Cause: `ext-netbird` restarted mid-uptime, after Cilium
+had created the `filter` table, and wrote nft-only rules into it that Cilium's iptables
+cannot read. Seen 2026-12-20 (#207).
+
+Fix: reboot that node, which rebuilds the table with Cilium first (procedure:
+[operations.md](operations.md) → "Reboot a node safely"). Confirm with
+`talosctl service ext-netbird -n <ip>` that Netbird came back, and that the agent log is clean.
+
 ## Netbird IPs in cluster networking
 
 Netbird's `wt0` interface puts a `100.80.x.x` address on every node, and components

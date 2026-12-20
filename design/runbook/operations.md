@@ -5,6 +5,7 @@ One job: routine changes to a running cluster. Tools and conventions: [CONTEXT.m
 ## Contents
 
 - [Patch Talos machine config](#patch-talos-machine-config)
+- [Reboot a node safely](#reboot-a-node-safely)
 - [Grow the node disks](#grow-the-node-disks)
 - [Before resizing or adding a VM: check host memory](#before-resizing-or-adding-a-vm-check-host-memory)
 - [Upgrade Talos](#upgrade-talos)
@@ -22,20 +23,46 @@ One job: routine changes to a running cluster. Tools and conventions: [CONTEXT.m
 
 ## Patch Talos machine config
 
+The owner runs this; it is not driven by Flux. One node at a time, dry run first:
+
 ```bash
-# edit talconfig.yaml as needed
+# 1. edit kubernetes/talos/talconfig.yaml, then regenerate
 talhelper genconfig
+export TALOSCONFIG=$PWD/kubernetes/talos/clusterconfig/talosconfig
 
-# apply to all nodes (reboots only if required)
-talhelper apply
+# 2. per node: preview, then apply (reboots only if the change needs it)
+talosctl apply-config --nodes 172.16.20.12 \
+  --file kubernetes/talos/clusterconfig/homelab-k8s-cp-2.yaml --dry-run
+talosctl apply-config --nodes 172.16.20.12 \
+  --file kubernetes/talos/clusterconfig/homelab-k8s-cp-2.yaml --mode=auto
+# check the node is Ready before the next one
 
-# or target a single node
-talosctl apply-config \
-  --nodes 172.16.20.12 \
-  --file kubernetes/talos/clusterconfig/homelab-k8s-cp-2.yaml \
-  --talosconfig kubernetes/talos/clusterconfig/talosconfig \
-  --mode=auto
+# 3. a change to DNS settings (hostDNS, nameservers): restart CoreDNS afterwards
+kubectl -n kube-system rollout restart deploy/coredns
 ```
+
+The dry run prints the config diff and whether the change applies live or needs a
+reboot. If it needs a reboot, use "Reboot a node safely" below rather than letting
+`--mode=auto` reboot an undrained node.
+
+## Reboot a node safely
+
+Drain first. Without it the scheduler keeps placing pods on the node while it shuts
+down, and they fail: a plain `talosctl reboot` on 2026-12-20 left 188 pods in
+`NodeShutdown`.
+
+```bash
+kubectl drain <node> --ignore-daemonsets --delete-emptydir-data --timeout=5m
+talosctl reboot -n <ip>
+kubectl wait --for=condition=Ready node/<node> --timeout=10m
+kubectl uncordon <node>
+```
+
+The drain stalls on a pod behind a 0-disruption PDB (`postgres-primary`,
+`blocky-logs-primary`) when that pod is on the node; after the timeout, check only
+those remain (`kubectl get pods -A --field-selector spec.nodeName=<node>`) and reboot
+anyway. The node is cordoned, so nothing new lands on it. Between control planes, also
+wait for `talosctl -n 172.16.20.11 etcd members` to show 3.
 
 ## Grow the node disks
 
@@ -61,16 +88,8 @@ command. Until each node reboots, `talosctl get discoveredvolumes` shows a large
    `infra/terraform/kubernetes.tf` (one per node), then `tofu apply`. Proxmox grows
    the virtual disks online; nothing in the guest changes yet.
 
-3. **Roll the nodes one at a time**, waiting for `Ready` + etcd 3/3 between each:
-   ```bash
-   export TALOSCONFIG=$PWD/kubernetes/talos/clusterconfig/talosconfig
-   for n in 172.16.20.11 172.16.20.12 172.16.20.13; do
-     talosctl -n $n reboot
-     # wait for the node to come back Ready before continuing
-     kubectl wait --for=condition=Ready node/<name> --timeout=10m
-     talosctl -n 172.16.20.11 etcd members     # expect 3
-   done
-   ```
+3. **Reboot the nodes one at a time** with "Reboot a node safely" above, waiting for
+   `Ready` + etcd 3/3 between each.
 
 4. **Verify the partition actually grew** — this is the step that proves it worked:
    ```bash

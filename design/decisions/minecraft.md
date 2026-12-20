@@ -57,7 +57,7 @@ Sizing: `MEMORY=6G`, container memory limit `9Gi`. `terminationGracePeriodSecond
   `lbipam.cilium.io/sharing-key`** — Velocity shared `172.16.20.51` with Plex this way
   before its own `172.16.20.52`. Cilium's L2 announcer holds one `Lease` per
   Service and elects leaders independently, so a shared IP is announced by both
-  nodes; with `externalTrafficPolicy: Cluster` the receiving node SNATs locally; an
+  nodes; with `externalTrafficPolicy: Cluster` (as it was then) the receiving node SNATs locally; an
   ARP flip mid-session re-SNATs on the other, and the backend sends `RST` on an
   unknown 4-tuple. Tell: cross-VLAN clients break constantly, same-segment ones are
   fine; `RST` carries the *pod's* TTL (mimics the game server); the log shows only a

@@ -52,7 +52,8 @@ Cilium is the CNI, kube-proxy replacement, and Gateway API controller.
 | Setting | Value |
 |---|---|
 | Routing mode | Native (`routingMode: native`, `autoDirectNodeRoutes: true`, `ipv4NativeRoutingCIDR: 10.244.0.0/16`) — all nodes on one L2 segment; see `design/decisions/cilium-gateway.md` |
-| Encryption | WireGuard node-to-node (`encryption.type: wireguard`) |
+| Datapath | BPF host routing + BPF masquerade (`bpf.masquerade: true`), `devices: ens18` so Netbird `wt0` stays out; needs Talos `forwardKubeDNSToHost: false` — see `design/decisions/cilium-gateway.md` |
+| Encryption | WireGuard pod-to-pod (`encryption.type: wireguard`); node encryption off, so pool-b LoadBalancers use `externalTrafficPolicy: Local` — why in `design/decisions/cilium-gateway.md` |
 | MTU | Jumbo frames — `MTU: 9000` set **explicitly** in Cilium values. The node NIC `ens18` is pinned to `mtu: 9000` in `talconfig.yaml` (and the Proxmox tap is 9000 in `infra/terraform/kubernetes.tf`). **Must be explicit:** Cilium's MTU auto-detection otherwise latches onto the Netbird `wt0` interface (1280) and throttles all pod traffic to ~1200–1280 byte frames. Cilium subtracts WireGuard overhead from the pod route MTU. Requires bridge/switch jumbo support end-to-end. |
 | kube-proxy replacement | Full (`kubeProxyReplacement: true`, `k8sServiceHost: localhost`, `k8sServicePort: 7445` — KubePrism, VIP-independent) |
 | Hubble | Enabled — relay + UI |
@@ -109,7 +110,7 @@ cilium-l2announce-media-mc-router     → cp-3    (the historical example; that
 cilium-l2announce-media-plex-direct   → cp-2
 ```
 
-Both nodes then answer ARP for the same IP. Because `externalTrafficPolicy` is `Cluster`, whichever node receives a flow SNATs it locally, so the connection's conntrack state exists on that node alone. When a client's ARP entry flips to the other node mid-connection, its packets are re-SNATed there under a fresh source port, arrive at the backend pod as an unknown 4-tuple, and the pod's kernel replies `RST`.
+Both nodes then answer ARP for the same IP. Because `externalTrafficPolicy` was `Cluster` then, whichever node receives a flow SNATs it locally, so the connection's conntrack state exists on that node alone. When a client's ARP entry flips to the other node mid-connection, its packets are re-SNATed there under a fresh source port, arrive at the backend pod as an unknown 4-tuple, and the pod's kernel replies `RST`.
 
 Symptoms: long-lived TCP dies a few seconds in while short HTTP bursts complete fine (they finish before a flip); clients on the same L2 segment as the nodes are unaffected because their ARP entry stays pinned, while clients routed in from another VLAN break constantly because the router re-resolves on its own schedule. The `RST` carries the *pod's* TTL, not the gateway's, which rules out middlebox injection and misleadingly points at the backend.
 

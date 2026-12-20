@@ -21,6 +21,8 @@ load-bearing and must stay explicit:
 - `gatewayAPI.enableAlpn: true`
 - `MTU: 9000`
 
+The datapath is full eBPF: `kubeProxyReplacement: true` (settings table in
+`design/docs/networking.md`), BPF host routing and BPF masquerade.
 `bpf.masquerade: true` turns on BPF host routing (it is a hard requirement; without it
 the agent falls back to legacy host routing through netfilter), and `devices: ens18` keeps
 the BPF datapath off the Netbird `wt0` interface. Routing is native (`routingMode: native`,
@@ -72,13 +74,14 @@ confirm the bridge supports 9000 before changing anything here.
   `wt0`. If Netbird clients lose a LoadBalancer IP (`.50`–`.54`) after this, check whether
   the Netbird routing peer is also that IP's L2-announcement holder: with no program on
   `wt0`, its forwarded traffic gets no BPF service translation on that node.
-- **Keep `externalTrafficPolicy: Local` on every pool-b Service** — with native
-  routing and no node encryption, `Cluster` sends LAN client traffic to a pod on another
-  node unencrypted. In v1.20 the L2 announcer only campaigns for a `Local` Service on
-  nodes with an alive local backend and releases the lease when it loses that backend
-  (`pkg/l2announcer`). The upstream L2 docs page still calls `Local` incompatible; that
-  text predates this code. In-cluster clients (Gatus, mc-monitor) still reach every
-  backend. A new pool-b Service needs `Local` too.
+- **Keep `externalTrafficPolicy: Local` on every pool-b Service, and give a new one
+  `Local` too** — with native routing and no node encryption, `Cluster` sends LAN client
+  traffic to a pod on another node unencrypted. `Local` works with L2 announcements on
+  1.20 despite the docs: Cilium's L2 page still calls them incompatible, but
+  `pkg/l2announcer` only campaigns on nodes with a live local backend and releases the
+  lease when it loses that backend. Expect one brief gap while the announcement moves
+  during a rollout. In-cluster clients (Gatus, mc-monitor) still reach every backend.
+  Re-check that code before a Cilium major upgrade.
 - **Never add a node outside `172.16.20.0/24`, or on another L2 segment, while
   `autoDirectNodeRoutes` is on** — the direct routes point straight at the peer's node IP
   as next hop, so a node across a router gets unreachable pod routes. That needs BGP or a
@@ -110,17 +113,11 @@ confirm the bridge supports 9000 before changing anything here.
 
 - **Keep `rollOutCiliumPods`, `operator.rollOutPods` and `envoy.rollOutPods` on.** On a values
   change the chart rewrites only `cilium-config`, and running agents keep their startup
-  config. These add a configmap checksum to each pod template, so a config change rolls the
+  config: before #238 a values change touched the ConfigMap and nothing else. These add a configmap checksum to each pod template, so a config change rolls the
   pods (two nodes at a time). Without them, BPF masquerade sat in the ConfigMap while every
   agent kept logging "Falling back to legacy host routing" (#207). The
   Gateway API CRD case above is different: the config does not change there, so the
   operator still needs a manual restart.
-
-- **`externalTrafficPolicy: Local` works with L2 announcements on 1.20, despite the docs.**
-  Cilium's L2 page still calls them incompatible, but `pkg/l2announcer` withdraws the
-  announcement on any node with no live local backend. `network/blocky` relies on this for real
-  client IPs. Expect one brief gap while the announcement moves during a rollout. Re-check
-  that code before a Cilium major upgrade.
 
 ## Verify
 

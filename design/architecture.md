@@ -106,8 +106,8 @@ Declared in `talconfig.yaml` under each node's
 
 See `design/docs/networking.md` for the full reference. Summary:
 
-- **CNI:** Cilium — native routing, WireGuard node-to-node encryption, full
-  kube-proxy replacement
+- **CNI:** Cilium — native routing, BPF host routing, WireGuard pod-to-pod encryption,
+  full kube-proxy replacement
 - **Ingress:** Cilium Gateway API — single `shared` Gateway at `172.16.20.50` (L2
   announcement)
 - **TLS:** cert-manager, wildcard `*.<domain>` via Let's Encrypt DNS-01/Cloudflare
