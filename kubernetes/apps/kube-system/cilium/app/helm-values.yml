@@ -3,6 +3,14 @@ kubeProxyReplacement: true
 k8sServiceHost: localhost
 k8sServicePort: 7445
 
+# Roll the agent pods when cilium-config changes. The chart otherwise changes only
+# the ConfigMap, and running agents keep the config they started with until
+# something restarts them: PR 237 (BPF masquerade, devices) sat in cilium-config
+# while every agent still logged "Falling back to legacy host routing". This adds
+# a cilium-config checksum to the pod template, so merging this change itself
+# rolls the agents and activates PR 237. Issue #207.
+rollOutCiliumPods: true
+
 # Jumbo frames. The Talos node NICs are provisioned at MTU 9000 (infra/terraform/
 # kubernetes.tf); pin Cilium's datapath MTU to match instead of relying on
 # auto-detection. Cilium subtracts tunnel + WireGuard overhead automatically for
@@ -39,6 +47,8 @@ resources:
     memory: 640Mi   # p90 617, peak 631
 
 envoy:
+  # Same, keyed on the cilium-envoy bootstrap ConfigMap.
+  rollOutPods: true
   resources:
     requests:
       cpu: 25m
@@ -115,6 +125,8 @@ gatewayAPI:
   enableAlpn: true
 
 operator:
+  # Same as rollOutCiliumPods: the operator reads cilium-config too.
+  rollOutPods: true
   replicas: 1
   resources:
     requests:
