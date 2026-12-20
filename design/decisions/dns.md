@@ -58,6 +58,11 @@ queries are lost, and logging resumes on its own.
 
 - **Never point a node at `172.16.20.53`.** Nodes use the Pi, then the UDM. A node that needs
   the cluster's DNS to start the cluster can't recover from a full restart.
+- **Keep `machine.features.hostDNS.forwardKubeDNSToHost: false` in `talconfig.yaml`.**
+  CoreDNS then forwards to the node resolvers (Pi, then UDM) instead of Talos host DNS at
+  `169.254.116.108`. Talos documents that forwarding as broken with Cilium
+  `bpf.masquerade: true`, which BPF host routing needs (issue #207). After changing it,
+  restart the `coredns` pods so they pick up the new upstream.
 - **Set `nameservers` at node level in `talconfig.yaml`, never under `networkInterfaces[]`.**
   There it is silently dropped, and the node runs on Talos's default public resolvers.
 - **Add a `customDNS` mapping for any name not behind the Gateway.** The `<domain>` entry

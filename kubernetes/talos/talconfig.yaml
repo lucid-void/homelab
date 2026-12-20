@@ -50,6 +50,17 @@ patches:
           validSubnets:
             - 172.16.20.0/24
   - |-
+    # CoreDNS upstream: the node resolvers directly, not Talos host DNS. With
+    # forwardKubeDNSToHost (default true) CoreDNS forwards to 169.254.116.108,
+    # which Talos documents as broken under Cilium `bpf.masquerade: true`
+    # (siderolabs/talos#9200). Must be applied to every node BEFORE Cilium
+    # BPF masquerade ships (issue #207). Host DNS itself stays on for the node.
+    machine:
+      features:
+        hostDNS:
+          enabled: true
+          forwardKubeDNSToHost: false
+  - |-
     apiVersion: v1alpha1
     kind: ExtensionServiceConfig
     name: lldpd
