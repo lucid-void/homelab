@@ -27,26 +27,18 @@ spec:
         replicas: 1
         # SQLite on an RWO claim: never two pods at once.
         strategy: Recreate
-        pod:
-          securityContext:
-            runAsUser: 2202
-            runAsGroup: 2200
-            fsGroup: 2200
-            runAsNonRoot: true
         containers:
           app:
+            # linuxserver, like the rest of the media stack: the official
+            # ghcr.io/tautulli/tautulli image fails the CI image scan (18 Critical
+            # in grype, 22 in osv-scanner); grype finds none in this one. FULL -lsNNN tag.
             image:
-              repository: ghcr.io/tautulli/tautulli
-              tag: "v2.19.2"
-            # The image's start.sh needs root (usermod, chown, gosu). Run the CMD
-            # directly as 2202:2200 instead; WORKDIR is /app.
-            command: ["python", "Tautulli.py", "--datadir", "/config"]
+              repository: lscr.io/linuxserver/tautulli
+              tag: "v2.19.2-ls257"
             env:
               TZ: Europe/Brussels
-            securityContext:
-              allowPrivilegeEscalation: false
-              capabilities:
-                drop: ["ALL"]
+              PUID: "2202"
+              PGID: "2200"
             probes:
               liveness: &probes
                 enabled: true

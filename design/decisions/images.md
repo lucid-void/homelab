@@ -88,7 +88,7 @@ rules because the shapes differ:
 |---|---|---|
 | plex | 4-part + upstream git hash + `ls` | `1.43.3.10896-cb3ebc72d-ls321` |
 | sonarr, radarr, prowlarr, kavita | 4-part + `ls` (kavita has a leading `v`) | `4.0.19.2979-ls322`, `v0.9.0.2-ls121` |
-| sabnzbd | 3-part + `ls` | `5.1.2-ls270` |
+| sabnzbd, tautulli | 3-part + `ls` (tautulli has a leading `v`) | `5.1.2-ls270`, `v2.19.2-ls257` |
 | jellyfin | 2-part + Ubuntu base + `ls`, no separator | `12.1ubu2604-ls50` |
 
 The jellyfin rule matches the `ubu####` segment but does not capture it — it tracks the
