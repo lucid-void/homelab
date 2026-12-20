@@ -62,7 +62,7 @@ pod restarts with the old values. `DISABLE_REGISTRATION: false` +
 valid values are `keepUpdated`, `initialOnlyNoReset`, `initialOnlyRequireReset`).
 
 **Primary repo for this homelab.** `lucid-void/homelab` on Gitea is where every branch,
-PR and merge happens (Hermes, the owner, agent sessions). It was a pull mirror of GitHub
+PR and merge happens (the owner, agent sessions, Renovate). It was a pull mirror of GitHub
 until 2026-11-28 and was converted to a regular repository in the Danger Zone (the
 button shows only to the repo owner or a site admin). GitHub `lucid-void/Homelab` is now
 the public, off-site copy, fed by a Gitea **push mirror**:
@@ -71,7 +71,7 @@ the public, off-site copy, fed by a Gitea **push mirror**:
   fine-grained PAT scoped to that repo only with **Contents** and **Workflows**
   read-write (Metadata read is implied);
 - **branch filter `main`**, sync on push. Without the filter a push mirror runs
-  `git push --mirror` and publishes every branch, Hermes's unreviewed ones included;
+  `git push --mirror` and publishes every branch, unreviewed ones included;
 - the mirror force-pushes, so GitHub `main` always equals Gitea `main`.
 
 **Flux fetches from Gitea** (since 2026-12-03, `kubernetes/flux/config/cluster.yml`):

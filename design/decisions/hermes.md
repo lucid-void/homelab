@@ -1,12 +1,30 @@
 # Hermes Agent
 
-**Read before editing:** `kubernetes/apps/hermes/`, `kubernetes/apps/agent-sandbox/`,
-`kubernetes/images/hermes-sandbox/`, `kubernetes/images/hermes-agent/`,
-`.github/workflows/hermes-sandbox.yml`, `.github/workflows/hermes-agent.yml`
+> **Status: Deprecated — 2026-12-20.** The owner deprecated Hermes Agent and it was
+> removed from the cluster: `kubernetes/apps/hermes/` (gateway, sandbox, route, the
+> four MCP servers, SearXNG, namespace `hermes`), `kubernetes/images/hermes-*`, the two
+> GHCR build workflows, its Renovate rule and LiteLLM's `hermes` model alias are gone
+> from git. Everything below is the **historical record** of what ran, not the
+> implemented state; do not follow it to rebuild without a fresh owner decision.
+>
+> What survives outside git: the PVs behind `hermes-data` and `home-hermes-sandbox`
+> (`nfs-client` reclaims with `Retain`, so they sit `Released` with their NFS data;
+> find them with `kubectl get pv | grep hermes`); the `hermes` Keycloak/Gitea account and
+> its Gitea token; the LiteLLM virtual key `hermes` (in LiteLLM's database); the
+> Telegram bot; the public GHCR packages `lucid-void/hermes-agent` and
+> `lucid-void/hermes-sandbox`. The agent-sandbox controller
+> (`kubernetes/apps/agent-sandbox/`) is kept; Hermes was its only consumer.
+>
+> Rollback: `git revert` the removal PR; Flux recreates everything, and the data comes
+> back only if the `Released` PVs are rebound (clear their `claimRef`) or the NFS
+> directories are copied into the new volumes.
+
+**Was read before editing:** the paths above, now deleted, plus
+`kubernetes/apps/agent-sandbox/`.
 
 **Contents:** Current state · Owner setup · Rules · Verify
 
-## Current state
+## Current state (historical, until 2026-12-20)
 
 [Hermes Agent](https://hermes-agent.nousresearch.com) (Nous Research) runs in namespace
 `hermes` as the owner's assistant and **cluster operator** (owner decision, 2026-12-03,

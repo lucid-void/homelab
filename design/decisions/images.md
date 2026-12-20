@@ -8,7 +8,7 @@
 
 Images are pinned to a minor semver or an exact tag (e.g. `traefik:v3.1`) — never a
 rolling major tag (`latest`, `3`). A digest may be added to the tag, written
-`tag: "X.Y.Z@sha256:…"` so Renovate bumps both together (`trivy-operator`, `hermes`,
+`tag: "X.Y.Z@sha256:…"` so Renovate bumps both together (`trivy-operator`,
 `openspeedtest`); a bare digest with no tag is not allowed.
 
 **linuxserver.io (lscr) images are the exception and must use the full tag**, e.g.

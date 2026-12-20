@@ -187,12 +187,6 @@ config:
             description: Status monitoring
             icon: gatus.png
     - Admin:
-        # The Hermes dashboard: the desktop app's remote-gateway backend, behind
-        # its own password gate.
-        - Hermes:
-            href: https://hermes.${CLUSTER_DOMAIN}
-            description: Agent dashboard & desktop-app backend
-            icon: mdi-robot
         # flux-operator's Web UI, Keycloak SSO (client `flux`).
         - Flux:
             href: https://flux.${CLUSTER_DOMAIN}

@@ -19,7 +19,7 @@ Gitea's push mirror (`design/decisions/gitea.md`).
   autodiscover and onboarding off, `requireConfig: required`. The config is the existing
   `.github/renovate.json`, unchanged from the GitHub app era.
 - **Account:** `renovate` is an SSO account created through Keycloak (group
-  `/gitea/user` only, like `hermes`), a *Write* collaborator on `homelab` only. Its token
+  `/gitea/user` only), a *Write* collaborator on `homelab` only. Its token
   has repository and issue read-write, user and organization read, repository access
   *All* (a token limited to chosen repos cannot carry the user and organization scopes).
 - **GitHub token:** a fine-grained PAT with public-repo read-only access and no

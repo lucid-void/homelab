@@ -25,7 +25,7 @@ built on GitHub): Debian slim with git, curl, jq, python3 and the runner binary 
 `upload-artifact`/`download-artifact@v4` work against Gitea.
 
 - Registered at **repository level** on `homelab` only, so workflows in other repos
-  (Hermes's) cannot use it. An initContainer registers once with the sealed
+  cannot use it. An initContainer registers once with the sealed
   `gitea-runner-secret` (`kubernetes/apps/gitea-runner/seal-secrets.sh`); only that
   container mounts the token. Each pod registers under its own name
   (`gitea-runner-0..2`) into its own `data-gitea-runner-N` PVC, so a restart reuses it
@@ -57,7 +57,7 @@ database, ~130 MB) once per pod, so a restart drops everything jobs fetched. Sam
 box and the same CiliumNetworkPolicy shape as the PR-check runners.
 
 **Trust model.** A PR's checks run that PR's own workflow files, so anyone who can open
-a PR, Hermes included, can run any command in the runner pod. The pod is therefore
+a PR can run any command in the runner pod. The pod is therefore
 boxed:
 
 - Pod Security `restricted`: non-root uid 1000, read-only root filesystem, all
@@ -72,11 +72,11 @@ boxed:
   process running that does the same to **later** jobs until the pod restarts. It can
   also read the runner's `/data/.runner` credential. The job token of a same-repo PR
   can likely **write** to the repository: branch protection keeps it out of `main`,
-  but other branches (Renovate's, Hermes's) are open to it.
+  but other branches (Renovate's, agent sessions') are open to it.
 - So the verdicts guard against **mistakes, not malice**: one malicious PR can falsify
   every check result until the pod restarts. What it cannot do is merge, reach `main`
   or GitHub, or reach the cluster or the LAN. Review a PR's diff, not only its green
-  checks, above all a Hermes PR that touches `.gitea/` or `.github/scripts/`.
+  checks, above all an automated PR that touches `.gitea/` or `.github/scripts/`.
 
 **Caching.**
 
@@ -130,7 +130,7 @@ merge its own PR.
 - **kubeconform's `-summary` JSON is `{resources, summary}`** — read `.resources[]`; a
   list-shaped jq fails and counts 0 errors next to a red verdict.
 - **A non-manifest YAML under `kubernetes/` needs an `-ignore-filename-pattern`** in
-  `manifest-scan.yml` (Hermes's `config/config.yaml` is one), or every PR fails with
+  `manifest-scan.yml`, or every PR fails with
   `missing 'kind' key`.
 - **Gitea's issue-comments endpoint has no paging** — one GET returns all comments; a
   page loop never ends once a PR has a comment.

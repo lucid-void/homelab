@@ -354,12 +354,6 @@
       "groupName": "agent-sandbox"
     },
     {
-      "description": "Hermes Agent publishes canary, stable, desktop and per-arch tags alongside vX.Y.Z; only vX.Y.Z is a pin. Each bump also needs `_config_version` read from a booted pod and copied into kubernetes/apps/hermes/hermes/app/config/config.yaml — see design/decisions/hermes.md.",
-      "matchDatasources": ["docker"],
-      "matchPackageNames": ["nousresearch/hermes-agent"],
-      "allowedVersions": "/^v[0-9]+\\.[0-9]+\\.[0-9]+$/"
-    },
-    {
       "description": "nixpkgs in the gitea-runner-nix image: the git-refs datasource offers every branch and tag of NixOS/nixpkgs as a 'newer version' of NIXPKGS_BRANCH, so #190 tried to swap nixos-26.11 for the tag v208. Only the current branch is allowed, which leaves the NIXPKGS_REV digest bump. A new NixOS release is a hand edit of NIXPKGS_BRANCH in the Dockerfile plus this regex, in one PR.",
       "matchPackageNames": ["nixpkgs"],
       "allowedVersions": "/^nixos-26\\.11$/"

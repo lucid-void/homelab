@@ -88,8 +88,7 @@ jobs:
           # Skip non-manifest YAML that lives under kubernetes/ but has no
           # 'kind' key (Helm values, kustomize transformer configs, helmfile,
           # popeye config, app data files mounted through a configMapGenerator,
-          # the Talos machine-config tree, and Hermes's app config rendered from
-          # git). kubeconform treats these as
+          # and the Talos machine-config tree). kubeconform treats these as
           # parse errors ("missing 'kind' key"), which -ignore-missing-schemas
           # does NOT suppress.
           #
@@ -114,7 +113,6 @@ jobs:
             -ignore-filename-pattern 'coverage-audit/app/exemptions\.json$' \
             -ignore-filename-pattern 'kubernetes/talos/' \
             -ignore-filename-pattern '/tests/fixtures/' \
-            -ignore-filename-pattern 'hermes/hermes/app/config/' \
             -summary \
             -output json \
             kubernetes/ 2>&1)

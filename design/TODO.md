@@ -85,14 +85,6 @@ topic rather than reading it whole; owner-only items are at the top.
   reopens all ten clients to any realm user. The layout is written down in
   `design/decisions/keycloak.md`, which is a record, not a restore path. Decide whether
   to accept that or drive it from OpenTofu's Keycloak provider.
-- **Hermes has no Gatus check and no backup job** (coverage-audit, 3 gaps).
-  `hermes.<domain>` (`hermes/hermes`) is missing from Gatus (`design/docs/gitops.md`
-  step 9); its Homepage tile is in the collapsed `Admin` group. Neither `hermes/hermes-data` (`nfs-client`, at
-  `/opt/data`: memories, `state.db`, skills, cron) nor `hermes/home-hermes-sandbox` (the
-  sandbox's `/home/agent`) is mounted by a backup CronJob. For each gap, either wire it in
-  or add an exemption with a reason to `coverage-audit`'s `exemptions.json`. The sandbox
-  home holds only re-clonable repos and scratch files, so it is likely an exemption;
-  `hermes-data` is not.
 - **`pve` and `synology` are on neither Gatus nor Homepage.** The add-a-service path now
   covers both surfaces (`design/docs/gitops.md` steps 9 and 10, plus step 8 for gating a
   new OIDC client), and the seven services that had drifted onto the cluster
@@ -213,7 +205,7 @@ topic rather than reading it whole; owner-only items are at the top.
   reaches no one. Pick a secondary channel (SMTP sidecar, a separate webhook, an
   Alertmanager receiver that bypasses Gotify). The stuck-`Certificate` half is done:
   `cert-manager-monitoring` (`design/decisions/monitoring.md`).
-- Per-namespace NetworkPolicies — only `restore-drill`, `gitea-runner`, `hermes` and
+- Per-namespace NetworkPolicies — only `restore-drill`, `gitea-runner` and
   `openbao` have a `CiliumNetworkPolicy`, so most pods can reach each other. Hubble UI is now deployed
   (`hubble-relay`, `hubble-ui` in `kube-system`), which was the prerequisite for
   deriving default-deny rules from observed traffic rather than guesswork — start with

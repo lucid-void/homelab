@@ -69,9 +69,6 @@ spec:
       namespace: gitea
     - kind: HelmRelease
       name: "*"
-      namespace: hermes
-    - kind: HelmRelease
-      name: "*"
       namespace: homebox
     - kind: HelmRelease
       name: "*"

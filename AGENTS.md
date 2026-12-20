@@ -92,7 +92,7 @@ large file whole.
 - changedetection.io, sockpuppetbrowser, its non-SSO login: changedetection.md
 - Proxmox OIDC: proxmox-oidc.md
 - the LLM stack: llm.md
-- Hermes Agent, its sandbox, agent-sandbox, gitea-mcp: hermes.md
+- Hermes Agent (deprecated and removed 2026-12-20; the record), agent-sandbox: hermes.md
 - service inventory, hostnames, auth model: design/docs/services.md
 - UPS, NUT Pi, power-loss shutdown order: ups.md
 - topology, nodes, IP plan, Netbird, `talconfig.yaml`: design/architecture.md
