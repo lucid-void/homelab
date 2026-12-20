@@ -25,8 +25,7 @@ spec:
     image:
       registry: mirror.gcr.io
       repository: aquasec/trivy-operator
-      # Pinned digest — supply chain hardening; bump alongside chart upgrades
-      tag: "0.37.0@sha256:4dfe61ed257069e865b695f4bf9b7a03c858507aa14a281358902c7716048a46"
+      tag: "0.37.0"
 
     operator:
       vulnerabilityScannerEnabled: true

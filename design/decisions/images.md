@@ -7,10 +7,9 @@
 ## Current state
 
 Images are pinned to a minor semver or an exact tag (e.g. `traefik:v3.1`) — never a
-rolling major tag (`latest`, `3`). A digest may be added to the tag, written
-`tag: "X.Y.Z@sha256:…"` so Renovate bumps both together (`trivy-operator`,
-`openspeedtest`); a bare digest with no tag is not allowed. Those two predate the policy
-below: do not add a digest to any other image.
+rolling major tag (`latest`, `3`). Never add a digest (`@sha256:…`) to a tag — see
+*No digest pinning* below. The `trivy-operator` and `openspeedtest` digest pins were
+removed on 2026-12-20 under that decision; their tags stayed.
 
 **linuxserver.io (lscr) images are the exception and must use the full tag**, e.g.
 `plex:1.43.3.10896-cb3ebc72d-ls321`, `sabnzbd:5.1.2-ls270`. lscr's short `X.Y.Z` tag is
