@@ -213,6 +213,12 @@ rebuild path, or an in-place restore into production.
   **here only** because each repo has exactly one job and every CronJob is
   `concurrencyPolicy: Forbid` — never copy it to a repo with concurrent writers, where
   it would delete a live writer's lock.
+- **Every restic job needs a writable cache: set `RESTIC_CACHE_DIR` (or a writable `HOME`)** —
+  a non-root pod with no `HOME` makes restic use `/.cache`, which it cannot create.
+  restic in `backup-tools` v1.2.0 then fails at `restic cat config` with
+  `unable to open cache: mkdir /.cache: permission denied`, exit 1; v1.1.0 only warned.
+  The pattern is an emptyDir `restic-cache` at `/cache` with `RESTIC_CACHE_DIR=/cache`
+  and `HOME=/cache`. immich uses a PVC there to keep the cache warm between runs.
 - **Bump `TALOS_VERSION` in the `etcd-snapshot` script alongside every Talos upgrade** —
   it is pinned there and the job downloads that exact `talosctl` at runtime.
 - **`etcd-snapshot` also runs `restic check --read-data-subset=1/10`** — spot-checks

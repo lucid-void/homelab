@@ -51,6 +51,13 @@ spec:
             - name: databases
               configMap:
                 name: postgres-backup-databases
+            # restic needs a writable cache dir. With no HOME set it falls back
+            # to /.cache, which uid 65534 cannot create; restic in backup-tools
+            # v1.2.0 then fails outright (v1.1.0 only warned). Scratch space
+            # only: every run starts cold, which costs time but loses nothing.
+            - name: restic-cache
+              emptyDir:
+                sizeLimit: 2Gi
           containers:
             - name: backup
               image: ghcr.io/lucid-void/backup-tools:v1.2.0
@@ -62,6 +69,12 @@ spec:
                     name: gotify-secret
                     optional: true
               env:
+                - name: RESTIC_CACHE_DIR
+                  value: /cache
+                # rclone also keeps its cache under HOME; point it at the same
+                # writable emptyDir.
+                - name: HOME
+                  value: /cache
                 - name: PGHOST
                   value: postgres-ro.postgres.svc.cluster.local
                 - name: PGPORT
@@ -76,6 +89,8 @@ spec:
                 - name: RCLONE_CONFIG
                   value: /rclone-config/rclone.conf
               volumeMounts:
+                - name: restic-cache
+                  mountPath: /cache
                 - name: db-dump
                   mountPath: /db
                 - name: rclone-config
