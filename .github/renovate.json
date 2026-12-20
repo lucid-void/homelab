@@ -349,11 +349,6 @@
       "dependencyDashboardApproval": true
     },
     {
-      "description": "agent-sandbox ships its controller image as a ko:// placeholder in k8s/, so kubernetes/apps/agent-sandbox/controller/ks.yml patches the real image in. The GitRepository tag and that image tag are one version and must move in one PR — a mismatched controller can reconcile CRDs it does not understand.",
-      "matchPackageNames": ["agent-sandbox", "kubernetes-sigs/agent-sandbox", "registry.k8s.io/agent-sandbox/agent-sandbox-controller"],
-      "groupName": "agent-sandbox"
-    },
-    {
       "description": "nixpkgs in the gitea-runner-nix image: the git-refs datasource offers every branch and tag of NixOS/nixpkgs as a 'newer version' of NIXPKGS_BRANCH, so #190 tried to swap nixos-26.11 for the tag v208. Only the current branch is allowed, which leaves the NIXPKGS_REV digest bump. A new NixOS release is a hand edit of NIXPKGS_BRANCH in the Dockerfile plus this regex, in one PR.",
       "matchPackageNames": ["nixpkgs"],
       "allowedVersions": "/^nixos-26\\.11$/"

@@ -12,8 +12,8 @@
 > find them with `kubectl get pv | grep hermes`); the `hermes` Keycloak/Gitea account and
 > its Gitea token; the LiteLLM virtual key `hermes` (in LiteLLM's database); the
 > Telegram bot; the public GHCR packages `lucid-void/hermes-agent` and
-> `lucid-void/hermes-sandbox`. The agent-sandbox controller
-> (`kubernetes/apps/agent-sandbox/`) is kept; Hermes was its only consumer.
+> `lucid-void/hermes-sandbox`. Hermes-only leftovers, the agent-sandbox controller and
+> `litellm-openrouter-secret`, went in a follow-up PR; revoke the OpenRouter key by hand.
 >
 > Rollback: `git revert` the removal PR; Flux recreates everything, and the data comes
 > back only if the `Released` PVs are rebound (clear their `claimRef`) or the NFS
