@@ -52,10 +52,10 @@ Cilium is the CNI, kube-proxy replacement, and Gateway API controller.
 | Setting | Value |
 |---|---|
 | Routing mode | Native (`routingMode: native`, `autoDirectNodeRoutes: true`, `ipv4NativeRoutingCIDR: 10.244.0.0/16`) — all nodes on one L2 segment; see `design/decisions/cilium-gateway.md` |
-| Datapath | BPF host routing + BPF masquerade (`bpf.masquerade: true`), `devices: ens18` so Netbird `wt0` stays out; needs Talos `forwardKubeDNSToHost: false` — see `design/decisions/cilium-gateway.md` |
+| Datapath | BPF host routing + BPF masquerade (`bpf.masquerade: true`), `devices: ens18,wt0` so Netbird clients reach the Gateway VIP; needs Talos `forwardKubeDNSToHost: false` — see `design/decisions/cilium-gateway.md` |
 | Encryption | WireGuard pod-to-pod (`encryption.type: wireguard`); node encryption off, so pool-b LoadBalancers use `externalTrafficPolicy: Local` — why in `design/decisions/cilium-gateway.md` |
 | MTU | Jumbo frames — `MTU: 9000` set **explicitly** in Cilium values. The node NIC `ens18` is pinned to `mtu: 9000` in `talconfig.yaml` (and the Proxmox tap is 9000 in `infra/terraform/kubernetes.tf`). **Must be explicit:** Cilium's MTU auto-detection otherwise latches onto the Netbird `wt0` interface (1280) and throttles all pod traffic to ~1200–1280 byte frames. Cilium subtracts WireGuard overhead from the pod route MTU. Requires bridge/switch jumbo support end-to-end. |
-| kube-proxy replacement | Full (`kubeProxyReplacement: true`, `k8sServiceHost: localhost`, `k8sServicePort: 7445` — KubePrism, VIP-independent) |
+| kube-proxy replacement | Full (`kubeProxyReplacement: true`, `k8sServiceHost: localhost`, `k8sServicePort: 7445` — KubePrism, VIP-independent). The old kube-proxy DaemonSet still runs next to it — see `design/decisions/cilium-gateway.md` |
 | Hubble | Enabled — relay + UI |
 | L2 Announcements | Enabled (`l2announcements.enabled: true`) |
 | Gateway API | Enabled (`gatewayAPI.enabled: true`, `enableAppProtocol: true`, `enableAlpn: true`) |

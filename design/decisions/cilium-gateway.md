@@ -24,8 +24,8 @@ load-bearing and must stay explicit:
 The datapath is full eBPF: `kubeProxyReplacement: true` (settings table in
 `design/docs/networking.md`), BPF host routing and BPF masquerade.
 `bpf.masquerade: true` turns on BPF host routing (it is a hard requirement; without it
-the agent falls back to legacy host routing through netfilter), and `devices: ens18` keeps
-the BPF datapath off the Netbird `wt0` interface. Routing is native (`routingMode: native`,
+the agent falls back to legacy host routing through netfilter), and `devices: ens18,wt0`
+attaches it to the LAN NIC and to Netbird. Routing is native (`routingMode: native`,
 `autoDirectNodeRoutes: true`, `ipv4NativeRoutingCIDR: 10.244.0.0/16`): every node holds a
 kernel route to each peer's podCIDR via that peer's `ens18` IP, which works only because all
 nodes share one L2 segment. WireGuard still encrypts pod → remote-pod traffic, but in native
@@ -49,6 +49,11 @@ already goes through WireGuard. Why not node encryption (issue #207):
   control planes in, etcd peer traffic is cut off too. KubePrism does not help: it only
   proxies to the same apiservers.
 
+**kube-proxy still runs on all 4 nodes**, in nftables mode, next to Cilium's replacement,
+although `talconfig.yaml` sets `cluster.proxy.disabled: true`. Traffic that enters on an
+interface in `devices` is handled by BPF first; traffic on any other interface meets
+kube-proxy's rules. Removing the DaemonSet is a separate step that waits for the owner.
+
 Jumbo frames run end to end: node `ens18` is pinned to `mtu: 9000` in `talconfig.yaml`,
 and the Proxmox tap is already 9000 via `infra/terraform/kubernetes.tf`, propagated into
 the guest by virtio `host_mtu`. All three control planes are VMs on the same Proxmox
@@ -70,10 +75,20 @@ confirm the bridge supports 9000 before changing anything here.
 - **Never turn on `bpf.masquerade` without Talos `forwardKubeDNSToHost: false`** on every
   node — Talos documents CoreDNS breaking with the two together (see `dns.md`). Turning
   the Talos setting back on needs `bpf.masquerade` off first.
-- **Keep `devices` pinned to `ens18`** — auto-detection also attaches the BPF programs to
-  `wt0`. If Netbird clients lose a LoadBalancer IP (`.50`–`.54`) after this, check whether
-  the Netbird routing peer is also that IP's L2-announcement holder: with no program on
-  `wt0`, its forwarded traffic gets no BPF service translation on that node.
+- **Keep both `ens18` and `wt0` in `devices`** — with `ens18` alone (PR 237), Netbird
+  clients lost the Gateway VIP `.50`. A capture on the entry node (2026-12-21) showed the
+  SYN arriving on `wt0` and the node answering with ICMP port unreachable, without
+  forwarding it. kube-proxy lists `.50:80` and `.50:443` under `no-endpoint-services` on
+  every node, probably because the Gateway Service has only Cilium's dummy endpoint. This
+  happens on any entry node, whether or not it holds the VIP's L2 lease. LAN clients are
+  unaffected, because BPF on `ens18` takes the packet first.
+- **Over Netbird, `.51`–`.54` only work if the entry node runs a backend for that Service** —
+  they are `externalTrafficPolicy: Local`, and the entry node does the service lookup
+  itself, so with no local backend it rejects the packet. kube-proxy did the same before
+  `wt0` was added. The entry node is whichever node the Netbird client routes through.
+- **`wt0` in `devices` also opens NodePorts on each node's Netbird address**; only the
+  Netbird access policy limits who reaches them. Traffic to `.50` now ends on the entry
+  node itself, so that policy must also allow clients to reach the node on 80, 443 and 22.
 - **Keep `externalTrafficPolicy: Local` on every pool-b Service, and give a new one
   `Local` too** — with native routing and no node encryption, `Cluster` sends LAN client
   traffic to a pod on another node unencrypted. `Local` works with L2 announcements on
