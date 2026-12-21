@@ -27,9 +27,10 @@ bpf:
   masquerade: true
 
 # Run the BPF datapath (NodePort/LB, masquerading) on the LAN NIC and on Netbird.
-# `wt0` is needed so Netbird traffic to a LoadBalancer IP is handled by Cilium.
-# Without it that traffic reaches the kube-proxy still running on every node,
-# which rejects the Gateway VIP (172.16.20.50) because it sees no endpoints.
+# `wt0` makes Cilium handle Netbird traffic to a LoadBalancer IP. Without it that
+# traffic met the rules of a leftover kube-proxy, which rejected the Gateway VIP
+# (172.16.20.50). kube-proxy was removed on 2026-12-21, but its rules stay on a
+# node until that node reboots.
 # Keep `ens18` listed: it holds the node IP, so Cilium picks it for direct
 # routing. See design/decisions/cilium-gateway.md.
 devices: ens18,wt0

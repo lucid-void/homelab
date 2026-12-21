@@ -49,10 +49,10 @@ already goes through WireGuard. Why not node encryption (issue #207):
   control planes in, etcd peer traffic is cut off too. KubePrism does not help: it only
   proxies to the same apiservers.
 
-**kube-proxy still runs on all 4 nodes**, in nftables mode, next to Cilium's replacement,
-although `talconfig.yaml` sets `cluster.proxy.disabled: true`. Traffic that enters on an
-interface in `devices` is handled by BPF first; traffic on any other interface meets
-kube-proxy's rules. Removing the DaemonSet is a separate step that waits for the owner.
+**kube-proxy was removed on 2026-12-21.** Its DaemonSet had been left running on all 4 nodes
+although `talconfig.yaml` sets `cluster.proxy.disabled: true`, and it rejected Netbird
+traffic to `.50`. Its nftables rules stay on each node until that node reboots. If the
+DaemonSet comes back, check that the live Talos machine config also has the proxy disabled.
 
 Jumbo frames run end to end: node `ens18` is pinned to `mtu: 9000` in `talconfig.yaml`,
 and the Proxmox tap is already 9000 via `infra/terraform/kubernetes.tf`, propagated into
@@ -78,14 +78,15 @@ confirm the bridge supports 9000 before changing anything here.
 - **Keep both `ens18` and `wt0` in `devices`** — with `ens18` alone (PR 237), Netbird
   clients lost the Gateway VIP `.50`. A capture on the entry node (2026-12-21) showed the
   SYN arriving on `wt0` and the node answering with ICMP port unreachable, without
-  forwarding it. kube-proxy lists `.50:80` and `.50:443` under `no-endpoint-services` on
-  every node, probably because the Gateway Service has only Cilium's dummy endpoint. This
-  happens on any entry node, whether or not it holds the VIP's L2 lease. LAN clients are
-  unaffected, because BPF on `ens18` takes the packet first.
+  forwarding it. The leftover kube-proxy listed `.50:80` and `.50:443` under
+  `no-endpoint-services` on every node, probably because the Gateway Service has only
+  Cilium's dummy endpoint, so it did not matter which node held the VIP's L2 lease. LAN
+  clients were unaffected, because BPF on `ens18` takes the packet first.
 - **Over Netbird, `.51`–`.54` only work if the entry node runs a backend for that Service** —
   they are `externalTrafficPolicy: Local`, and the entry node does the service lookup
-  itself, so with no local backend it rejects the packet. kube-proxy did the same before
-  `wt0` was added. The entry node is whichever node the Netbird client routes through.
+  itself, so with no local backend it rejects the packet. With `ens18` alone and no
+  kube-proxy rules left, the packet would be forwarded over the LAN instead; untested. The entry
+  node is whichever node the Netbird client routes through.
 - **`wt0` in `devices` also opens NodePorts on each node's Netbird address**; only the
   Netbird access policy limits who reaches them. Traffic to `.50` now ends on the entry
   node itself, so that policy must also allow clients to reach the node on 80, 443 and 22.
