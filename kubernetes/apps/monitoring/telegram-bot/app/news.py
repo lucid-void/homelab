@@ -17,6 +17,7 @@ POLL_SECONDS = 1800
 LOOP_SECONDS = 30
 TOPICS_PER_CALL = 3     # topics scored per Clef call: about 7 s per call on CPU
 MAX_PER_POLL = 40       # every article costs a headline call (about 8 s), so a full poll is 6 to 9 minutes
+MAX_AGE_DAYS = 3        # default; an article published longer ago than this is never scored
 MAX_TOPICS = 10
 MAX_TOPIC_LEN = 80
 MAX_SEEN = 5000
@@ -40,10 +41,11 @@ class News:
     ]
 
     def __init__(self, ctx, chat_id, source, clef, now=lambda: datetime.now(UTC), tz=UTC,
-                 digest_hours=(8, 18), profile=None):
+                 digest_hours=(8, 18), profile=None, max_age_days=MAX_AGE_DAYS):
         self.ctx, self.chat, self.source, self.clef = ctx, str(chat_id), source, clef
         self.profile = profile  # compiled interest profile (interests.py); None = custom topics only
         self.now, self.tz, self.hours = now, tz, tuple(sorted(digest_hours))
+        self.max_age = timedelta(days=max_age_days)
         self.lock = threading.RLock()
         self.failing = False
         self.commands = {"topics": self._command}
@@ -167,6 +169,11 @@ class News:
         if not topics and self.profile is None:  # nothing to match against; do not hold these back
             self._finish(fresh, [])
             return True
+        stale = [a for a in fresh if self._is_stale(a)]
+        if stale:  # marked seen now, so they neither use up this poll nor come back in the next one
+            log(f"skipped {len(stale)} article(s) published more than {self.max_age.days} days ago")
+            self._finish(stale, [])
+            fresh = [a for a in fresh if not self._is_stale(a)]
         same = self.profile["same_story"] if self.profile is not None else None
         scored, matches, alerts = [], [], []
         for article in fresh[:MAX_PER_POLL]:
@@ -184,6 +191,12 @@ class News:
             self.failing = False
         self._finish(scored, matches, alerts)
         return not self.failing
+
+    def _is_stale(self, article):
+        """Whether the feed dates the article before the age limit. No usable date means keep it: an old
+        article in the digest is a smaller mistake than a new one that is silently lost."""
+        published = article.get("published")
+        return published is not None and published < (self.now() - self.max_age).timestamp()
 
     def _score(self, article, topics):
         """(pending item or None, is_alert). ClefError propagates so the article is retried later."""

@@ -19,8 +19,13 @@ T0 = datetime(2026, 10, 6, 7, 0, tzinfo=UTC)
 CHAT = "42"
 
 
-def art(n, title=None, url=None):
-    return {"id": f"a{n}", "title": title or f"title {n}", "summary": f"sum {n}", "url": url or f"https://x/{n}"}
+def art(n, title=None, url=None, **extra):
+    return {"id": f"a{n}", "title": title or f"title {n}", "summary": f"sum {n}", "url": url or f"https://x/{n}",
+            **extra}
+
+
+def published(**ago):
+    return int((T0 - timedelta(**ago)).timestamp())
 
 
 class FakeSource:
@@ -80,9 +85,9 @@ class Harness:
     def make_clef(self):
         return FakeClef()
 
-    def make(self):
+    def make(self, **kw):
         ctx = core.Ctx("news", lambda text, buttons=None, html=False: (self.sent.append(text), self.send_ok)[1], self.path)
-        return news.News(ctx, CHAT, self.source, self.clef, now=lambda: self.now, profile=self.profile)
+        return news.News(ctx, CHAT, self.source, self.clef, now=lambda: self.now, profile=self.profile, **kw)
 
     def say(self, *args):
         self.news.commands["topics"](list(args))
@@ -254,6 +259,40 @@ class PollTests(unittest.TestCase):
         self.assertEqual(len(h.clef.calls), news.MAX_PER_POLL)
         h.poll(batch)
         self.assertEqual(len(h.clef.calls), len(batch))
+
+    def test_an_article_published_more_than_three_days_ago_is_seen_but_never_scored(self):
+        h = Harness()
+        h.say("add", "rust")
+        h.seed()
+        h.poll([art(1, "rust old", published=published(days=3, seconds=1)),
+                art(2, "rust edge", published=published(days=3)),
+                art(3, "rust new", published=published(hours=1))])
+        self.assertEqual([p["id"] for p in h.state()["pending"]], ["a2", "a3"])
+        self.assertEqual(len(h.clef.calls), 2)
+        self.assertCountEqual(h.state()["seen"], ["a1", "a2", "a3"])
+
+    def test_an_article_without_a_usable_date_is_kept(self):
+        h = Harness()
+        h.say("add", "rust")
+        h.seed()
+        h.poll([art(1, "rust a", published=None), art(2, "rust b")])
+        self.assertEqual([p["id"] for p in h.state()["pending"]], ["a1", "a2"])
+
+    def test_the_age_limit_is_configurable(self):
+        h = Harness()
+        h.news = h.make(max_age_days=7)
+        h.say("add", "rust")
+        h.seed()
+        h.poll([art(1, "rust a", published=published(days=6)), art(2, "rust b", published=published(days=8))])
+        self.assertEqual([p["id"] for p in h.state()["pending"]], ["a1"])
+
+    def test_stale_articles_do_not_use_up_the_poll_budget(self):
+        h = Harness()
+        h.say("add", "rust")
+        h.seed()
+        stale = [art(i, "rust", published=published(days=9)) for i in range(news.MAX_PER_POLL)]
+        h.poll(stale + [art("new", "rust", published=published(hours=1))])
+        self.assertEqual([p["id"] for p in h.state()["pending"]], ["anew"])
 
     def test_seen_list_is_bounded(self):
         h = Harness()

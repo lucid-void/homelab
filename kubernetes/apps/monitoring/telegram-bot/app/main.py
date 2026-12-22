@@ -31,6 +31,18 @@ def parse_digest_hours(text):
     return tuple(sorted(hours))
 
 
+def parse_max_age_days(text):
+    """Whole days (1-365) after which an article is too old for the news; anything wrong falls back to the default."""
+    try:
+        days = int(text)
+        if not 1 <= days <= 365:
+            raise ValueError
+    except ValueError:
+        core.log(f"NEWS_MAX_AGE_DAYS {text!r} is not a whole number 1-365, using {news.MAX_AGE_DAYS}")
+        return news.MAX_AGE_DAYS
+    return days
+
+
 def load_news_profile(path):
     """The compiled interest profile, or None (news stays off) with a log line when it cannot be used."""
     try:
@@ -81,12 +93,14 @@ def main():
         source = freshrss.FreshRSS(os.environ.get("FRESHRSS_URL", DEFAULT_FRESHRSS_URL),
                                    fr_user, fr_password)
         hours = parse_digest_hours(os.environ.get("DIGEST_HOURS", "8,18"))
+        max_age = parse_max_age_days(os.environ.get("NEWS_MAX_AGE_DAYS", str(news.MAX_AGE_DAYS)))
         news_clef = clef.Clef(clef_url, timeout=60)  # news scores on CPU: allow longer than triage
         profile = load_news_profile(os.environ.get("NEWS_PROFILE", DEFAULT_PROFILE_PATH))
         if profile is not None:
             warn_unused_categories(profile, source)
             bot.register(news.News(bot.ctx("news"), chat_id, source, news_clef,
-                                   tz=digest_tz(), digest_hours=hours, profile=profile))
+                                   tz=digest_tz(), digest_hours=hours, profile=profile,
+                                   max_age_days=max_age))
     else:
         core.log("FRESHRSS_USER or FRESHRSS_API_PASSWORD missing or empty, news module off")
     bot.register(status.Status(bot.ctx("status"), lambda promql: status.vm_query(vm_url, promql)))

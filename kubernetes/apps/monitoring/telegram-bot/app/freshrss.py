@@ -31,6 +31,11 @@ def _labels(categories):
     return [c.split("/label/", 1)[1] for c in categories if isinstance(c, str) and "/label/" in c]
 
 
+def _epoch(value):
+    """A date in epoch seconds, or None when it is missing or not a positive whole number."""
+    return value if isinstance(value, int) and not isinstance(value, bool) and value > 0 else None
+
+
 class FreshRSS:
     def __init__(self, base_url, user, password, timeout=20, opener=urllib.request.urlopen):
         self.base, self.user, self.password = base_url.rstrip("/") + "/api/greader.php", user, password
@@ -46,8 +51,9 @@ class FreshRSS:
         raise FreshRSSError("login")
 
     def unread(self, limit=250, since=None):
-        """Newest-first unread articles as {id, title, summary, url, feed, site, categories};
-        `since` (epoch seconds) drops articles FreshRSS stored earlier."""
+        """Newest-first unread articles as {id, title, summary, url, feed, site, categories, published};
+        `since` (epoch seconds) drops articles FreshRSS stored earlier.
+        `published` is the feed's own date (epoch seconds), None when unusable."""
         try:
             token = self._login()
             params = {"xt": "user/-/state/com.google/read", "n": limit, "output": "json"}
@@ -75,6 +81,7 @@ class FreshRSS:
                     "feed": _text(origin.get("title")),
                     "site": _text(origin.get("htmlUrl")),
                     "categories": _labels(item.get("categories")),
+                    "published": _epoch(item.get("published")),
                 })
             return articles
         except FreshRSSError:

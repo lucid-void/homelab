@@ -73,7 +73,17 @@ class FreshRSSTests(unittest.TestCase):
         [a] = self.client(FakeServer([item()])).unread()
         self.assertEqual(a, {"id": "tag:google.com,2005:reader/item/1", "title": "T",
                              "summary": "Hello & bye", "url": "https://x.example/a",
-                             "feed": "", "site": "", "categories": []})
+                             "feed": "", "site": "", "categories": [], "published": None})
+
+    def test_published_is_the_feed_date_in_epoch_seconds(self):
+        [a] = self.client(FakeServer([{**item(), "published": 1790000000}])).unread()
+        self.assertEqual(a["published"], 1790000000)
+
+    def test_an_unusable_published_date_is_none(self):
+        for value in (None, "1790000000", "junk", True, 0, -5, 1.5, [], {}):
+            with self.subTest(value=value):
+                [a] = self.client(FakeServer([{**item(), "published": value}])).unread()
+                self.assertIsNone(a["published"])
 
     def test_feed_site_and_category_labels_come_from_the_item(self):
         origin = {"streamId": "feed/7", "title": "Flux releases", "htmlUrl": "https://github.com/fluxcd/flux2/releases"}

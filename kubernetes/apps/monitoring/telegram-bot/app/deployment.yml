@@ -51,6 +51,8 @@ spec:
               value: Europe/Brussels
             - name: DIGEST_HOURS
               value: "8,18"
+            - name: NEWS_MAX_AGE_DAYS
+              value: "3"
           envFrom:
             - secretRef:
                 name: telegram-secret

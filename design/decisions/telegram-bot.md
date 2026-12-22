@@ -95,6 +95,13 @@ on the class. The core needs no change.
   also seeds anything newer as seen without scoring it. A poll with neither a profile nor topics marks articles seen too; only articles that arrive while something exists to match can match.
   The FreshRSS client raises on a response whose `items` is not a list, so a malformed first
   response cannot seed an empty seen-list.
+- **Articles published more than `NEWS_MAX_AGE_DAYS` ago (default 3) are never scored.** `ot` only
+  filters on when FreshRSS stored an article, so a feed that serves old entries (Steam patch
+  notes) got them into the digest. The check uses the feed's own `published` date, marks stale
+  articles seen without a Clef call, and applies to ⏰ alerts too. An article with a missing or
+  invalid `published` is kept: crawl time is no help, since it is recent for every new article,
+  and losing real news silently is worse than one old item. The value is a whole number 1-365;
+  any other value logs and falls back to 3.
 - **A poll scores at most 40 articles, and every one of them costs a Clef call.** The headline
   scan (below) asks 3 questions on the title of every article, matched or not: about 8 s. A
   full poll is therefore about 6 minutes of Clef before any tier scoring, and up to 9 when most

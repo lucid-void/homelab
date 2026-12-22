@@ -22,6 +22,19 @@ class DigestHoursTests(unittest.TestCase):
                 lg.assert_called_once()
 
 
+class MaxAgeTests(unittest.TestCase):
+    def test_whole_days_are_accepted(self):
+        for text, want in (("3", 3), (" 7 ", 7), ("1", 1), ("365", 365)):
+            with self.subTest(text=text):
+                self.assertEqual(main.parse_max_age_days(text), want)
+
+    def test_any_problem_logs_and_falls_back_to_three(self):
+        for text in ("", "x", "0", "-1", "1.5", "366"):
+            with self.subTest(text=text), mock.patch("main.core.log") as lg:
+                self.assertEqual(main.parse_max_age_days(text), 3)
+                lg.assert_called_once()
+
+
 PROFILE = os.path.join(os.path.dirname(__file__), "..", "app", "news-profile.json")
 
 
