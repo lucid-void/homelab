@@ -15,5 +15,6 @@ spec:
     - radarr.${CLUSTER_DOMAIN}
   rules:
     - backendRefs:
-        - name: radarr
-          port: 7878
+        # The login proxy, never the app itself: it hands its API key to anyone.
+        - name: servarr-proxy-radarr
+          port: 4180

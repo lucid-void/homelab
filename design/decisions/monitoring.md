@@ -199,7 +199,7 @@ whichever is reached first; the cap drops whole days, oldest first. Data is on a
   `shared-tls` renews 720h before expiry, so a `> 720h` condition trips exactly when
   cert-manager is *supposed* to act. The threshold is `> 360h`: red means renewal
   has been failing for 15 days.
-- **A gatus endpoint asserts what "up" means for that service, and five here do not
+- **A gatus endpoint asserts what "up" means for that service, and several here do not
   assert `200` on `/`** — the probe path is a judgement, so record it rather than
   rederive it:
   - **Keycloak** is checked at `/realms/homelab/.well-known/openid-configuration`
@@ -225,6 +225,9 @@ whichever is reached first; the cap drops whole days, oldest first. Data is on a
     `[CERTIFICATE_EXPIRATION]` condition: the `Jellyfin` endpoint already asserts that
     same host's `shared-tls` certificate every minute, and two endpoints asserting one
     certificate alert twice for one condition.
+  - **Sonarr, Radarr and Prowlarr assert `302`** on `/initialize.json` with
+    `ignore-redirect`, so a `200` (login gone, API key readable) goes red. A second
+    `<App> app` check asks the app itself at its in-cluster URL.
   - **Synology DSM** is checked at `nas.<domain>:5001`, not `synology.<domain>:5001`: DSM
     routes by hostname and the second name gets a `404` page. The unauthenticated
     `SYNO.API.Info` query returns `200` even when it fails, so the check asserts

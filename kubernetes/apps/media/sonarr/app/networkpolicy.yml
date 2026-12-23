@@ -1,0 +1,45 @@
+---
+# Who may talk to Sonarr; selecting it denies every other ingress. It has no login of its own
+# and gives its API key to anyone who asks for /initialize.json, so the Gateway is absent
+# on purpose: people come in through the login proxy. Egress is not restricted.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: sonarr
+  namespace: media
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: sonarr
+  ingress:
+    - fromEndpoints:
+        # Only the proxy for this app.
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: media
+            app.kubernetes.io/name: servarr-proxy
+            app.kubernetes.io/component: sonarr
+        # Prowlarr syncs indexers, Seerr adds requests, Jellyfin's plugins read the calendar.
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: media
+            app.kubernetes.io/name: prowlarr
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: media
+            app.kubernetes.io/name: seerr
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: media
+            app.kubernetes.io/name: jellyfin
+        # The health check of the app behind the proxy.
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: monitoring
+            app.kubernetes.io/name: gatus
+      toPorts:
+        - ports:
+            - port: "8989"
+              protocol: TCP
+    # kubelet probes.
+    - fromEntities:
+        - host
+      toPorts:
+        - ports:
+            - port: "8989"
+              protocol: TCP

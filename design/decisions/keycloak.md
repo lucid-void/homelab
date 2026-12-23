@@ -127,12 +127,13 @@ takes bare strings, so composite roles are not expressible and the group carries
 | gitea, immich, freshrss, kavita, romm, proxmox, flux | `user` | `admin` |
 | grafana | `viewer` | `editor`, `admin` |
 | reactive-resume | `user` | — |
-| crosswatch, openbao, paperless (admin-only) | `admin` | — |
+| crosswatch, openbao, paperless, servarr (admin-only) | `admin` | — |
 | litellm (admin-only) | `proxy_admin` | — |
 
 Groups mirror it: `/<service>/user`, `/<service>/admin` (and `/grafana/editor`), except
-that CrossWatch, LiteLLM and OpenBao only have `/crosswatch/admin`, `/litellm/admin` and
-`/openbao/admin`, and
+that CrossWatch, LiteLLM, OpenBao and `servarr` (Sonarr, Radarr and Prowlarr, one client for
+all three) only have `/crosswatch/admin`, `/litellm/admin`, `/openbao/admin` and
+`/servarr/admin`, and
 Reactive Resume only has `/reactive-resume/user`. `/paperless/user` still exists, but its members
 are refused at login. Parent groups hold no roles, with one leftover: `/jellyfin` carries
 `user`. Children inherit from parents, not siblings.
@@ -212,6 +213,7 @@ client's roles into one list, and `admin` on one app reads as `admin` on all of 
 | Paperless | `PAPERLESS_SOCIAL_ACCOUNT_SYNC_GROUPS_CLAIM`, `..._SYNC_SUPERUSER_GROUP` | **Superuser removed** |
 | LiteLLM | `GENERIC_USER_ROLE_ATTRIBUTE` (value must be a LiteLLM role name) | Created as `internal_user_viewer` |
 | RomM | `OIDC_CLAIM_ROLES`, `OIDC_ROLE_ADMIN`, `OIDC_ROLE_VIEWER` | Role left as it is |
+| Sonarr, Radarr, Prowlarr | `oidc_groups_claim`, `allowed_groups` in `oauth2-proxy.cfg` (`oauth2-proxy.md`) | Login refused |
 | Proxmox | `--groups-claim` on the realm, set by hand (`design/runbook/operations.md`) | Not checked |
 | Flux Web UI | impersonation CEL on `flux_roles` (`design/decisions/flux.md`) | Login refused |
 

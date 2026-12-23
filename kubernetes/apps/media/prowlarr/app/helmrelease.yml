@@ -34,6 +34,9 @@ spec:
               TZ: Europe/Brussels
               PUID: "2202"
               PGID: "2200"
+              # No login of its own: servarr-proxy asks Keycloak, and networkpolicy.yml
+              # keeps everyone else out. Never set this without both.
+              PROWLARR__AUTH__METHOD: External
             probes:
               liveness: &probes
                 enabled: true

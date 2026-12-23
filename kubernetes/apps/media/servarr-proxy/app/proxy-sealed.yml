@@ -1,0 +1,16 @@
+---
+# PLACEHOLDER: replace both sealed files with the command in design/decisions/oauth2-proxy.md
+# before merging. Until then the proxy pods cannot start and the three apps answer 503.
+apiVersion: bitnami.com/v1alpha1
+kind: SealedSecret
+metadata:
+  name: servarr-proxy-secret
+  namespace: media
+spec:
+  encryptedData:
+    client-secret: REPLACE_ME_not_sealed_yet
+    cookie-secret: REPLACE_ME_not_sealed_yet
+  template:
+    metadata:
+      name: servarr-proxy-secret
+      namespace: media

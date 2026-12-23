@@ -359,35 +359,66 @@ data:
         conditions:
           - "[STATUS] == 302"
 
+      # Behind a login proxy (design/decisions/oauth2-proxy.md), so two checks per app.
+      # The public one asks for the path that would leak the API key and wants the redirect
+      # to Keycloak: a 200 there means the login is gone. ignore-redirect is required, or
+      # Gatus reports Keycloak's status instead. The "app" one goes round the proxy.
       - name: Sonarr
         group: media
-        url: https://sonarr.${CLUSTER_DOMAIN}/ping
+        url: https://sonarr.${CLUSTER_DOMAIN}/initialize.json
         interval: 1m
+        client:
+          ignore-redirect: true
         conditions:
-          - "[STATUS] == 200"
+          - "[STATUS] == 302"
           - "[CERTIFICATE_EXPIRATION] > 360h"
         headers:
           Connection: close
+
+      - name: Sonarr app
+        group: media
+        url: http://sonarr.media.svc.cluster.local:8989/ping
+        interval: 1m
+        conditions:
+          - "[STATUS] == 200"
 
       - name: Radarr
         group: media
-        url: https://radarr.${CLUSTER_DOMAIN}/ping
+        url: https://radarr.${CLUSTER_DOMAIN}/initialize.json
         interval: 1m
+        client:
+          ignore-redirect: true
         conditions:
-          - "[STATUS] == 200"
+          - "[STATUS] == 302"
           - "[CERTIFICATE_EXPIRATION] > 360h"
         headers:
           Connection: close
 
-      - name: Prowlarr
+      - name: Radarr app
         group: media
-        url: https://prowlarr.${CLUSTER_DOMAIN}/ping
+        url: http://radarr.media.svc.cluster.local:7878/ping
         interval: 1m
         conditions:
           - "[STATUS] == 200"
+
+      - name: Prowlarr
+        group: media
+        url: https://prowlarr.${CLUSTER_DOMAIN}/initialize.json
+        interval: 1m
+        client:
+          ignore-redirect: true
+        conditions:
+          - "[STATUS] == 302"
           - "[CERTIFICATE_EXPIRATION] > 360h"
         headers:
           Connection: close
+
+      - name: Prowlarr app
+        group: media
+        url: http://prowlarr.media.svc.cluster.local:9696/ping
+        interval: 1m
+        conditions:
+          - "[STATUS] == 200"
 
       - name: SABnzbd
         group: media

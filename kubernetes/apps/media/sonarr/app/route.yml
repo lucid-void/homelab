@@ -15,5 +15,6 @@ spec:
     - sonarr.${CLUSTER_DOMAIN}
   rules:
     - backendRefs:
-        - name: sonarr
-          port: 8989
+        # The login proxy, never the app itself: it hands its API key to anyone.
+        - name: servarr-proxy-sonarr
+          port: 4180

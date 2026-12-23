@@ -1,0 +1,31 @@
+---
+apiVersion: k8s.keycloak.org/v2alpha1
+kind: KeycloakOIDCClient
+metadata:
+  # metadata.name IS the client id. One client for Sonarr, Radarr and Prowlarr: whoever
+  # manages one manages all three, and they already hold each other's API keys.
+  name: servarr
+  namespace: keycloak
+spec:
+  keycloakCRName: keycloak
+  realm: homelab
+  client:
+    displayName: Sonarr, Radarr, Prowlarr
+    enabled: true
+    loginFlows: [STANDARD]
+    # oauth2-proxy's fixed callback path (media/servarr-proxy), not one of the apps'.
+    redirectUris:
+      - https://sonarr.${CLUSTER_DOMAIN}/oauth2/callback
+      - https://radarr.${CLUSTER_DOMAIN}/oauth2/callback
+      - https://prowlarr.${CLUSTER_DOMAIN}/oauth2/callback
+    webOrigins:
+      - https://sonarr.${CLUSTER_DOMAIN}
+      - https://radarr.${CLUSTER_DOMAIN}
+      - https://prowlarr.${CLUSTER_DOMAIN}
+    # Admin-only, so `admin` is both the only role and the login gate.
+    roles: [admin]
+    auth:
+      method: client-secret
+      secretRef:
+        name: servarr-client-secret
+        key: secret

@@ -11,6 +11,12 @@ linuxserver image — it uses `ghcr.io/seerr-team/seerr` with pod `securityConte
 (`runAsUser`/`runAsGroup`/`fsGroup`) instead of PUID/PGID env vars. Shared `media-nfs`
 RWX PVC for the Synology Media share; per-service `nfs-client` PVC for config.
 
+**Sonarr, Radarr and Prowlarr have no login of their own** (`<APP>__AUTH__METHOD=External`):
+an oauth2-proxy asks Keycloak, and each app's `networkpolicy.yml` lists who may skip it
+(`design/decisions/oauth2-proxy.md`). They reach each other, and Seerr and Jellyfin's
+plugins reach them, by in-cluster URL and API key. API clients from outside the cluster do
+not work.
+
 **Manga stack.** Suwayomi-Server (downloader) + Kavita (reader) in `media`, both
 `app-template`, writing/reading `media-nfs` subPath `Manga`. Single `app-template`
 HelmRelease: controller `app` (`ghcr.io/suwayomi/suwayomi-server`, port `4567`,

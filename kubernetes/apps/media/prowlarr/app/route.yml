@@ -15,5 +15,6 @@ spec:
     - prowlarr.${CLUSTER_DOMAIN}
   rules:
     - backendRefs:
-        - name: prowlarr
-          port: 9696
+        # The login proxy, never the app itself: it hands its API key to anyone.
+        - name: servarr-proxy-prowlarr
+          port: 4180
