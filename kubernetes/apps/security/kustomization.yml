@@ -4,5 +4,4 @@ kind: Kustomization
 resources:
   - ./namespace.yml
   - ./trivy-operator/ks.yml
-  - ./kubent/ks.yml
   - ./falco/ks.yml

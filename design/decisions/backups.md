@@ -264,7 +264,7 @@ rebuild path, or an in-place restore into production.
   never `https://gotify.<domain>`** — the public hostname needs DNS plus egress out
   to the Gateway and back, exactly what breaks in the commonest failure mode (a node
   reboot killing egress). Applies to every job-style Gotify caller: every app backup,
-  `etcd-snapshot`, `kubent` and `security-report`. Legitimate public-hostname uses: the
+  `etcd-snapshot` and `security-report`. Legitimate public-hostname uses: the
   HTTPRoute, the Gatus check (deliberately probing the public path) and the homepage
   link.
 - **Keep the log capture and the tail in the failure body** — scripts capture everything

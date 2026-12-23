@@ -71,7 +71,7 @@ large file whole.
 - Minecraft metrics, mc-monitor, world-size alerts: minecraft-monitoring.md
 - Gotify, its app tokens, the Telegram alerts module: gotify.md
 - Telegram bot (core, modules, commands): telegram-bot.md
-- Trivy, Falco, kubent, kube-linter, k8s-cleaner: security-tooling.md
+- Trivy, Falco, kube-linter, k8s-cleaner: security-tooling.md
 - pinning an image tag, lscr tags, Renovate regexes, the image-scan CI gate: images.md
 - self-hosted Renovate, its Gitea account and tokens, its CronJob: renovate.md
 - Gitea Actions, the gitea-runner, the PR checks in `.gitea/workflows/`: gitea-actions.md

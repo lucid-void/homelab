@@ -25,7 +25,7 @@ UniFi network (UDM SE + USW Pro HD 24 PoE, VLANs 2/10/20), the Proxmox host runn
 | GitOps | FluxCD |
 | TLS | cert-manager + Let's Encrypt DNS-01 (Cloudflare) |
 | Identity | Keycloak — the OIDC provider for every service on SSO |
-| Runtime security | Falco + Trivy Operator + kubent (weekly) |
+| Runtime security | Falco + Trivy Operator |
 | Backups | Per-app CronJobs → restic → rclone → Filen (offsite) |
 | DNS | Two Blocky resolvers — cluster (`172.16.20.53`) and the Raspberry Pi (`172.16.20.7`) — answer `*.<domain>` locally and block ads; external-dns publishes to Cloudflare |
 | Remote access | Netbird (primary VPN on every node); ZeroTier (gaming, outside cluster) planned |

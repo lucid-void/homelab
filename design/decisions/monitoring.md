@@ -19,6 +19,22 @@ Node-disk alerting lives in `vm-stack/vmrules.yml`: `NodeFilesystemAlmostFull` /
 routine image GC churn stays quiet and an alert means GC ran and did not reclaim
 enough.
 
+`DeprecatedAPIRequested`, also in `vm-stack/vmrules.yml`, fires when any client calls a
+built-in API that a later Kubernetes release removes (`apiserver_requested_deprecated_apis`
+with a `removed_release`). An API server sets that gauge on the first such call and drops
+it on restart, so the rule looks back a day and has no `for`: a one-off call is not lost and
+a restart does not make it flap. To find the caller, search VictoriaLogs for
+`"is deprecated in"`: client-go logs the API server's warning. The alert cannot see:
+
+- which client made the call, or whether it still does: the series stays until that API
+  server restarts, so after a fix the alert lasts until all three have restarted, plus a day
+- a manifest nobody has applied since the API server started: Flux re-applies its own on
+  every reconcile, but a Helm chart's manifests are only sent on install or upgrade
+- deprecated CRD versions and built-in APIs without a removal date (`v1` Endpoints): their
+  `removed_release` is empty
+- APIs the running version already removed: those calls just fail
+- a call made less than one scrape (3m) before that API server restarts
+
 The Proxmox host (`pve-msa2`) has its own rules in `proxmox-monitoring`, including
 `ProxmoxHostMemoryHigh` (over 90% for 15m, from node_exporter's `MemAvailable`; the host
 sits near 81% from VM allocation, so it is the guard for resizing a VM; see

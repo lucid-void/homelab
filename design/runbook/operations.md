@@ -154,18 +154,18 @@ Roll llm-1 (`.14`) the same way. `talosctl upgrade --wait` can exit non-zero aft
 transient "staticPods not ready" even though the node comes up fine, so check
 `kubectl get nodes` and `talosctl etcd status` instead of trusting the exit code.
 
-**Before any upgrade:** run kubent to check for deprecated APIs:
-```bash
-kubectl create job --from=cronjob/kubent kubent-precheck -n security
-# findings are echoed by the notify container (the scan runs as an initContainer)
-kubectl logs -n security -l job-name=kubent-precheck -c notify -f
+**Before any Kubernetes upgrade:** check for calls to APIs that a later release removes.
+Run this in Grafana (Explore, VictoriaMetrics):
 ```
-A clean kubent result does not cover Helm releases or Flux-applied objects. Also run this
-in Grafana (VictoriaMetrics); any row whose `removed_release` is at or below the target
-version must be fixed first:
+max by (group, version, resource, removed_release) (
+  max_over_time(apiserver_requested_deprecated_apis{removed_release!=""}[30d])
+)
 ```
-apiserver_requested_deprecated_apis{removed_release!=""}
-```
+No rows is clean. Fix every row whose `removed_release` is at or below the target version.
+The 30 days catch monthly jobs, so a row can also be something already fixed: narrow the
+range to the time since the fix and the last API server restart to check. The
+`DeprecatedAPIRequested` alert watches the same metric; what it cannot see is in
+`design/decisions/monitoring.md`.
 
 ## Upgrade Kubernetes
 

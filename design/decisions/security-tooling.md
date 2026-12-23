@@ -7,8 +7,8 @@
 ## Current state
 
 The `security` namespace carries `pod-security.kubernetes.io/enforce: privileged`,
-required for Falco's privileged container plus `hostPath` volumes; trivy-operator,
-kubent and security-report all schedule fine under it too.
+required for Falco's privileged container plus `hostPath` volumes; trivy-operator
+and security-report schedule fine under it too.
 
 **Trivy Operator** — chart `aquasecurity/trivy-operator`, mode `ClientServer` through
 the chart's built-in server (`operator.builtInTrivyServer: true`): one `trivy-server`
@@ -62,31 +62,6 @@ CRDs exist before any Cleaner resource is applied. Two rules: `succeeded-pods` (
 `failed-pods` skips the `restore-drill` namespace, whose failed pods are the only record
 of why a weekly drill failed (`backups.md`, "Restore drill"); add a namespace to its
 `keep` table rather than writing a second rule.
-
-**kubent** — weekly CronJob (Monday 08:00, alongside `security-report`),
-`activeDeadlineSeconds` `900`. Two containers: initContainer `scan` runs the scratch
-image `ghcr.io/doitintl/kube-no-trouble` directly (`-o text -O /work/kubent.out`, no
-runtime apk/GitHub download) into a shared `emptyDir`; main container `notify`
-(`curlimages/curl`) reads the file and posts pass/fail to Gotify via `gotify-secret`
-(`optional: true`), echoing findings to its own stdout. No `--exit-error` — a
-"deprecated APIs found" result is a Gotify message, not a job failure; a genuine
-kubent error still exits non-zero. `ttlSecondsAfterFinished: 86400`.
-
-The Helm v3 collector is off (`--helm3=false`): it reads every Secret in the cluster. The
-ClusterRole has `list` on the Cluster collector's resources only, no Secrets. kubent logs
-a refused list at debug level and carries on, so compare `rbac.yml` with
-`pkg/collector/cluster.go` whenever the image tag moves.
-
-**A clean kubent result says very little here.** The Cluster collector judges only the
-`kubectl.kubernetes.io/last-applied-configuration` annotation, which Flux and Helm do not
-write, so almost nothing in this cluster carries it, and the manifests of Helm releases
-are not checked at all. For what clients really call,
-query the API server's own metric in VictoriaMetrics; it covers every client since the
-API server last started:
-`apiserver_requested_deprecated_apis{removed_release!=""}`.
-
-`scan` needs a 512Mi memory limit: at 128Mi it OOMKills (exit 137, `Init:OOMKilled`), and
-`backoffLimit: 0` means the Job simply fails.
 
 **manifest-scan gate** — `.github/kube-linter-run.sh` discovers leaf dirs holding raw
 workloads and runs kube-linter's default check set (not `addAllBuiltIn: true`, which
@@ -150,17 +125,17 @@ with default policies. Depends on the `cilium` Flux Kustomization.
   there is something to delete, so a wrong-shaped rule can ship and silently delete
   nothing while merely restarting on a schedule boundary. Check the Lua return shape
   first if K8s-Cleaner is restarting on a 6h boundary.
-- **Check `kubectl get cronjob kubent -n security -o jsonpath='{.status}'` and compare
-  `lastSuccessfulTime` against `lastScheduleTime`** rather than trusting the absence of
-  a firing alert — `ttlSecondsAfterFinished: 86400` deletes a failed Job (and its
-  evidence) before three failures would otherwise retain it, so a self-deleting weekly
-  failure is invisible unless the schedule is checked directly. Run
-  `kubectl create job --from=cronjob/kubent` before any Talos/k8s upgrade.
+- **Check a weekly CronJob's `lastSuccessfulTime` against its `lastScheduleTime`** rather
+  than trusting the absence of a firing alert — `ttlSecondsAfterFinished` deletes a failed
+  Job and its evidence, so a weekly failure is invisible unless the schedule is checked.
+- **Never use kubent for deprecated APIs** — its Helm collector reads every Secret in the
+  cluster, and without it kubent sees only objects applied with `kubectl`, almost none here.
+  `DeprecatedAPIRequested` covers this (`monitoring.md`).
 - **Size `security-report`'s memory limit from the VulnerabilityReport volume, not the
   script** — it pulls every report as one `kubectl get … -o json` and pipes it to jq,
   and kubectl holds the decoded list at several times the JSON size. At 166 reports
-  (33 MB of JSON) a `256Mi` limit OOMKilled (exit 137) within 12 s, silently; the same
-  `lastSuccessfulTime` check as kubent (below) is how it surfaced. Re-measure with
+  (33 MB of JSON) a `256Mi` limit OOMKilled (exit 137) within 12 s, silently; only the
+  `lastSuccessfulTime` check above shows it. Re-measure with
   `kubectl get vulnerabilityreports -A -o json | wc -c` when the limit is hit again.
 - **`.github/kube-linter-config.yaml`'s `checks.exclude` must be a flat list of check
   name strings, not an object with `objects:` keys** — the object shape fails config
@@ -180,7 +155,7 @@ with default policies. Depends on the `cilium` Flux Kustomization.
 ## Verify
 
 ```bash
-kubectl get cronjob kubent -n security -o jsonpath='{.status}'
+kubectl get cronjob security-report -n security -o jsonpath='{.status}'
 kubectl get pods -n security -l app.kubernetes.io/name=trivy-operator
 kubectl get pods -n kube-system -l app.kubernetes.io/name=k8s-cleaner
 ```

@@ -135,3 +135,31 @@ spec:
           annotations:
             summary: "immich-server has been scaled to 0 for 30m with no backup running"
             description: "The immich-backup Job likely died before its cleanup trap ran. Check its pod (OOM, eviction, deadline), then scale immich-server back to 1 replica. See design/decisions/backups.md."
+---
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMRule
+metadata:
+  name: deprecated-apis
+  namespace: monitoring
+spec:
+  groups:
+    - name: deprecated-apis
+      rules:
+        - alert: DeprecatedAPIRequested
+          expr: >
+            max by (group, version, resource, removed_release) (
+              max_over_time(apiserver_requested_deprecated_apis{removed_release!=""}[1d])
+            ) > 0
+          labels:
+            severity: warning
+          annotations:
+            summary: >-
+              {{ $labels.resource }} {{ $labels.group }}/{{ $labels.version }} is still
+              used and is removed in Kubernetes {{ $labels.removed_release }}
+            description: >
+              A client called {{ $labels.resource }} in API group
+              "{{ $labels.group }}" (empty means core), version {{ $labels.version }}.
+              Kubernetes {{ $labels.removed_release }} no longer serves it, so move the
+              client to a newer version before upgrading that far. To find the client,
+              search VictoriaLogs for "is deprecated in". The alert clears a day after
+              the API servers have restarted without a new call.

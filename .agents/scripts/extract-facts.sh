@@ -31,7 +31,7 @@ PATTERNS=(
   '--[a-z][a-z0-9-]{2,}'                                                # CLI flags
   '\b[a-z0-9.-]+\.(io|sh|dev|cc|com|org|net)/[A-Za-z0-9_./:-]+'         # registries / URLs
   '\b[a-z0-9.-]+\.(io|com|sh)/[a-z0-9._-]+'                             # annotation keys
-  '\b(kubectl|flux|talosctl|talhelper|kubeseal|helm|kubeconform|restic|rclone|tofu|promtool|curl|jq|kubent|shred)\b +[a-z][a-z-]*' # command verbs
+  '\b(kubectl|flux|talosctl|talhelper|kubeseal|helm|kubeconform|restic|rclone|tofu|promtool|curl|jq|shred)\b +[a-z][a-z-]*' # command verbs
   '\bv?[0-9]+\.[0-9]+(\.[0-9]+)?([.-][A-Za-z0-9]+)*\b'                  # versions
   '`[^`]{2,60}`'                                                        # anything the author backticked
 )
