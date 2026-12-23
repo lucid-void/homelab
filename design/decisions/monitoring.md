@@ -146,7 +146,7 @@ sends nothing when there are no gaps. Deliberate gaps are listed with a reason i
   `shared-tls` renews 720h before expiry, so a `> 720h` condition trips exactly when
   cert-manager is *supposed* to act. The threshold is `> 360h`: red means renewal
   has been failing for 15 days.
-- **A gatus endpoint asserts what "up" means for that service, and four here do not
+- **A gatus endpoint asserts what "up" means for that service, and five here do not
   assert `200` on `/`** — the probe path is a judgement, so record it rather than
   rederive it:
   - **Keycloak** is checked at `/realms/homelab/.well-known/openid-configuration`
@@ -172,6 +172,10 @@ sends nothing when there are no gaps. Deliberate gaps are listed with a reason i
     `[CERTIFICATE_EXPIRATION]` condition: the `Jellyfin` endpoint already asserts that
     same host's `shared-tls` certificate every minute, and two endpoints asserting one
     certificate alert twice for one condition.
+  - **Synology DSM** is checked at `nas.<domain>:5001`, not `synology.<domain>:5001`: DSM
+    routes by hostname and the second name gets a `404` page. The unauthenticated
+    `SYNO.API.Info` query returns `200` even when it fails, so the check asserts
+    `[BODY].success`. It sets `client.insecure` because DSM's certificate is expired.
 - **Never reinstall Goldilocks/VPA without metrics-server** — the recommender ingests
   nothing without it and emits only its configured floors, so every recommendation is
   fabricated. That is why both were removed.

@@ -140,6 +140,43 @@ data:
         alerts:
           - type: gotify
 
+      # The two hosts outside the cluster. pve serves its own Let's Encrypt
+      # certificate, not shared-tls, so no other endpoint here covers its renewal.
+      - name: Proxmox
+        group: infrastructure
+        url: https://pve.${CLUSTER_DOMAIN}:8006
+        interval: 1m
+        conditions:
+          - "[STATUS] == 200"
+          - "[CERTIFICATE_EXPIRATION] > 360h"
+        headers:
+          Connection: close
+
+      # NFS is what the cluster depends on: every nfs-client PVC and the media
+      # share. Separate from DSM below, which can be down while NFS still serves.
+      - name: Synology NFS
+        group: infrastructure
+        url: "tcp://synology.${CLUSTER_DOMAIN}:2049"
+        interval: 1m
+        conditions:
+          - "[CONNECTED] == true"
+
+      # DSM picks the site by hostname: `nas.` is DSM, `synology.` is a 404 page.
+      # SYNO.API.Info answers without a login; a failed API call is also a 200,
+      # so the body is what proves DSM works.
+      # `insecure` because DSM's certificate expired 2025-03-16. For the same reason
+      # there is no [CERTIFICATE_EXPIRATION], which could not share an endpoint with
+      # [BODY] anyway.
+      - name: Synology DSM
+        group: infrastructure
+        url: https://nas.${CLUSTER_DOMAIN}:5001/webapi/query.cgi?api=SYNO.API.Info&version=1&method=query&query=SYNO.API.Auth
+        interval: 1m
+        client:
+          insecure: true
+        conditions:
+          - "[STATUS] == 200"
+          - "[BODY].success == true"
+
       # /api/health answers without a login and reports Grafana's own database state.
       - name: Grafana
         group: infrastructure
@@ -151,8 +188,8 @@ data:
         headers:
           Connection: close
 
-      # No [CERTIFICATE_EXPIRATION] here on purpose: this is the only endpoint
-      # with a [BODY] condition, so gatus drains the response and keeps the
+      # No [CERTIFICATE_EXPIRATION] here on purpose: this is the only shared-tls
+      # endpoint with a [BODY] condition, so gatus drains the response and keeps the
       # connection pooled, then reports the cert from the FIRST handshake
       # forever. After a shared-tls renewal it reads the old expiry and goes
       # red while immich is healthy. The wildcard is covered by every other

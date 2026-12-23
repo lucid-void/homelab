@@ -166,6 +166,10 @@ config:
             href: https://pve.${CLUSTER_DOMAIN}:8006
             description: Hypervisor
             icon: proxmox.png
+        - Synology:
+            href: https://nas.${CLUSTER_DOMAIN}:5001
+            description: NAS (DSM)
+            icon: synology.png
         - Keycloak:
             href: https://sso.${CLUSTER_DOMAIN}
             description: Identity & access
