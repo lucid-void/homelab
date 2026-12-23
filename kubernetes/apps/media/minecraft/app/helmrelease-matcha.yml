@@ -46,36 +46,6 @@ spec:
             # runAsUser here, or that chown never happens.
             fsGroup: 2200
             fsGroupChangePolicy: OnRootMismatch
-        initContainers:
-          # filebrowser stores users in its bolt DB, and a fresh DB otherwise gets a
-          # random admin password printed once to stdout. Create/refresh the admin
-          # account deterministically from the SealedSecret instead. Idempotent:
-          # `users add` fails when the account exists, so fall through to `update`.
-          filebrowser-init:
-            image:
-              repository: filebrowser/filebrowser
-              tag: v2.63.23
-            command:
-              - /bin/sh
-              - -c
-              - |
-                set -eu
-                DB=/database/filebrowser.db
-                filebrowser config init --database "$DB" --root /srv --auth.method=json || true
-                filebrowser config set --database "$DB" --root /srv --auth.method=json
-                filebrowser users add admin "$FB_ADMIN_PASSWORD" \
-                  --database "$DB" --perm.admin 2>/dev/null \
-                  || filebrowser users update admin --database "$DB" \
-                       --password "$FB_ADMIN_PASSWORD" --perm.admin
-                echo "filebrowser admin account ready"
-            # Non-optional secretRef: app-template strips secretRef.optional on
-            # initContainers, and there is no secretKeyRef support here.
-            envFrom:
-              - secretRef:
-                  name: minecraft-secret
-            securityContext:
-              runAsUser: 2202
-              runAsGroup: 2200
         containers:
           app:
             image:
@@ -294,44 +264,6 @@ spec:
               limits:
                 memory: 512Mi
 
-          # Web file manager over the server directory: datapacks into
-          # world/datapacks, jars into plugins/, in-browser edits of
-          # server.properties. Everything routine should still go through the env
-          # vars above — this is for the one-offs those can't express.
-          files:
-            image:
-              repository: filebrowser/filebrowser
-              tag: v2.63.23
-            args:
-              - --database=/database/filebrowser.db
-              - --root=/srv
-              - --address=0.0.0.0
-              - --port=8081
-            securityContext:
-              runAsUser: 2202
-              runAsGroup: 2200
-            probes:
-              # Liveness only, deliberately. Any container's readiness gates Pod
-              # readiness, which would pull the Service endpoint and cut players
-              # off — a file manager hiccup must not take the game server offline.
-              liveness:
-                enabled: true
-                custom: true
-                spec:
-                  tcpSocket:
-                    port: 8081
-                  initialDelaySeconds: 15
-                  periodSeconds: 30
-                  failureThreshold: 5
-              readiness:
-                enabled: false
-            resources:
-              requests:
-                memory: 32Mi
-                cpu: 10m
-              limits:
-                memory: 256Mi
-
           # Real world-size metrics. kubelet_volume_stats_* cannot provide this:
           # openebs-hostpath has no quota, so the kubelet reports the node's /var
           # for this PVC rather than the world. See world-size-configmap.yml.
@@ -355,7 +287,7 @@ spec:
             probes:
               # Liveness only. Readiness here would gate Pod readiness, which
               # strips the game Service's endpoints -- a metrics sidecar must
-              # never be able to disconnect players. Same reasoning as `files`.
+              # never be able to disconnect players.
               liveness:
                 enabled: true
                 custom: true
@@ -376,7 +308,7 @@ spec:
                 memory: 128Mi
 
     service:
-      # Two services, so app-template suffixes both: matcha-app / matcha-files.
+      # Several services, so app-template suffixes each: matcha-app, matcha-map, ...
       app:
         controller: app
         # No routing annotation any more: Velocity resolves this Service by DNS
@@ -385,20 +317,6 @@ spec:
         ports:
           minecraft:
             port: 25565
-      files:
-        controller: app
-        # Both Services select the same pod, and pod readiness is all-or-nothing —
-        # so a crash-looping game server would also strip this Service's endpoints,
-        # taking the file manager offline exactly when it's needed to fix a bad
-        # config or remove a broken jar. Disabling the `files` readiness probe is
-        # not enough; this is the half that decouples them.
-        publishNotReadyAddresses: true
-        ports:
-          http:
-            # 8081, not 8080: squaremap's internal webserver binds 0.0.0.0:8080
-            # and runs inside the server JVM, which shares this pod's network
-            # namespace — both on 8080 and one fails to bind.
-            port: 8081
       metrics:
         controller: app
         # Selector label for the VMServiceScrape. Deliberately NOT
@@ -424,8 +342,6 @@ spec:
     persistence:
       data:
         existingClaim: matcha-data
-        # Same volume, different mount point per container: the server wants /data,
-        # filebrowser serves it from /srv.
         advancedMounts:
           app:
             app:
@@ -436,30 +352,6 @@ spec:
             world-size:
               - path: /data
                 readOnly: true
-            files:
-              - path: /srv
-            filebrowser-init:
-              - path: /srv
-      # filebrowser's bolt DB. Kept out of the world tree but on the same volume,
-      # so it needs no PVC of its own.
-      fbdb:
-        existingClaim: matcha-data
-        advancedMounts:
-          app:
-            files:
-              - path: /database
-                subPath: .filebrowser
-            filebrowser-init:
-              - path: /database
-                subPath: .filebrowser
-      # The image entrypoint copies a default settings.json in here at startup, so
-      # it has to be writable. All real configuration comes from the flags above.
-      fbconfig:
-        type: emptyDir
-        advancedMounts:
-          app:
-            files:
-              - path: /config
       patches:
         type: configMap
         name: minecraft-patches

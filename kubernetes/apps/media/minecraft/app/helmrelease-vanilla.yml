@@ -38,30 +38,6 @@ spec:
           securityContext:
             fsGroup: 2200
             fsGroupChangePolicy: OnRootMismatch
-        initContainers:
-          filebrowser-init:
-            image:
-              repository: filebrowser/filebrowser
-              tag: v2.63.23
-            command:
-              - /bin/sh
-              - -c
-              - |
-                set -eu
-                DB=/database/filebrowser.db
-                filebrowser config init --database "$DB" --root /srv --auth.method=json || true
-                filebrowser config set --database "$DB" --root /srv --auth.method=json
-                filebrowser users add admin "$FB_ADMIN_PASSWORD" \
-                  --database "$DB" --perm.admin 2>/dev/null \
-                  || filebrowser users update admin --database "$DB" \
-                       --password "$FB_ADMIN_PASSWORD" --perm.admin
-                echo "filebrowser admin account ready"
-            envFrom:
-              - secretRef:
-                  name: minecraft-secret
-            securityContext:
-              runAsUser: 2202
-              runAsGroup: 2200
         containers:
           app:
             image:
@@ -272,38 +248,6 @@ spec:
               limits:
                 memory: 512Mi
 
-          files:
-            image:
-              repository: filebrowser/filebrowser
-              tag: v2.63.23
-            args:
-              - --database=/database/filebrowser.db
-              - --root=/srv
-              - --address=0.0.0.0
-              - --port=8081
-            securityContext:
-              runAsUser: 2202
-              runAsGroup: 2200
-            probes:
-              # Liveness only — see matcha.
-              liveness:
-                enabled: true
-                custom: true
-                spec:
-                  tcpSocket:
-                    port: 8081
-                  initialDelaySeconds: 15
-                  periodSeconds: 30
-                  failureThreshold: 5
-              readiness:
-                enabled: false
-            resources:
-              requests:
-                memory: 32Mi
-                cpu: 10m
-              limits:
-                memory: 256Mi
-
           # Real world-size metrics. kubelet_volume_stats_* cannot provide this:
           # openebs-hostpath has no quota, so the kubelet reports the node's /var
           # for this PVC rather than the world. See world-size-configmap.yml.
@@ -327,7 +271,7 @@ spec:
             probes:
               # Liveness only. Readiness here would gate Pod readiness, which
               # strips the game Service's endpoints -- a metrics sidecar must
-              # never be able to disconnect players. Same reasoning as `files`.
+              # never be able to disconnect players.
               liveness:
                 enabled: true
                 custom: true
@@ -355,15 +299,6 @@ spec:
         ports:
           minecraft:
             port: 25565
-      files:
-        controller: app
-        # See matcha — keeps the file manager reachable while the game server is
-        # down, which is when you most need it.
-        publishNotReadyAddresses: true
-        ports:
-          http:
-            # 8081 — squaremap owns 8080 in this pod's network namespace.
-            port: 8081
       metrics:
         controller: app
         # Selector label for the VMServiceScrape. Deliberately NOT
@@ -397,26 +332,6 @@ spec:
             world-size:
               - path: /data
                 readOnly: true
-            files:
-              - path: /srv
-            filebrowser-init:
-              - path: /srv
-      fbdb:
-        existingClaim: vanilla-data
-        advancedMounts:
-          app:
-            files:
-              - path: /database
-                subPath: .filebrowser
-            filebrowser-init:
-              - path: /database
-                subPath: .filebrowser
-      fbconfig:
-        type: emptyDir
-        advancedMounts:
-          app:
-            files:
-              - path: /config
       patches:
         type: configMap
         name: minecraft-patches

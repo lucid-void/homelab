@@ -505,13 +505,12 @@ data:
 
       # The Minecraft web companions, checked over HTTPS through the Gateway —
       # a different path entirely from the tcp:// checks above, which go via
-      # the Velocity proxy on 172.16.20.52. Both can fail independently: squaremap runs
-      # inside the server JVM (so it dies with the server), while filebrowser is
-      # a sidecar with publishNotReadyAddresses and stays up when the server is
-      # down. 5m interval — these are conveniences, not the game itself.
+      # the Velocity proxy on 172.16.20.52. Both can fail independently. squaremap runs
+      # inside the server JVM, so it dies with the server. 5m interval — these
+      # are conveniences, not the game itself.
       #
-      # All four are `enabled: false` while both servers sit at replicas: 0
-      # (see helmrelease-matcha.yml); no pod means no map and no file manager.
+      # Both are `enabled: false` while both servers sit at replicas: 0
+      # (see helmrelease-matcha.yml); no pod means no map.
       # Re-enable with the server.
       - name: Minecraft map (matcha)
         enabled: false
@@ -528,30 +527,6 @@ data:
         enabled: false
         group: media
         url: https://vanilla-map.${CLUSTER_DOMAIN}
-        interval: 5m
-        conditions:
-          - "[STATUS] == 200"
-          - "[CERTIFICATE_EXPIRATION] > 360h"
-        headers:
-          Connection: close
-
-      # filebrowser serves its login page unauthenticated at 200, so no
-      # credentials are needed to prove it is alive.
-      - name: Minecraft files (matcha)
-        enabled: false
-        group: media
-        url: https://matcha-files.${CLUSTER_DOMAIN}
-        interval: 5m
-        conditions:
-          - "[STATUS] == 200"
-          - "[CERTIFICATE_EXPIRATION] > 360h"
-        headers:
-          Connection: close
-
-      - name: Minecraft files (vanilla)
-        enabled: false
-        group: media
-        url: https://vanilla-files.${CLUSTER_DOMAIN}
         interval: 5m
         conditions:
           - "[STATUS] == 200"

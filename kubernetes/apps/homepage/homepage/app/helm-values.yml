@@ -115,18 +115,10 @@ config:
             href: https://matcha-map.${CLUSTER_DOMAIN}
             description: Live world map — matcha
             icon: minecraft.png
-        - Matcha files:
-            href: https://matcha-files.${CLUSTER_DOMAIN}
-            description: Datapacks, configs, world imports
-            icon: filebrowser.png
         - Vanilla map:
             href: https://vanilla-map.${CLUSTER_DOMAIN}
             description: Live world map — vanilla (Terralith)
             icon: minecraft.png
-        - Vanilla files:
-            href: https://vanilla-files.${CLUSTER_DOMAIN}
-            description: Datapacks, configs, world imports
-            icon: filebrowser.png
         - RomM:
             href: https://romm.${CLUSTER_DOMAIN}
             description: ROM library

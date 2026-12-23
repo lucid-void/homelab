@@ -146,8 +146,8 @@ Linuxserver images with `PUID=2202` / `PGID=2200`. Shared `media-nfs` RWX PVC mo
 | RomM | `romm.<domain>` | `rommapp/romm:5.0.0` | `romm-config` PVC (`nfs-client`) + `media-nfs` subPath `Games` (ROM library) + `emptyDir` at `/redis-data` — CNPG Postgres for the app DB |
 | Tautulli | `tautulli.<domain>` | `lscr.io/linuxserver/tautulli` | `tautulli-config` PVC (`nfs-client`, internal SQLite) — Plex monitoring and stats. linuxserver, not the official `ghcr.io/tautulli/tautulli`: that one fails the CI image scan on Criticals. No SSO (Tautulli has no OIDC): its own login, set in the UI on first visit. Plex URL in its settings: `http://plex.media.svc.cluster.local:32400` |
 | CrossWatch | `crosswatch.<domain>` | `ghcr.io/cenodude/crosswatch:0.12.3` | `crosswatch-config` PVC (`nfs-client`) — Plex↔Jellyfin watch-history sync; see `design/decisions/watch-sync.md` |
-| matcha (Minecraft) | `matcha.<domain>` (TCP 25565 via Velocity) · `matcha-files.<domain>` · `matcha-map.<domain>` | `itzg/minecraft-server:2026.7.2-java25` (Paper 26.2) | `matcha-data` PVC (`openebs-hostpath`) + `mc-backups` (`nfs-client`, RWX) |
-| vanilla (Minecraft) | `vanilla.<domain>` (TCP 25565 via Velocity) · `vanilla-files.<domain>` · `vanilla-map.<domain>` | `itzg/minecraft-server:2026.7.2-java25` (Paper 26.2) | `vanilla-data` PVC (`openebs-hostpath`) + `mc-backups` (`nfs-client`, RWX) |
+| matcha (Minecraft) | `matcha.<domain>` (TCP 25565 via Velocity) · `matcha-map.<domain>` | `itzg/minecraft-server:2026.7.2-java25` (Paper 26.2) | `matcha-data` PVC (`openebs-hostpath`) + `mc-backups` (`nfs-client`, RWX) |
+| vanilla (Minecraft) | `vanilla.<domain>` (TCP 25565 via Velocity) · `vanilla-map.<domain>` | `itzg/minecraft-server:2026.7.2-java25` (Paper 26.2) | `vanilla-data` PVC (`openebs-hostpath`) + `mc-backups` (`nfs-client`, RWX) |
 | minecraft-proxy | — (LoadBalancer `172.16.20.52:25565`) | `itzg/mc-proxy:java25` (Velocity 3.5.1) | none |
 | minecraft-valkey | — (ClusterIP `:6379`) | `valkey/valkey` | none |
 | minecraft-events | — (no Service) | `ghcr.io/lucid-void/backup-tools` | none |

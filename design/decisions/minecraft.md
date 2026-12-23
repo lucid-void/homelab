@@ -8,7 +8,7 @@ Two Paper servers in `media`, both `app-template`, both `TYPE=PAPER`: **matcha**
 plugins) and **vanilla** (plugin-free). Image `itzg/minecraft-server`, tag and
 `VERSION` pinned per HelmRelease — Minecraft uses **calendar versioning**, not
 `1.21.x`. One pod each, three containers: server + `itzg/mc-backup` +
-`filebrowser`. World data lives on `openebs-hostpath`, never NFS.
+`world-size` (metrics exporter). World data lives on `openebs-hostpath`, never NFS.
 
 Backups are quiesced snapshots: the `mc-backup` sidecar does RCON
 `save-off`/`save-all`/`save-on` → tarball → the RWX `mc-backups` PVC every 2h, and the
@@ -26,15 +26,17 @@ Chat is bridged across servers, not merged by Velocity: `quickchatv2` relays
 chat/`/msg`/staffchat/join-leave through `minecraft-valkey` (`emptyDir`, `--save ""` +
 `appendonly no`), required on **both** servers.
 
-`filebrowser` (`{server}-files.<domain>`) is for datapacks/world imports/config
-edits, local auth from `minecraft-secret` — not SSO. Each server exposes
-three Services: `{name}-app` 25565, `{name}-files` 8081, `{name}-map` 8080 (squaremap
-binds `0.0.0.0:8080` from inside the JVM, so filebrowser moved to 8081).
+Each server exposes three Services: `{name}-app` 25565, `{name}-map` 8080 (squaremap,
+which binds `0.0.0.0:8080` from inside the JVM), `{name}-metrics` 9109.
+
+There is no web file manager: `filebrowser` was removed in December 2026 because its
+upstream is archived. One-off file work (world imports, plugin configs) goes through
+`kubectl cp` while the server runs — see [Edit files](#edit-files).
 
 **Both servers are scaled to 0** (`replicas: 0` in each HelmRelease) since 2026-12-04,
 after 30 days with no player online. Velocity stays up. The worlds stay on
 `matcha-data`/`vanilla-data`, which carry `kustomize.toolkit.fluxcd.io/prune: disabled`.
-To play again, set `replicas: 1` and re-enable the four `Minecraft map/files` Gatus
+To play again, set `replicas: 1` and re-enable the two `Minecraft map` Gatus
 endpoints. `MinecraftServerDown` and the `ScrapePoolHasNoTargets` exception for
 `minecraft-world-size` (`monitoring.md`) re-arm by themselves.
 
@@ -84,7 +86,7 @@ Sizing: `MEMORY=6G`, container memory limit `9Gi`. `terminationGracePeriodSecond
 - **Never upload jars by hand** — `TYPE`+`VERSION` fetch the server, and
   `MODRINTH_PROJECTS`/`SPIGET_RESOURCES`/`PLUGINS` declare plugins in git so they
   survive PVC loss.
-- **Never hand-edit `server.properties` via filebrowser** — unmanaged PVC state read
+- **Never hand-edit `server.properties` on the PVC** — unmanaged PVC state read
   once at boot: an edit does nothing until the pod cycles, and drifts silently
   otherwise. Drive every property via itzg env (`LEVEL`,
   `RESOURCE_PACK`/`RESOURCE_PACK_SHA1`/`RESOURCE_PACK_ENFORCE`,
@@ -96,11 +98,10 @@ Sizing: `MEMORY=6G`, container memory limit `9Gi`. `terminationGracePeriodSecond
   (status pings never reach the configuration phase). `RESOURCE_PACK_ID` is optional
   (a stable v3 UUID derived from the URL); a zip can be both datapack and resource
   pack (`data/` + `assets/`) regardless of the Modrinth `loaders` label.
-- **Decouple readiness both ways between the game and filebrowser Services** — the
-  `files` container has no readiness probe (else a filebrowser hiccup drops the game
-  endpoint and kicks players), and `{server}-files` sets
-  `publishNotReadyAddresses: true` (else a crash-looping server strips the
-  filebrowser endpoints exactly when needed to fix it).
+- **Never give a sidecar a readiness probe** — any container's readiness gates the
+  pod's, so a sidecar hiccup would drop the game endpoint and kick players. A Service
+  that must outlive a crash-looping server (`{name}-metrics`) sets
+  `publishNotReadyAddresses: true`.
 - **`strategy: Recreate` is mandatory** — an RWO volume plus two JVMs on one world
   means corruption under a rolling update.
 - **Size the container memory limit at `MEMORY` (heap) plus ~3Gi, not ~1.5Gi** — itzg
@@ -109,8 +110,8 @@ Sizing: `MEMORY=6G`, container memory limit `9Gi`. `terminationGracePeriodSecond
   limit by construction, so `MinecraftMemoryNearLimit` (0.9) fires permanently instead
   of warning — the metric is RSS, not reclaimable page cache.
 - **Check any new plugin's port against the sidecars before installing it** — plugins
-  share the pod network namespace — how squaremap's `0.0.0.0:8080` collided with
-  filebrowser's default port.
+  share the pod network namespace; squaremap holds `0.0.0.0:8080`, the world-size
+  exporter 9109.
 - **Regenerate the world after adding a worldgen datapack, and run Chunky
   pregeneration after it, never before** — a datapack only affects chunks generated
   after it loads, so adding one to existing terrain leaves a seam.
@@ -124,6 +125,22 @@ Sizing: `MEMORY=6G`, container memory limit `9Gi`. `terminationGracePeriodSecond
   includes the pinned `VERSION` before relying on it**
   (`api.modrinth.com/v2/project/<slug>`) — a resolving slug doesn't guarantee a Paper
   build; an unresolvable one fails startup.
+
+## Edit files
+
+The world is on an RWO volume, so this needs the server pod running (`replicas: 1`).
+Name the container (`-c app`), and copy to a path below `/data`:
+
+```bash
+POD=$(mise exec -- kubectl get pod -n media -l app.kubernetes.io/instance=matcha -o name | cut -d/ -f2)
+mise exec -- kubectl cp -n media -c app "$POD:/data/plugins/<file>" ./<file>
+mise exec -- kubectl cp -n media -c app ./<file> "$POD:/data/plugins/<file>"
+mise exec -- kubectl exec -n media -c app "$POD" -- chown -R 2202:2200 /data/plugins/<file>
+```
+
+The `chown` is needed because `kubectl cp` writes as root and the server runs as
+2202:2200. Restart the server afterwards if the file is only read at boot. Never copy
+over a loaded world: import it under a new name and switch `LEVEL`.
 
 ## Verify
 

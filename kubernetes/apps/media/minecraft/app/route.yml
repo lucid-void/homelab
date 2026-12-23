@@ -1,45 +1,7 @@
 ---
 # The Minecraft ports themselves are not routed here — they're raw TCP through
-# the Velocity proxy on 172.16.20.52:25565. These routes only expose the filebrowser
-# sidecars, which are ordinary HTTP.
-apiVersion: gateway.networking.k8s.io/v1
-kind: HTTPRoute
-metadata:
-  name: matcha-files
-  namespace: media
-  annotations:
-    external-dns.alpha.kubernetes.io/enabled: "true"
-spec:
-  parentRefs:
-    - name: shared
-      namespace: gateway
-      sectionName: https
-  hostnames:
-    - matcha-files.${CLUSTER_DOMAIN}
-  rules:
-    - backendRefs:
-        - name: matcha-files
-          port: 8081
----
-apiVersion: gateway.networking.k8s.io/v1
-kind: HTTPRoute
-metadata:
-  name: vanilla-files
-  namespace: media
-  annotations:
-    external-dns.alpha.kubernetes.io/enabled: "true"
-spec:
-  parentRefs:
-    - name: shared
-      namespace: gateway
-      sectionName: https
-  hostnames:
-    - vanilla-files.${CLUSTER_DOMAIN}
-  rules:
-    - backendRefs:
-        - name: vanilla-files
-          port: 8081
----
+# the Velocity proxy on 172.16.20.52:25565. These routes only expose the web maps.
+#
 # squaremap's live web maps. Read-only and unauthenticated (squaremap has no auth
 # of its own) — consistent with the rest of the VPN-gated media stack.
 apiVersion: gateway.networking.k8s.io/v1
