@@ -25,7 +25,7 @@
 | Proxmox host | 172.16.20.3 | Hypervisor, LVM-thin, hosts the Talos VMs. Minisforum MS-02 Ultra — NOT an MS-A2, despite the `pve-msa2` hostname. Intel Core Ultra 5 235HX (Arrow Lake-HX, 6P+8E, no AVX-512): 6 P-cores is why llama.cpp runs `--threads 6`, no AVX-512 is why the immich pgvector image needs an explicit `OPTFLAGS` |
 | jetkvm1 | 172.16.20.4 | JetKVM IP-KVM |
 | jetkvm2 | 172.16.20.5 | JetKVM IP-KVM |
-| Docker VM | 172.16.20.6 | Docker host, outside the cluster |
+| Docker VM | 172.16.20.6 | Docker host on pve-msa2, outside the cluster. Runs ZeroTier (plain compose, gaming only) |
 | rpi NUT server | 172.16.20.7 | Raspberry Pi — UPS monitoring (NUT server), second Blocky DNS resolver |
 | glaceon | 172.16.20.8 | FortiGate (Fortinet) VPN to external hosts, reached via static routes |
 | `.9` | reserved | Future physical devices |
@@ -35,7 +35,6 @@
 | cp-3 | 172.16.20.13 | Talos control plane + workloads |
 | llm-1 | 172.16.20.14 | Talos worker — LLM inference only, tainted `workload=llm:NoSchedule` |
 | `.15–.20` | free | Unassigned |
-| ZeroTier VM | 172.16.20.23 | Plain compose, outside the cluster — gaming only |
 | Gateway VIP | 172.16.20.50 | Cilium L2 announcement — `shared` Gateway |
 | Pool-B VIPs | 172.16.20.51–.54 | Cilium L2 announcement — direct LoadBalancer services (.51 Plex, .52 Velocity proxy, .53 Blocky DNS, .54 Blocky query log DB) |
 | UDM SE | 172.16.20.254 | Gateway, DHCP. Hands out the two Blocky resolvers (`design/decisions/dns.md`); has no local DNS records of its own, upstream `1.1.1.1` (set by hand in UniFi) |
