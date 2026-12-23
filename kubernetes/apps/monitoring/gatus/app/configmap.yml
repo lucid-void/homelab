@@ -292,16 +292,6 @@ data:
         headers:
           Connection: close
 
-      - name: Open WebUI
-        group: apps
-        url: https://chat.${CLUSTER_DOMAIN}/health
-        interval: 1m
-        conditions:
-          - "[STATUS] == 200"
-          - "[CERTIFICATE_EXPIRATION] > 360h"
-        headers:
-          Connection: close
-
       # /health needs the master key; /health/liveliness is the unauthenticated
       # one. It only proves the LiteLLM process is up -- it does NOT reach
       # llama-swap, so a dead model backend still shows green here. The

@@ -75,8 +75,7 @@ spec:
               # LiteLLM assembles DATABASE_URL from these four itself, quoting
               # each component — which is what lets the CNPG-managed password
               # arrive by reference rather than embedded in a URL string.
-              # Note DATABASE_USERNAME, not DATABASE_USER (Open WebUI uses the
-              # other spelling; they are different applications).
+              # Note DATABASE_USERNAME, not DATABASE_USER.
               DATABASE_HOST: postgres-rw.postgres.svc.cluster.local
               DATABASE_NAME: litellm
               DATABASE_USERNAME:

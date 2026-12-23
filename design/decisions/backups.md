@@ -24,7 +24,6 @@ fail; `KubeJobFailed` reports those.
 | 04:00 | paperless-backup | scale to 0 |
 | 04:30 | media-config-backup | scale to 0: crosswatch, kavita, prowlarr, sabnzbd, seerr, suwayomi, tautulli — sonarr, radarr, romm and tdarr stay up |
 | 05:00 | gitea-backup | scale to 0 |
-| 05:30 | open-webui-backup | scale to 0 |
 | 06:00 | freshrss-backup | none — the database is in Postgres |
 | 06:15 | telegram-bot-backup | none — small JSON state files |
 | 06:30 | reactive-resume-backup | none — uploads only, the database is in Postgres |
@@ -75,7 +74,7 @@ Gatus, Grafana and Degoog. Every PVC without a backup job carries its reason in
 `kubernetes/apps/monitoring/coverage-audit/app/exemptions.json`, and `coverage-audit`
 reports any PVC that has neither (`design/decisions/monitoring.md`).
 
-`media-config-backup`, `open-webui-backup`, `freshrss-backup`, `telegram-bot-backup` and
+`media-config-backup`, `freshrss-backup`, `telegram-bot-backup` and
 `reactive-resume-backup` share one generic script (each job's `script-configmap.yml` holds
 the same text), driven by `BACKUP_NAME`, `NAMESPACE` and `SCALE_DOWN`.
 

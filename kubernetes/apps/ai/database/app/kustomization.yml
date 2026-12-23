@@ -4,4 +4,3 @@ kind: Kustomization
 resources:
   - ./database.yml
   - ./litellm-role-sealed.yml
-  - ./openwebui-role-sealed.yml

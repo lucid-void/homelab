@@ -36,8 +36,8 @@ causes `ImagePullBackOff`. The HelmRelease overrides it:
   cannot be mixed.
 - **A workload consuming a bootstrap-written Secret must either `dependsOn` the Job that
   writes it or tolerate a `CreateContainerConfigError` window** — those are the only two
-  options once `optional` is off the table. `open-webui` takes the first, `kavita` the
-  second (it self-heals).
+  options once `optional` is off the table. `kavita` takes the second
+  (it self-heals).
 - **Never trust a Helm values path you have not rendered** — Helm merges whatever you
   give it, and a key the chart never reads is silently dropped, so the workload comes up
   with chart defaults while git claims otherwise. Nothing warns, and Flux reporting

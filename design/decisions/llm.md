@@ -9,7 +9,7 @@
 `Qwen3.6-35B-A3B` Q8_0 (**34.4 GiB**, effectively lossless) served by `llama.cpp` behind
 `llama-swap`, on the dedicated worker `llm-1`, tainted `workload=llm:NoSchedule`. Runs
 with `--threads 6`, matching the host's 6 P-cores. `LiteLLM` routes requests at
-`llm.<domain>`; `Open WebUI` is the chat UI at `chat.<domain>`. Namespace `ai`,
+`llm.<domain>`; there is no chat UI. Namespace `ai`,
 no PSA label (cluster-default `baseline`).
 
 Served as two LiteLLM model names on one process, one copy of the resident weights:
@@ -33,11 +33,6 @@ llama-server's per-request `thinking_budget_tokens: 0`. Only revisit with a GPU 
 `--ctx-size` is `32768`. Embeddings model is `nomic-embed-text-v1.5` Q8_0, served as
 `local-embed`. Client configs (e.g. opencode) must declare `context: 32768`, not the
 128K target — the server truncates silently past what it was actually started with.
-
-Open WebUI reads OIDC config from the sealed `openwebui-oidc-secret`; its Kustomization
-has `dependsOn: keycloak-clients`. **`OAUTH_MERGE_ACCOUNTS_BY_EMAIL` defaults to
-`false`**, so on an IdP change Open WebUI orphans the existing account and silently
-creates a new empty one rather than failing.
 
 ## Clef (decision model)
 
@@ -80,15 +75,6 @@ Telegram bot (`design/decisions/telegram-bot.md`).
 - **LiteLLM's `/metrics` is 404 on the OSS tier** — Prometheus metrics are gated behind
   LiteLLM's enterprise tier, so the endpoint doesn't exist here. The scrape was deleted
   rather than left permanently red.
-- **`ENABLE_OAUTH_SIGNUP` defaults to `false`** on Open WebUI — OIDC renders and the
-  first login fails outright because there is no account and nothing will create one.
-- **`ENABLE_PERSISTENT_CONFIG` defaults to `true`** on Open WebUI — it copies env-based
-  config into its database on first read, then ignores the env var on every subsequent
-  boot. A config change requires editing the DB-backed value, not just the manifest.
-- **`app-template` strips `optional` from an `envFrom` secretRef** (verified by
-  rendering — no error, the key just never reaches the manifest), so Open WebUI
-  genuinely requires `openwebui-oidc-secret` and sits in `CreateContainerConfigError`
-  without it, same as Kavita.
 - **LiteLLM's admin UI signs in through Keycloak client `litellm`** (generic OIDC,
   `GENERIC_*` env, callback `<PROXY_BASE_URL>/sso/callback`). SSO is free on the OSS
   image only up to 5 users, so the client is admin-only: gate and only role are both
@@ -97,11 +83,6 @@ Telegram bot (`design/decisions/telegram-bot.md`).
   mapping is stored in its database through the UI, outside git. A user with no
   valid role claim is created as `internal_user_viewer`. The master key still logs
   in as `admin` and stays the break-glass path.
-- **LiteLLM and Open WebUI use different env var names for the same DB credential** —
-  `DATABASE_USERNAME` for LiteLLM, `DATABASE_USER` for Open WebUI. Open WebUI also only
-  builds a Postgres URL when **all five** `DATABASE_*` vars are set — miss one and it
-  falls back to SQLite on the PVC silently, and it does not URL-encode the password
-  before interpolating it, so the generated role passwords are kept alphanumeric.
 - **`--mlock` is not used** — it would need `IPC_LOCK`, which PSA `baseline` forbids,
   forcing the whole namespace to `privileged` to solve a problem the dedicated,
   otherwise-idle node doesn't have.

@@ -22,8 +22,6 @@ resources:
   - ./litellm.yml
   - ./openbao-client-sealed.yml
   - ./openbao.yml
-  - ./openwebui-client-sealed.yml
-  - ./openwebui.yml
   - ./paperless-client-sealed.yml
   - ./paperless.yml
   - ./proxmox-client-sealed.yml

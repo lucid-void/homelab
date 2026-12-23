@@ -79,7 +79,7 @@ claims=$(q keycloak "
   JOIN realm r ON r.id = c.realm_id
   WHERE r.name = 'homelab' AND v.name = 'claim.name'")
 
-for client in gitea grafana immich jellyfin kavita openwebui paperless proxmox romm; do
+for client in gitea grafana immich jellyfin kavita paperless proxmox romm; do
   grep -qx "${client}_roles" <<<"$claims" \
     || ISSUES+=("${client}: no ${client}_roles mapper, so the app cannot see its role")
 done
@@ -125,18 +125,11 @@ compare_app gitea "$(q gitea \
   "SELECT lower(email), is_admin FROM \"user\" WHERE type = 0 AND login_type = 6")"
 compare_app immich "$(q immich \
   "SELECT lower(email), \"isAdmin\" FROM \"user\" WHERE \"deletedAt\" IS NULL AND \"oauthId\" <> ''")"
-compare_app openwebui "$(q openwebui \
-  "SELECT lower(email), role = 'admin' FROM \"user\" WHERE oauth IS NOT NULL")"
 compare_app paperless "$(q paperless \
   "SELECT lower(u.email), u.is_superuser FROM auth_user u
    JOIN socialaccount_socialaccount s ON s.user_id = u.id")"
 compare_app romm "$(q romm \
   "SELECT lower(email), role::text = 'admin' FROM users WHERE email IS NOT NULL")"
-
-pending=$(q openwebui "SELECT lower(email) FROM \"user\" WHERE role = 'pending'")
-while IFS= read -r email; do
-  [ -n "$email" ] && ISSUES+=("openwebui: ${email} is stuck at pending")
-done <<<"$pending"
 
 if [ "${#ISSUES[@]}" -eq 0 ]; then
   echo "No mismatches."

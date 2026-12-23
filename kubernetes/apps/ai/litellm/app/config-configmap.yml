@@ -12,7 +12,7 @@ data:
       #
       # Names here are what clients ask for. They are deliberately generic
       # (`local-smart`, not `qwen3.6-35b`) so the backing model can be swapped
-      # without reconfiguring Open WebUI, opencode and DeepSeek Harness.
+      # without reconfiguring opencode and DeepSeek Harness.
       #
       # The `openai/` prefix tells LiteLLM to speak the OpenAI protocol; the part
       # after it is the model id llama-swap routes on, so it must match a key in
@@ -95,7 +95,7 @@ data:
       # Setting `database_url: os.environ/DATABASE_URL` as well would point at an
       # env var that is never defined.
       #
-      # Issue one virtual key per consumer (Open WebUI, opencode, DeepSeek
+      # Issue one virtual key per consumer (opencode, DeepSeek
       # Harness) so usage is attributable and individually revocable.
 
     litellm_settings:

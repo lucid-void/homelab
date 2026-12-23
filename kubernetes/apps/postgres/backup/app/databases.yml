@@ -17,6 +17,5 @@ data:
     sonarr
     romm
     litellm
-    openwebui
     keycloak
     reactiveresume

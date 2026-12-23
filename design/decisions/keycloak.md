@@ -124,7 +124,7 @@ takes bare strings, so composite roles are not expressible and the group carries
 
 | Client | Base role (the gate) | Additional |
 |---|---|---|
-| gitea, immich, freshrss, kavita, romm, openwebui, proxmox, flux | `user` | `admin` |
+| gitea, immich, freshrss, kavita, romm, proxmox, flux | `user` | `admin` |
 | grafana | `viewer` | `editor`, `admin` |
 | reactive-resume | `user` | — |
 | crosswatch, openbao, paperless (admin-only) | `admin` | — |
@@ -176,7 +176,7 @@ gated client still answers *Access denied*.
 **The gate must sort after authentication, so every level gets an explicit priority.** A
 PUT that omits `priority` resets it to 0, and raising or lowering a step does not separate
 a tie. Nine of the ten hand-built flows ended with every priority at 0 and were ordered by
-whatever row order Postgres returned; `browser-openwebui`'s gate row sat before its
+whatever row order Postgres returned; one flow's gate row sat before its
 authenticate row. A gate that runs first has no user to check, so expect it to be skipped
 rather than to deny. The Job sets 10, 20, 30… and assigns them from the last sibling back,
 so the order is right at every intermediate state. Ordering within a CONDITIONAL sub-flow
@@ -209,7 +209,6 @@ client's roles into one list, and `admin` on one app reads as `admin` on all of 
 | Immich | `roleClaim` in `immich-oidc-config` | Role left as it is |
 | Jellyfin | SSO plugin `RoleClaim`, `AdminRoles` | See `jellyfin.md` |
 | Kavita | `syncUserSettings`, `rolesClaim` (`design/decisions/media-stack.md`) | New account refused; existing account loses its roles |
-| Open WebUI | `ENABLE_OAUTH_ROLE_MANAGEMENT`, `OAUTH_ROLES_CLAIM` | Role left as it is |
 | Paperless | `PAPERLESS_SOCIAL_ACCOUNT_SYNC_GROUPS_CLAIM`, `..._SYNC_SUPERUSER_GROUP` | **Superuser removed** |
 | LiteLLM | `GENERIC_USER_ROLE_ATTRIBUTE` (value must be a LiteLLM role name) | Created as `internal_user_viewer` |
 | RomM | `OIDC_CLAIM_ROLES`, `OIDC_ROLE_ADMIN`, `OIDC_ROLE_VIEWER` | Role left as it is |
@@ -228,7 +227,7 @@ gate is the whole model.
 (`kubernetes/apps/postgres/sso-audit/`). Daily, read-only and from the replica, it reports
 to Gotify any client with no gate, a gate that does not sort after authentication or checks
 the wrong role, a missing mapper, and any SSO account whose admin status differs from
-Keycloak in Gitea, Immich, Open WebUI, Paperless or RomM. It reads Keycloak's tables as the
+Keycloak in Gitea, Immich, Paperless or RomM. It reads Keycloak's tables as the
 `postgres` superuser because that needs no Keycloak admin credential; those tables are not
 a stable interface, so a query failing after an upgrade is reported as a failed audit.
 Grafana, Jellyfin, Proxmox and FreshRSS accounts are not compared.

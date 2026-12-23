@@ -9,14 +9,3 @@ spec:
   cluster:
     name: postgres
   owner: litellm
----
-apiVersion: postgresql.cnpg.io/v1
-kind: Database
-metadata:
-  name: openwebui
-  namespace: postgres
-spec:
-  name: openwebui
-  cluster:
-    name: postgres
-  owner: openwebui

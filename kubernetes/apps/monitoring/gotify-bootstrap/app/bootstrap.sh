@@ -219,7 +219,6 @@ ensure_app_token "gitea-backup"     "Gitea backup job notifications"        gite
 ensure_app_token "obsidian-backup"  "Obsidian CouchDB backup notifications" obsidian    gotify-secret        GOTIFY_TOKEN
 ensure_app_token "minecraft-backup" "Minecraft backup job notifications"    media       gotify-secret        GOTIFY_TOKEN
 ensure_app_token "media-config-backup" "Media app config backup notifications" media media-config-backup-gotify-secret GOTIFY_TOKEN
-ensure_app_token "open-webui-backup" "Open WebUI backup job notifications"   ai          gotify-secret        GOTIFY_TOKEN
 ensure_app_token "openbao-backup"   "OpenBao snapshot backup notifications"   openbao     gotify-secret        GOTIFY_TOKEN
 ensure_app_token "freshrss-backup" "FreshRSS backup job notifications"     freshrss    gotify-secret        GOTIFY_TOKEN
 ensure_app_token "reactive-resume-backup" "Reactive Resume backup job notifications" reactive-resume gotify-secret GOTIFY_TOKEN

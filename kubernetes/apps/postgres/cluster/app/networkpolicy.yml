@@ -40,9 +40,6 @@ spec:
             k8s:io.kubernetes.pod.namespace: ai
             app.kubernetes.io/name: litellm
         - matchLabels:
-            k8s:io.kubernetes.pod.namespace: ai
-            app.kubernetes.io/name: open-webui
-        - matchLabels:
             k8s:io.kubernetes.pod.namespace: freshrss
             app.kubernetes.io/name: freshrss
         - matchLabels:
