@@ -125,10 +125,10 @@ spec:
                 enabled: false
             resources:
               requests:
-                memory: 512Mi
+                memory: 64Mi
                 cpu: 100m
               limits:
-                memory: 1536Mi
+                memory: 1Gi
 
     service:
       app:

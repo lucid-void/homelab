@@ -49,10 +49,10 @@ spec:
     resources:
       requests:
         cpu: 100m
-        memory: 512Mi
+        memory: 192Mi
       limits:
         cpu: 1000m
-        memory: 1Gi
+        memory: 512Mi
 
     # The falcoctl artifact-follow sidecar ships with no requests of its own,
     # unlike the falco and falcosidekick containers above. Sized from a 30d

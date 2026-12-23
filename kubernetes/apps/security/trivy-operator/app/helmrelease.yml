@@ -57,17 +57,16 @@ spec:
       storageClassEnabled: true
       storageClassName: openebs-hostpath
       storageSize: 5Gi
-      # trivy-server: the chart defaults (200m/512Mi requests, 1 CPU/1Gi limits),
-      # written out so they show here. Not measured yet; size from VictoriaMetrics
-      # after a few weeks.
+      # trivy-server memory: 30 days to 2026-12-23, median 57 MiB, peak 370 MiB.
+      # CPU is the chart default, written out so it shows here.
       server:
         resources:
           requests:
             cpu: 200m
-            memory: 512Mi
+            memory: 128Mi
           limits:
             cpu: "1"
-            memory: 1Gi
+            memory: 512Mi
       # Scan-job (client) resources.
       resources:
         requests:
@@ -81,16 +80,14 @@ spec:
     resources:
       requests:
         cpu: 50m
-        memory: 256Mi
+        memory: 320Mi
       limits:
         cpu: 500m
-        # 2Gi, not 1Gi. The operator holds the whole report set in memory while
-        # reconciling, and on 2026-08-28 it peaked at 1022 MiB against a 1 GiB
-        # limit -- pinned to the ceiling, OOMKilled (exit 137) 58 times in 2d9h,
-        # which fired KubePodCrashLooping / KubePodNotReady /
-        # KubeDeploymentReplicasMismatch. Steady state is ~450 MiB, so the
-        # headroom only matters during a full scan sweep. Re-check with:
+        # The operator holds the whole report set in memory while reconciling, so a
+        # full scan sweep is the peak: 1261 MiB sampled, 1321 MiB cgroup high-water
+        # mark, over the 30 days to 2026-12-23 (median 252 MiB). At 1Gi it was
+        # OOMKilled 58 times in 2d9h (2026-08-28). Re-check with:
         #   max_over_time(container_memory_working_set_bytes{
         #     namespace="security",container="trivy-operator",
-        #     metrics_path="/metrics/cadvisor"}[7d])
-        memory: 2Gi
+        #     metrics_path="/metrics/cadvisor"}[30d])
+        memory: 1728Mi

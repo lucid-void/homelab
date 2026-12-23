@@ -20,15 +20,14 @@ spec:
     cleanupOnFail: true
     remediation:
       retries: 3
-  # Resource requests, sized from a 30d VictoriaMetrics window (p90 403, peak
-  # 449 MiB). Reflector previously ran with none. The numbers are high for what
+  # Sized from the 30 days to 2026-12-23: median 260, peak 407 MiB. High for what
   # it does because it holds a watch cache over every Secret and ConfigMap it
-  # mirrors; the peak is a full-resync spike, not steady state (current ~236).
+  # mirrors; the peak is a full-resync spike, not steady state.
   values:
     resources:
       requests:
         cpu: 10m
-        memory: 448Mi
+        memory: 320Mi
       limits:
         memory: 768Mi
 

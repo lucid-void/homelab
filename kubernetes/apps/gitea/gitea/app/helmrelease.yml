@@ -118,21 +118,18 @@ spec:
     # ~729Mi. Each kill just re-anchors the "recommendation" below the limit
     # that caused it. Do not re-size this from goldilocks.${CLUSTER_DOMAIN}.
     #
-    # Real usage, 30d over 45 pod instances (metrics_path pinned to
-    # /metrics/cadvisor — the kubelet exports container_* twice and an
-    # unfiltered selector doubles everything):
-    #   avg ~312 MiB   p99 ~595 MiB   peak 1000 MiB
-    # The peak is *censored by the old limit* — working set cannot exceed it
-    # before the OOM kill — so true demand is unknown beyond ">1Gi". 2Gi is
-    # ~3.4x p99 and leaves room for the startup catch-up burst (queue drain +
-    # cron + indexer at once), which is exactly when it must not die.
-    # Request stays 512Mi, comfortably above the ~312 MiB average.
+    # Real usage, 30d to 2026-12-23 (metrics_path pinned to /metrics/cadvisor — the
+    # kubelet exports container_* twice and an unfiltered selector doubles
+    # everything): median 129 MiB, peak 1990 MiB. That peak is *censored by the old
+    # 2Gi limit* — working set cannot exceed it — so the limit is peak x 1.3. The
+    # startup catch-up burst (queue drain + cron + indexer at once) is exactly when
+    # it must not die.
     resources:
       requests:
         cpu: 50m
-        memory: 512Mi
+        memory: 256Mi
       limits:
-        memory: 2Gi
+        memory: 2624Mi
 
     extraEnvFrom:
       - secretRef:

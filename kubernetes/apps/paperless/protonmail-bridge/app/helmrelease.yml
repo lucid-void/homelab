@@ -84,12 +84,13 @@ spec:
             # cluster default (baseline), which permits both.
             resources:
               requests:
-                memory: 256Mi
+                memory: 64Mi
                 cpu: 50m
               limits:
                 # Sync is the peak, not steady state; the bridge decrypts and
-                # indexes every message on first login.
-                memory: 1Gi
+                # indexes every message on first login. The cgroup reached 527 MiB
+                # in the 30 days to 2026-12-23, against a 77 MiB sampled peak.
+                memory: 704Mi
 
     service:
       app:

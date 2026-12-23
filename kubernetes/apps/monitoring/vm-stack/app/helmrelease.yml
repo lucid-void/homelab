@@ -186,15 +186,15 @@ spec:
           auto_login: "false"
       service:
         port: 3000
-      # Sized from a 30d window: p90 440 MiB, peak at the old 512Mi limit. At that
-      # limit, opening a large dashboard hit GOMEMLIMIT, pegged the CPU in garbage
-      # collection, and ended in an OOM kill.
+      # 30 days to 2026-12-23: median 365 MiB, peak 995 MiB, just under the old 1Gi
+      # limit. Keep headroom: near its limit, opening a large dashboard hits
+      # GOMEMLIMIT, pegs the CPU in garbage collection, and ends in an OOM kill.
       resources:
         requests:
-          memory: 512Mi
+          memory: 448Mi
           cpu: 50m
         limits:
-          memory: 1Gi
+          memory: 1344Mi
       # The two dashboard/datasource sidecars are separate containers from
       # grafana itself and inherit nothing from the block above -- they ran with
       # no requests at all. One `sidecar.resources` covers both.

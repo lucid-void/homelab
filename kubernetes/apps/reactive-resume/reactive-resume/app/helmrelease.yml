@@ -99,12 +99,12 @@ spec:
               capabilities:
                 drop: ["ALL"]
             resources:
-              # Upstream asks for at least 1 GB; resize from real usage.
+              # Upstream asks for 1 GB; 30 days to 2026-12-23 showed median 198, peak 254 MiB.
               requests:
                 cpu: 50m
-                memory: 512Mi
+                memory: 256Mi
               limits:
-                memory: 2Gi
+                memory: 512Mi
 
     service:
       app:

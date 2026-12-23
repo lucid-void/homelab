@@ -28,10 +28,10 @@ domainFilters:
 policy: sync
 txtOwnerId: homelab-k8s
 
-# Resource requests, sized from a 30d VictoriaMetrics window (p90 161, peak 163 MiB).
+# Sized from the 30 days to 2026-12-23: median 52, peak 190 MiB.
 resources:
   requests:
     cpu: 10m
-    memory: 192Mi
+    memory: 96Mi
   limits:
     memory: 384Mi

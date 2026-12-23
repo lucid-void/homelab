@@ -12,10 +12,10 @@ kubent and security-report all schedule fine under it too.
 the chart's built-in server (`operator.builtInTrivyServer: true`): one `trivy-server`
 StatefulSet in `security` holds the vuln DB on a 5Gi `openebs-hostpath` PVC, and scan
 jobs query it instead of each downloading ~300 MB. `scanJobsConcurrentLimit: 2`, operator
-memory limit `2Gi`, `operator.infraAssessmentScannerEnabled: false`,
+memory limit `1728Mi`, `operator.infraAssessmentScannerEnabled: false`,
 `operator.sbomGenerationEnabled: false`. Scan jobs reach the server at
 `http://trivy-service.security:4954` (set by the chart). The server's
-resources are the chart defaults, not yet measured. Its PVC is exempt in
+memory is sized from measured usage. Its PVC is exempt in
 `coverage-audit` (a re-downloadable cache).
 
 Standalone mode, used until 2026-12, had every scan job pull its own DB copy (a share of
@@ -86,7 +86,7 @@ with default policies. Depends on the `cilium` Flux Kustomization.
 - **Never override `trivy.dbRepository` with a full `ghcr.io/...` path** — the chart
   prepends the registry itself, producing a double-prefixed `mirror.gcr.io/ghcr.io/...`
   that fails to pull. Leave it at the chart default (`aquasec/trivy-db`).
-- **Trivy Operator needs the full `2Gi` memory limit, not `1Gi`** — it holds the report
+- **Never size Trivy Operator from its steady state; `1Gi` is too low** — it holds the report
   set in memory while reconciling and pins to the ceiling during a full scan sweep even
   though steady state is far lower. Re-check with
   `max_over_time(container_memory_working_set_bytes{namespace="security",container="trivy-operator",metrics_path="/metrics/cadvisor"}[7d])`.

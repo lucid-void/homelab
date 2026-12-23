@@ -72,10 +72,11 @@ Telegram bot (`design/decisions/telegram-bot.md`).
   is on unasked. It is capped with `--cache-ram 4096` so llama-swap's worst case stays
   under its 46Gi request (Clef needs the rest of the node); raising it re-opens the
   eviction risk below.
-- **LiteLLM needs a `4Gi` memory limit** — at `1Gi` it dies inside the Prisma migration
-  in ~11s with exit **137** and **zero log output**; `lastState.terminated.reason` was
-  the only evidence. Steady state runs just under 1Gi, so the startup spike is the
-  entire problem.
+- **Size LiteLLM's memory limit from its startup spike, not steady state** — at `1Gi` it
+  dies inside the Prisma migration in ~11s with exit **137** and **zero log output**;
+  `lastState.terminated.reason` was the only evidence. Steady state runs just under 1Gi.
+  Use the `container_memory_max_usage_bytes` high-water mark (it includes page cache): a
+  scrape can miss the spike.
 - **LiteLLM's `/metrics` is 404 on the OSS tier** — Prometheus metrics are gated behind
   LiteLLM's enterprise tier, so the endpoint doesn't exist here. The scrape was deleted
   rather than left permanently red.
