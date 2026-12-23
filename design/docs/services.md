@@ -90,7 +90,7 @@ Every service is reachable only on the internal network or via Netbird VPN.
 | Falco | security | HelmRelease | — | — | Runtime security; `driver.kind: modern_ebpf` (Talos-compatible); Falcosidekick → Gotify |
 | Trivy Operator | security | HelmRelease | — | — | In-cluster CVE + config audit scanning; `scanJobsConcurrentLimit: 2` |
 | security-report | security | CronJob | — | — | Weekly (Mon 08:00); queries Trivy CRDs; posts Critical/High findings to Gotify |
-| kubent | security | CronJob | — | — | Weekly (Mon 08:00); deprecated API detection; run before any k8s upgrade |
+| kubent | security | CronJob | — | — | Weekly (Mon 08:00); deprecated API detection in kubectl-applied objects only (Helm collector off); run before any k8s upgrade |
 
 ---
 

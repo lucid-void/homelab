@@ -26,7 +26,7 @@ data:
       curl -s -X POST "${GOTIFY_URL}/message" \
         -H "X-Gotify-Key: ${GOTIFY_TOKEN}" \
         -H "Content-Type: application/json" \
-        -d '{"title":"kubent: clean","message":"No deprecated API versions found.","priority":3}'
+        -d '{"title":"kubent: clean","message":"Nothing deprecated in kubectl-applied objects. Helm releases and Flux-applied objects are NOT checked.","priority":3}'
     else
       echo "kubent: deprecated APIs found"
       body=$(tail -40 "$OUT" | awk '{gsub(/[\\"]/, "\\\\&"); printf "%s\\n", $0}')

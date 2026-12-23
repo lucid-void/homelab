@@ -158,6 +158,12 @@ kubectl create job --from=cronjob/kubent kubent-precheck -n security
 # findings are echoed by the notify container (the scan runs as an initContainer)
 kubectl logs -n security -l job-name=kubent-precheck -c notify -f
 ```
+A clean kubent result does not cover Helm releases or Flux-applied objects. Also run this
+in Grafana (VictoriaMetrics); any row whose `removed_release` is at or below the target
+version must be fixed first:
+```
+apiserver_requested_deprecated_apis{removed_release!=""}
+```
 
 ## Upgrade Kubernetes
 

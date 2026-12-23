@@ -67,8 +67,22 @@ runtime apk/GitHub download) into a shared `emptyDir`; main container `notify`
 (`curlimages/curl`) reads the file and posts pass/fail to Gotify via `gotify-secret`
 (`optional: true`), echoing findings to its own stdout. No `--exit-error` — a
 "deprecated APIs found" result is a Gotify message, not a job failure; a genuine
-kubent error still exits non-zero. `ttlSecondsAfterFinished: 86400`. ClusterRole grants
-read-all, shared by the initContainer. `scan` needs a 512Mi memory limit: at 128Mi it was
+kubent error still exits non-zero. `ttlSecondsAfterFinished: 86400`.
+
+The Helm v3 collector is off (`--helm3=false`): it reads every Secret in the cluster. The
+ClusterRole has `list` on the Cluster collector's resources only, no Secrets. kubent logs
+a refused list at debug level and carries on, so compare `rbac.yml` with
+`pkg/collector/cluster.go` whenever the image tag moves.
+
+**A clean kubent result says very little here.** The Cluster collector judges only the
+`kubectl.kubernetes.io/last-applied-configuration` annotation, which Flux and Helm do not
+write; on 2026-12-23 two objects in the cluster had it (`flux-edit`, `flux-view`). The
+manifests of Helm releases are no longer checked at all. For what clients really call,
+query the API server's own metric in VictoriaMetrics; it covers every client since the
+API server last started:
+`apiserver_requested_deprecated_apis{removed_release!=""}`.
+
+`scan` needs a 512Mi memory limit: at 128Mi it was
 OOMKilled (exit 137, `Init:OOMKilled`) on 2026-10-26 and `backoffLimit: 0` failed the Job.
 
 **manifest-scan gate** — `.github/kube-linter-run.sh` discovers leaf dirs holding raw

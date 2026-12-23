@@ -50,6 +50,9 @@ spec:
             - name: scan
               image: ghcr.io/doitintl/kube-no-trouble:0.7.3
               args:
+                # The Helm v3 collector reads every Secret in the cluster (release
+                # storage). Off on purpose; the role in rbac.yml cannot read them either.
+                - --helm3=false
                 - --output=text
                 - --output-file=/work/kubent.out
               volumeMounts:

@@ -5,17 +5,102 @@ metadata:
   name: kubent
   namespace: security
 ---
-# Read access to all resources so kubent can find deprecated API usage across the cluster
+# `list` on exactly the resources kubent's Cluster collector asks for (the list in
+# pkg/collector/cluster.go at the image tag in cronjob.yml). No Secrets and no
+# ConfigMaps: only the Helm v3 collector reads those, and it is off (--helm3=false).
+# RBAC has no deny rule, so never widen this back to "*".
+#
+# Re-check the list when the image tag moves: kubent logs a refused list at debug
+# level only, so a missing resource looks like a clean result.
+#
+# Queried by the collector but left out, because this API server cannot list them:
+# podsecuritypolicies and flowcontrol v1beta2/v1beta3 (no longer served), and the
+# *accessreviews/tokenreviews kinds (create-only).
+# Discovery and /version come from the built-in system:discovery role.
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata:
   name: kubent
 rules:
-  - apiGroups: ["*"]
-    resources: ["*"]
-    verbs: ["get", "list"]
-  - nonResourceURLs: ["*"]
-    verbs: ["get"]
+  - apiGroups: ["admissionregistration.k8s.io"]
+    resources:
+      - mutatingwebhookconfigurations
+      - validatingwebhookconfigurations
+    verbs: ["list"]
+  - apiGroups: ["apiextensions.k8s.io"]
+    resources:
+      - customresourcedefinitions
+    verbs: ["list"]
+  - apiGroups: ["apiregistration.k8s.io"]
+    resources:
+      - apiservices
+    verbs: ["list"]
+  - apiGroups: ["apps"]
+    resources:
+      - daemonsets
+      - deployments
+      - replicasets
+      - statefulsets
+    verbs: ["list"]
+  - apiGroups: ["autoscaling"]
+    resources:
+      - horizontalpodautoscalers
+    verbs: ["list"]
+  - apiGroups: ["batch"]
+    resources:
+      - cronjobs
+    verbs: ["list"]
+  - apiGroups: ["certificates.k8s.io"]
+    resources:
+      - certificatesigningrequests
+    verbs: ["list"]
+  - apiGroups: ["coordination.k8s.io"]
+    resources:
+      - leases
+    verbs: ["list"]
+  - apiGroups: ["discovery.k8s.io"]
+    resources:
+      - endpointslices
+    verbs: ["list"]
+  - apiGroups: ["networking.k8s.io"]
+    resources:
+      - ingressclasses
+      - ingresses
+      - networkpolicies
+    verbs: ["list"]
+  - apiGroups: ["node.k8s.io"]
+    resources:
+      - runtimeclasses
+    verbs: ["list"]
+  - apiGroups: ["policy"]
+    resources:
+      - poddisruptionbudgets
+    verbs: ["list"]
+  - apiGroups: ["rbac.authorization.k8s.io"]
+    resources:
+      - clusterrolebindings
+      - clusterroles
+      - rolebindings
+      - roles
+    verbs: ["list"]
+  - apiGroups: ["scheduling.k8s.io"]
+    resources:
+      - priorityclasses
+    verbs: ["list"]
+  - apiGroups: ["snapshot.storage.k8s.io"]
+    resources:
+      - volumesnapshotclasses
+      - volumesnapshotcontents
+      - volumesnapshots
+    verbs: ["list"]
+  - apiGroups: ["storage.k8s.io"]
+    resources:
+      - csidrivers
+      - csinodes
+      - csistoragecapacities
+      - storageclasses
+      - volumeattachments
+    verbs: ["list"]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding
