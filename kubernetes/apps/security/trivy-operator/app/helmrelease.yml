@@ -30,6 +30,8 @@ spec:
     # Scan every namespace except these two. Both namespace keys are top-level in
     # this chart: under `operator:` they are silently ignored. excludeNamespaces only
     # works while targetNamespaces is empty (the chart default), so do not set both.
+    # Reports that already exist in a newly excluded namespace keep it being scanned:
+    # clear them with the operator stopped (design/decisions/security-tooling.md).
     excludeNamespaces: "kube-system,flux-system"
 
     operator:

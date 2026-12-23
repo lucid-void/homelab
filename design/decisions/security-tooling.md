@@ -94,9 +94,22 @@ with default policies. Depends on the `cilium` Flux Kustomization.
   `max_over_time(container_memory_working_set_bytes{namespace="security",container="trivy-operator",metrics_path="/metrics/cadvisor"}[7d])`.
 - **Set Trivy's namespace scope with the chart's top-level `excludeNamespaces`, never under
   `operator:`** — a nested key is silently ignored, and every namespace was scanned that
-  way until 2026-12. `excludeNamespaces` only works while `targetNamespaces` is empty. The
-  report TTL cleaner skips excluded namespaces too, so reports made before a namespace was
-  excluded never expire: delete them once by hand.
+  way until 2026-12. `excludeNamespaces` only works while `targetNamespaces` is empty.
+- **Clear the reports of a newly excluded namespace only while the operator is stopped** —
+  the exclusion filters events on workloads but not events on the reports themselves
+  (upstream #2817, open), so any report event, a delete included, rescans its owner:
+  delete them under a running operator and they are all back within minutes. With no
+  reports left there is nothing to trigger a scan and the exclusion holds, for new
+  workloads and across restarts. They never expire on their own, because the report TTL
+  cleaner skips excluded namespaces. Once per newly excluded namespace:
+
+  ```bash
+  mise exec -- kubectl -n security scale deploy/trivy-operator --replicas=0
+  mise exec -- kubectl -n security wait --for=delete pod -l app.kubernetes.io/name=trivy-operator --timeout=120s
+  mise exec -- kubectl -n security delete jobs -l app.kubernetes.io/managed-by=trivy-operator
+  mise exec -- kubectl -n <namespace> delete vulnerabilityreports,exposedsecretreports,configauditreports,rbacassessmentreports --all
+  mise exec -- kubectl -n security scale deploy/trivy-operator --replicas=1
+  ```
 - **Skip a Trivy false positive by exact path in `trivy.skipFiles`, never by rule or
   directory** — it reaches every scan job as `TRIVY_SKIP_FILES` and hides the file from all
   scanners, secrets included. The one entry is the placeholder key from Debian's `ssl-cert`
