@@ -173,6 +173,9 @@ kubectl get pv -o custom-columns=PVC:.spec.claimRef.name,\
 NODE:.spec.nodeAffinity.required.nodeSelectorTerms[0].matchExpressions[0].values[0]
 ```
 
+Every node also holds the log collector's buffer in `/var/lib/vlagent-data`, at most 1 GB
+and normally near empty (`design/decisions/monitoring.md`).
+
 Container images dominate, not application data. See *Image garbage collection* below.
 
 ### Image garbage collection
@@ -226,7 +229,7 @@ Manifests: `kubernetes/apps/openebs/`
 
 | Category | StorageClass | Examples |
 |---|---|---|
-| App persistent data (RWO) | `nfs-client` | CNPG instances, Immich library, Paperless docs, Gitea repos, Gotify SQLite, Gatus |
+| App persistent data (RWO) | `nfs-client` | CNPG instances, Immich library, Paperless docs, Gitea repos, Gotify SQLite, Gatus, VictoriaLogs |
 | Shared media (RWX) | Static NFS PV | `media-nfs` — Synology `/volume2/Media` shared by all media services |
 | Local persistent (RWO, NFS-hostile I/O) | `openebs-hostpath` | Plex config, Minecraft worlds, OpenBao Raft |
 | Ephemeral | `emptyDir` | Valkey caches, Tika, Gotenberg |

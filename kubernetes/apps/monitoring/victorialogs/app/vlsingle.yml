@@ -1,0 +1,28 @@
+---
+# Container logs, 30 days. No route: Grafana is the only way in.
+# Design and NAS-down behaviour: design/decisions/monitoring.md.
+# No image tag: the operator uses the version pinned by the vm-stack chart.
+apiVersion: operator.victoriametrics.com/v1
+kind: VLSingle
+metadata:
+  name: victorialogs
+  namespace: monitoring
+spec:
+  # Whichever limit is reached first. The disk cap drops whole days, oldest first.
+  retentionPeriod: 30d
+  retentionMaxDiskSpaceUsageBytes: 10GB
+  storage:
+    accessModes: [ReadWriteOnce]
+    storageClassName: nfs-client
+    resources:
+      requests:
+        storage: 15Gi
+  # Runs as 65534 with a read-only root filesystem and no capabilities.
+  useStrictSecurity: true
+  # Estimates (2026-12-23), not measured: resize from cAdvisor history.
+  resources:
+    requests:
+      memory: 256Mi
+      cpu: 50m
+    limits:
+      memory: 1Gi

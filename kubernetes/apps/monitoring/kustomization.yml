@@ -12,6 +12,7 @@ resources:
   - ./gatus/ks.yml
   - ./am-gotify-bridge/ks.yml
   - ./vm-stack/ks.yml
+  - ./victorialogs/ks.yml
   - ./proxmox-monitoring/ks.yml
   - ./minecraft-monitoring/ks.yml
   - ./dns-monitoring/ks.yml

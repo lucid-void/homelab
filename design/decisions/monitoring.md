@@ -1,6 +1,6 @@
 # Monitoring
 
-**Contents:** Current state · Rules · Verify
+**Contents:** Current state · VictoriaLogs · Rules · Verify
 
 **Read before editing:** `kubernetes/apps/monitoring/`, any `VMRule` or `VMServiceScrape`, `kubernetes/apps/goldilocks/`
 
@@ -56,6 +56,39 @@ no Homepage tile, and every PVC no backup CronJob mounts. Read-only, stateless, 
 sends nothing when there are no gaps. Deliberate gaps are listed with a reason in
 `kubernetes/apps/monitoring/coverage-audit/app/exemptions.json`. SSO is out of scope:
 `sso-audit` covers login gates (`design/decisions/keycloak.md`).
+
+## VictoriaLogs — container logs
+
+`monitoring/victorialogs` holds a `VLSingle` (storage), a `VLAgent` (one collector per
+node, llm-1 included) and a `VMRule`, all run by the VictoriaMetrics operator from
+`vm-stack`. The operator also makes the scrapes. Logs are kept for 30 days or 10 GB,
+whichever is reached first; the cap drops whole days, oldest first. Data is on an
+`nfs-client` PVC, not backed up. Query it in Grafana (Explore, datasource
+`VictoriaLogs`); it has no route and no login of its own, so never give it one.
+
+- **Never collect logs from an app that prints credentials** — the collector's
+  `excludeFilter` skips the pods `protonmail-bridge-*` (a failed IMAP LOGIN is logged
+  with the password) and `sonarr-*`, `radarr-*`, `prowlarr-*` (the Postgres connection
+  string is logged at startup). vlagent matches pod metadata only and cannot redact text
+  inside a line, so the whole pod is excluded and its log files are never opened. Add a
+  new *arr app, or any other app found doing this, to the filter before it is deployed.
+  Only these cases are known; other apps have not been checked.
+- **Removing a pod from the filter also ships what it already logged** — vlagent has no
+  read position for it, so it reads the container's current log file from the start.
+- **When VictoriaLogs or the NAS is down, each collector buffers on its node**, in
+  `/var/lib/vlagent-data`, and sends the backlog afterwards. The buffer is capped at
+  1 GB per node, then the oldest logs are dropped. `VictoriaLogsDown` fires after 15m.
+- **Keep `logsPath` off its default** — with `/var/log/containers` the operator mounts
+  the node's whole `/var/log` and `/var/lib`, and `/var/lib/kubelet` holds every Secret
+  mounted on that node.
+- **Do not enable `vlsingle` in the `vm-stack` chart instead** — with `vmsingle` also on,
+  the chart adds an internal VMAuth and sends vmalert's metric queries through it, so all
+  alerting would depend on one more pod. There is no value to turn that off.
+- **The Grafana datasource and its plugin go together** — a provisioned datasource without
+  its plugin stops Grafana from starting. The plugin (`grafana.plugins`) is downloaded from
+  grafana.com onto Grafana's PVC once per version: later restarts work offline, but a new
+  version or an empty PVC needs internet or Grafana does not start. Renovate does not
+  track the pin.
 
 ## Rules
 
@@ -201,6 +234,9 @@ sends nothing when there are no gaps. Deliberate gaps are listed with a reason i
 mise exec -- kubectl get vmservicescrape -A
 
 promtool check rules kubernetes/apps/monitoring/vm-stack/app/vmrules.yml
+
+# VictoriaLogs: both operational, and a collector on every node
+mise exec -- kubectl -n monitoring get vlsingle,vlagent,ds,pvc
 
 # coverage-audit: unit tests, then a manual run of the CronJob
 python3 -m unittest discover -s kubernetes/apps/monitoring/coverage-audit/tests

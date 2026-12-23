@@ -5,7 +5,8 @@
 ## Current state
 
 **Media stack.** sonarr/radarr/prowlarr/sabnzbd/seerr in the `media` namespace, all
-`bjw-s/app-template`. Linuxserver images run `PUID=2202`/`PGID=2200`. Seerr has no
+`bjw-s/app-template`. A new *arr app goes into the log collector's exclude filter first: it
+logs its database password (`design/decisions/monitoring.md`). Linuxserver images run `PUID=2202`/`PGID=2200`. Seerr has no
 linuxserver image — it uses `ghcr.io/seerr-team/seerr` with pod `securityContext`
 (`runAsUser`/`runAsGroup`/`fsGroup`) instead of PUID/PGID env vars. Shared `media-nfs`
 RWX PVC for the Synology Media share; per-service `nfs-client` PVC for config.

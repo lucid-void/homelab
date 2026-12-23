@@ -66,7 +66,7 @@ large file whole.
 - OpenBao, External Secrets Operator, `ExternalSecret`, unseal key, break-glass: openbao.md
 - HelmRelease values, app-template, Reloader: helm-charts.md
 - restic, rclone offsite copies, etcd snapshots, backup schedules, the weekly restore drill: backups.md
-- VictoriaMetrics, Grafana, VMRule alert rules, workload sizing, Gatus, coverage-audit: monitoring.md
+- VictoriaMetrics, VictoriaLogs, container logs, Grafana, VMRule alert rules, workload sizing, Gatus, coverage-audit: monitoring.md
 - Minecraft metrics, mc-monitor, world-size alerts: minecraft-monitoring.md
 - Gotify, its app tokens, the Telegram alerts module: gotify.md
 - Telegram bot (core, modules, commands): telegram-bot.md

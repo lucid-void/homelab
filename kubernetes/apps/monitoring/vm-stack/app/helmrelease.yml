@@ -132,7 +132,7 @@ spec:
     # Grafana datasources
     # The chart default ships a second datasource of type
     # `victoriametrics-metrics-datasource`, which requires a Grafana plugin that
-    # is NOT installed by default (chart leaves `grafana.plugins` commented out).
+    # is NOT installed here (only the logs plugin is, see `grafana.plugins`).
     # Grafana 13+ treats a provisioned datasource whose plugin is missing as a
     # FATAL provisioning error ("data source not found") and crash-loops. We drop
     # that datasource and keep only the Prometheus-compatible one — VictoriaMetrics
@@ -148,6 +148,14 @@ spec:
             access: proxy
             uid: VictoriaMetrics
             isDefault: true
+      # Needs the plugin in `grafana.plugins`: remove both together, or Grafana
+      # crash-loops for the reason above.
+      extra:
+        - name: VictoriaLogs
+          type: victoriametrics-logs-datasource
+          access: proxy
+          uid: VictoriaLogs
+          url: http://vlsingle-victorialogs.monitoring.svc.cluster.local:9428
 
     # ---------------------------------------------------------------------------
     # Grafana — dashboards (Keycloak OIDC, credentials from grafana-oidc-secret)
@@ -155,6 +163,12 @@ spec:
     grafana:
       enabled: true
       envFromSecret: grafana-oidc-secret
+      # VictoriaLogs has no Prometheus or Loki query API, so its datasource needs this
+      # plugin. Grafana installs it from grafana.com before it starts, onto the PVC, so
+      # it is downloaded once per version; if that download fails, Grafana does not start.
+      # Renovate does not track this pin.
+      plugins:
+        - victoriametrics-logs-datasource@0.36.1
       persistence:
         enabled: true
         storageClassName: nfs-client
@@ -208,11 +222,10 @@ spec:
             memory: 256Mi
 
     # ---------------------------------------------------------------------------
-    # VictoriaLogs — not enabled (future work)
+    # VictoriaLogs — runs from monitoring/victorialogs, not from this chart. Leave
+    # vlsingle off here: with vmsingle also on, the chart adds an internal VMAuth and
+    # sends vmalert's metric queries through it, so all alerting would depend on it.
     # ---------------------------------------------------------------------------
-    vlogs:
-      enabled: false
-
     vlsingle:
       enabled: false
 

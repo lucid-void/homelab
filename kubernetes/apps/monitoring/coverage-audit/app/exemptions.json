@@ -15,6 +15,7 @@
     "media/matcha-data": "the mc-backup sidecar snapshots the world into mc-backups, which minecraft-backup restics",
     "media/vanilla-data": "the mc-backup sidecar snapshots the world into mc-backups, which minecraft-backup restics",
     "monitoring/vmsingle-vm-stack-victoria-metrics-k8s-stack": "metrics history, not backed up by design",
+    "monitoring/vlsingle-victorialogs": "30 days of container logs, disposable",
     "network/blocky-logs-*": "14-day DNS query log, disposable",
     "postgres/postgres-*": "postgres-backup dumps every database with pg_dump, without mounting the PVC",
     "openbao/data-openbao-*": "openbao-backup takes a Raft snapshot over the API every night, without mounting the PVC",
