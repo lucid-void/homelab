@@ -35,10 +35,6 @@ IMAGE_RE = re.compile(r'^\s*image:\s*["\']?([^"\'\s#]+)["\']?\s*(?:#.*)?$')
 REPOSITORY_RE = re.compile(r'^(\s*)repository:\s*["\']?([^"\'\s#]+)["\']?\s*(?:#.*)?$')
 TAG_RE = re.compile(r'^(\s*)tag:\s*["\']?([^"\'\s#]+)["\']?\s*(?:#.*)?$')
 
-# How far below a `repository:` line we will look for its `tag:`. Values files
-# interleave `pullPolicy:`, so this cannot be strictly adjacent.
-TAG_LOOKAHEAD = 6
-
 
 def _repo_key(ref: str) -> str:
     """Pairing key for an image reference: everything before tag and digest.
@@ -86,7 +82,14 @@ def extract(text: str) -> dict:
         if "{{" in repo or "${" in repo:
             continue
 
-        for follow in lines[idx + 1 : idx + 1 + TAG_LOOKAHEAD]:
+        # Search to the end of the enclosing block, not a fixed number of lines:
+        # a long comment above `tag:` must not hide the image from the scan.
+        for follow in lines[idx + 1 :]:
+            body = follow.lstrip()
+            if not body or body.startswith("#"):
+                continue
+            if len(follow) - len(body) < len(indent) or re.match(r"(---|\.\.\.)(\s|$)", follow):
+                break  # left the block, or a new YAML document started
             if REPOSITORY_RE.match(follow):
                 break  # next image block started; this one has no tag
             tm = TAG_RE.match(follow)
