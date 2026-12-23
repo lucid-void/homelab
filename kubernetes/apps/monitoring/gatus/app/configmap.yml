@@ -264,18 +264,26 @@ data:
         headers:
           Connection: close
 
-      # `/` answers 200 with no password set and 302 once one is, so this
-      # asserts < 400 rather than == 200 -- otherwise enabling the built-in
-      # password would silently turn this check red.
+      # Behind a login proxy, two checks: see Sonarr below. The app itself answers 200
+      # with no password set and 302 with one, hence < 400 on its own check.
       - name: Changedetection
         group: apps
         url: https://changedetection.${CLUSTER_DOMAIN}
         interval: 1m
+        client:
+          ignore-redirect: true
         conditions:
-          - "[STATUS] < 400"
+          - "[STATUS] == 302"
           - "[CERTIFICATE_EXPIRATION] > 360h"
         headers:
           Connection: close
+
+      - name: Changedetection app
+        group: apps
+        url: http://changedetection.changedetection.svc.cluster.local:5000
+        interval: 1m
+        conditions:
+          - "[STATUS] < 400"
 
       # CouchDB is Obsidian LiveSync's backend, not a UI -- `/` is the server
       # welcome document and answers 401 because config-configmap.yml sets
@@ -455,11 +463,20 @@ data:
         group: media
         url: https://suwayomi.${CLUSTER_DOMAIN}
         interval: 1m
+        client:
+          ignore-redirect: true
         conditions:
-          - "[STATUS] < 400"
+          - "[STATUS] == 302"
           - "[CERTIFICATE_EXPIRATION] > 360h"
         headers:
           Connection: close
+
+      - name: Suwayomi app
+        group: media
+        url: http://suwayomi-app.media.svc.cluster.local:4567
+        interval: 1m
+        conditions:
+          - "[STATUS] < 400"
 
       - name: Kavita
         group: media

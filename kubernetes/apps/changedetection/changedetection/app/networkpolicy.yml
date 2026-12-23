@@ -1,0 +1,36 @@
+---
+# Who may talk to changedetection; selecting it denies every other ingress. It has no login
+# of its own, so the Gateway is absent on purpose: people come in through the login proxy.
+# The app reaches the `browser` container over localhost, which no policy touches; 3000 is
+# open to the kubelet only. Egress is not restricted.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: changedetection
+  namespace: changedetection
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: changedetection
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: changedetection
+            app.kubernetes.io/name: changedetection-proxy
+        # The health check of the app behind the proxy.
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: monitoring
+            app.kubernetes.io/name: gatus
+      toPorts:
+        - ports:
+            - port: "5000"
+              protocol: TCP
+    # kubelet probes.
+    - fromEntities:
+        - host
+      toPorts:
+        - ports:
+            - port: "5000"
+              protocol: TCP
+            - port: "3000"
+              protocol: TCP

@@ -30,14 +30,15 @@ App env: `BASE_URL`, `PORT`, `PLAYWRIGHT_DRIVER_URL`, `TZ`, `DISABLE_VERSION_CHE
 notifications to private addresses, Gotify included; watch fetches stay blocked). Browser env: `SCREEN_WIDTH`, `SCREEN_HEIGHT`, `SCREEN_DEPTH`,
 `MAX_CONCURRENT_CHROME_PROCESSES`.
 
-Authentication is changedetection's own password, set once in the UI and stored in the
-datastore. There is no OIDC and no SSO client.
+Login is Keycloak, through the oauth2-proxy `changedetection-proxy`; the app's own password
+stays unset, or there would be a second prompt. `networkpolicy.yml` admits only that proxy,
+Gatus and the kubelet (`design/decisions/oauth2-proxy.md`).
 
 Backups are the `changedetection-backup` CronJob at 01:30 — scale to 0, restic to
 `rclone:filen:backups/restic/changedetection`, scale back up via an `EXIT` trap. Its
 Gotify token comes from `changedetection/gotify-secret`, provisioned by the
 `changedetection-backup` entry in `gotify-bootstrap`. Gatus checks the hostname with
-`[STATUS] < 400`; Homepage has a tile under Apps.
+`302` at the public URL and `[STATUS] < 400` in-cluster; Homepage has a tile under Apps.
 
 ## Rules
 
@@ -83,10 +84,10 @@ Gotify token comes from `changedetection/gotify-secret`, provisioned by the
   at the domain root, so enabling it produces wrong generated URLs.
 - **Keep `BASE_URL` pointing at the public hostname** — it prefixes links inside
   notification bodies, so without it alerts arrive with unclickable relative paths.
-- **This service is VPN-gated, not behind SSO** — upstream has no OIDC support, so the
-  only authentication is the built-in password set in the UI, the same position as
-  Obsidian LiveSync. Do not add a `KeycloakOIDCClient` for it expecting a login
-  flow to appear.
+- **The API, RSS feeds and MCP do not work from outside** — clients cannot do the Keycloak
+  login, so `/api/`, `/rss` and `/mcp` get its redirect or a 401. An in-cluster reader, such
+  as FreshRSS, needs `http://changedetection.changedetection.svc.cluster.local:5000` and its
+  own line in `networkpolicy.yml`.
 - **The backup scales the Deployment to 0 first** — not for SQLite reasons, but because the
   datastore is a multi-file set (a JSON index plus per-watch brotli snapshots and
   screenshots) and restic walking a live tree can capture the index and the files it

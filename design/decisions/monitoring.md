@@ -225,8 +225,9 @@ whichever is reached first; the cap drops whole days, oldest first. Data is on a
     `[CERTIFICATE_EXPIRATION]` condition: the `Jellyfin` endpoint already asserts that
     same host's `shared-tls` certificate every minute, and two endpoints asserting one
     certificate alert twice for one condition.
-  - **Sonarr, Radarr and Prowlarr assert `302`** on `/initialize.json` with
-    `ignore-redirect`, so a `200` (login gone, API key readable) goes red. A second
+  - **Sonarr, Radarr, Prowlarr, changedetection and Suwayomi assert `302`** with
+    `ignore-redirect`, so a `200` (login gone) goes red; the first three on
+    `/initialize.json`, which would hand out their API key. A second
     `<App> app` check asks the app itself at its in-cluster URL.
   - **Synology DSM** is checked at `nas.<domain>:5001`, not `synology.<domain>:5001`: DSM
     routes by hostname and the second name gets a `404` page. The unauthenticated

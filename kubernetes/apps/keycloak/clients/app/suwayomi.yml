@@ -1,0 +1,26 @@
+---
+apiVersion: k8s.keycloak.org/v2alpha1
+kind: KeycloakOIDCClient
+metadata:
+  # metadata.name IS the client id.
+  name: suwayomi
+  namespace: keycloak
+spec:
+  keycloakCRName: keycloak
+  realm: homelab
+  client:
+    displayName: Suwayomi
+    enabled: true
+    loginFlows: [STANDARD]
+    # oauth2-proxy's fixed callback path (media/suwayomi-proxy), not the app's.
+    redirectUris:
+      - https://suwayomi.${CLUSTER_DOMAIN}/oauth2/callback
+    webOrigins:
+      - https://suwayomi.${CLUSTER_DOMAIN}
+    # Admin-only: the app has one shared view and no users of its own.
+    roles: [admin]
+    auth:
+      method: client-secret
+      secretRef:
+        name: suwayomi-client-secret
+        key: secret

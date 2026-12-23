@@ -28,8 +28,10 @@ env: `BIND_PORT`, `DOWNLOAD_AS_CBZ=true`, `AUTH_MODE=none`,
 as uid 2202/gid 2200 (the image `chmod 777`s `/home/suwayomi` so arbitrary UIDs work).
 Data dir `/home/suwayomi/.local/share/Tachidesk` is on the `suwayomi-config`
 nfs-client PVC; downloads are a nested mount — `media-nfs` subPath `Manga` mounted at
-`…/Tachidesk/downloads` so CBZs land on the Synology share for Kavita. No auth of its
-own (VPN-gated like the rest of the media stack). Suwayomi ships with no extension repos
+`…/Tachidesk/downloads` so CBZs land on the Synology share for Kavita. No login of its
+own: the oauth2-proxy `suwayomi-proxy` asks Keycloak and `networkpolicy.yml` closes the way
+round it (`design/decisions/oauth2-proxy.md`), so OPDS readers and Tachiyomi/Mihon cannot
+connect. FlareSolverr is not behind either. Suwayomi ships with no extension repos
 (legal reasons); `EXTENSION_REPOS` seeds the Keiyoushi repo
 (`["https://github.com/keiyoushi/extensions/tree/repo"]`) so sources are installable —
 installing a source and adding a manga is runtime app-state, done in the web UI, not

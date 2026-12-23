@@ -43,6 +43,7 @@ spec:
               TZ: Europe/Brussels
               BIND_PORT: "4567"
               DOWNLOAD_AS_CBZ: "true"
+              # suwayomi-proxy asks Keycloak, and networkpolicy.yml keeps everyone else out.
               AUTH_MODE: none
               FLARESOLVERR_ENABLED: "true"
               FLARESOLVERR_URL: http://suwayomi-flaresolverr:8191

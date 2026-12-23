@@ -17,6 +17,7 @@ resources:
   - ./jellyfin/ks.yml
   - ./crosswatch/ks.yml
   - ./suwayomi/ks.yml
+  - ./suwayomi-proxy/ks.yml
   - ./kavita/ks.yml
   - ./tdarr/ks.yml
   - ./romm/database/ks.yml

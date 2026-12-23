@@ -1,0 +1,16 @@
+---
+# PLACEHOLDER: written by the same command as changedetection/changedetection-proxy/app/proxy-sealed.yml.
+apiVersion: bitnami.com/v1alpha1
+kind: SealedSecret
+metadata:
+  name: changedetection-client-secret
+  namespace: keycloak
+spec:
+  encryptedData:
+    secret: REPLACE_ME_not_sealed_yet
+  template:
+    metadata:
+      labels:
+        operator.keycloak.org/kind: KeycloakOIDCClient
+      name: changedetection-client-secret
+      namespace: keycloak

@@ -4,4 +4,5 @@ kind: Kustomization
 resources:
   - ./namespace.yml
   - ./changedetection/ks.yml
+  - ./changedetection-proxy/ks.yml
   - ./backup/ks.yml

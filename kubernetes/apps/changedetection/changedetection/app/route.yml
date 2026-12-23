@@ -15,5 +15,6 @@ spec:
     - changedetection.${CLUSTER_DOMAIN}
   rules:
     - backendRefs:
-        - name: changedetection
-          port: 5000
+        # The login proxy, never the app itself: the app has no login of its own.
+        - name: changedetection-proxy
+          port: 4180

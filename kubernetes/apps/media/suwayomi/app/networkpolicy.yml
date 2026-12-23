@@ -1,0 +1,35 @@
+---
+# Who may talk to Suwayomi; selecting it denies every other ingress. It has no login of its
+# own, so the Gateway is absent on purpose: people come in through the login proxy. Only the
+# `app` component is selected, so FlareSolverr stays open to its users (Suwayomi, Degoog).
+# Egress is not restricted.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: suwayomi
+  namespace: media
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: suwayomi
+      app.kubernetes.io/component: app
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: media
+            app.kubernetes.io/name: suwayomi-proxy
+        # The health check of the app behind the proxy.
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: monitoring
+            app.kubernetes.io/name: gatus
+      toPorts:
+        - ports:
+            - port: "4567"
+              protocol: TCP
+    # kubelet probes.
+    - fromEntities:
+        - host
+      toPorts:
+        - ports:
+            - port: "4567"
+              protocol: TCP

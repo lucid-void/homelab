@@ -152,9 +152,9 @@ Keycloak is the identity provider for all services. It runs in the `keycloak`
 namespace backed by CNPG Postgres, deployed by the official Keycloak Operator.
 
 - Native OIDC apps connect directly to Keycloak
-- Sonarr, Radarr and Prowlarr have no usable OIDC: an oauth2-proxy per hostname sits between
-  the Gateway and the app, and a network policy closes the way round it
-  (`design/decisions/oauth2-proxy.md`)
+- Sonarr, Radarr, Prowlarr, changedetection and Suwayomi have no usable OIDC: an
+  oauth2-proxy per hostname sits between the Gateway and the app, and a network policy
+  closes the way round it (`design/decisions/oauth2-proxy.md`)
 - OIDC clients are `KeycloakOIDCClient` CRs, each with a sealed client secret that git
   owns rather than one the IdP issues
 

@@ -83,7 +83,7 @@ case "$P" in
                                           emit design/decisions/tdarr.md ;;&
   kubernetes/apps/media/crosswatch/*|kubernetes/apps/keycloak/clients/app/crosswatch.yml)
                                           emit design/decisions/watch-sync.md ;;&
-  kubernetes/apps/media/servarr-proxy/*|kubernetes/apps/media/sonarr/app/*|kubernetes/apps/media/radarr/app/*|kubernetes/apps/media/prowlarr/app/*|kubernetes/apps/keycloak/clients/app/servarr*.yml)
+  kubernetes/apps/media/servarr-proxy/*|kubernetes/apps/media/sonarr/app/*|kubernetes/apps/media/radarr/app/*|kubernetes/apps/media/prowlarr/app/*|kubernetes/apps/media/suwayomi/app/*|kubernetes/apps/media/suwayomi-proxy/*|kubernetes/apps/changedetection/changedetection/*|kubernetes/apps/changedetection/changedetection-proxy/*|kubernetes/apps/keycloak/clients/app/servarr*.yml|kubernetes/apps/keycloak/clients/app/changedetection*.yml|kubernetes/apps/keycloak/clients/app/suwayomi*.yml)
                                           emit design/decisions/oauth2-proxy.md ;;&
 
   # --- single-service app namespaces ---

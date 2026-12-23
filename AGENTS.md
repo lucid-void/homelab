@@ -75,7 +75,7 @@ large file whole.
 - self-hosted Renovate, its Gitea account and tokens, its CronJob: renovate.md
 - Gitea Actions, the gitea-runner, the PR checks in `.gitea/workflows/`: gitea-actions.md
 - Keycloak, SSO, OIDC clients, realm, client roles: keycloak.md
-- oauth2-proxy, a Keycloak login for an app without OIDC (Sonarr, Radarr, Prowlarr): oauth2-proxy.md
+- oauth2-proxy, a Keycloak login for an app without OIDC (Sonarr, Radarr, Prowlarr, changedetection, Suwayomi): oauth2-proxy.md
 - Gitea, the primary repo, its push mirror to GitHub: gitea.md
 - FreshRSS, Paperless, or Reactive Resume (OIDC and the app itself): oidc-apps.md
 - Immich: immich.md
@@ -90,7 +90,7 @@ large file whole.
 - Homebox: homebox.md
 - Obsidian LiveSync: obsidian-livesync.md
 - Proton Mail Bridge: protonmail-bridge.md
-- changedetection.io, sockpuppetbrowser, its non-SSO login: changedetection.md
+- changedetection.io, sockpuppetbrowser: changedetection.md
 - Proxmox OIDC: proxmox-oidc.md
 - the LLM stack: llm.md
 - Hermes Agent and the agent-sandbox controller (both removed 2026-12-20; the record): hermes.md
