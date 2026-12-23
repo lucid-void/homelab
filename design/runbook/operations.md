@@ -484,17 +484,17 @@ kubectl scale deploy/protonmail-bridge -n paperless --replicas=0
 kubectl wait --for=delete pod -l app.kubernetes.io/name=protonmail-bridge -n paperless --timeout=2m
 ```
 
-> **Do not log in inside the live pod.** `pkill bridge` there ends the entrypoint
-> pipeline and the container dies out from under your exec session. Suspend
-> before scaling — Flux would undo a bare `kubectl scale` at its next reconcile.
+> Suspend before scaling — Flux would undo a bare `kubectl scale` at its next
+> reconcile. The throwaway pod is used rather than the live one because the live
+> pod's liveness probe restarts the container 5 minutes after its bridge stops.
 
 **2. Start a throwaway pod on the same volume**, with the command overridden to
 `sleep` so no bridge starts on its own and the vault stays free.
 
 ```bash
 kubectl run protonmail-bridge-init -n paperless --restart=Never \
-  --image=ghcr.io/videocurio/proton-mail-bridge:v3.24.2 \
-  --overrides='{"spec":{"containers":[{"name":"init","image":"ghcr.io/videocurio/proton-mail-bridge:v3.24.2","command":["sleep","infinity"],"volumeMounts":[{"name":"config","mountPath":"/root"}]}],"volumes":[{"name":"config","persistentVolumeClaim":{"claimName":"protonmail-bridge-config"}}]}}'
+  --image=ghcr.io/asyncura/proton-mail-bridge:v3.27.3-alpine \
+  --overrides='{"spec":{"containers":[{"name":"init","image":"ghcr.io/asyncura/proton-mail-bridge:v3.27.3-alpine","command":["sleep","infinity"],"volumeMounts":[{"name":"config","mountPath":"/root"}]}],"volumes":[{"name":"config","persistentVolumeClaim":{"claimName":"protonmail-bridge-config"}}]}}'
 
 kubectl wait --for=condition=Ready pod/protonmail-bridge-init -n paperless --timeout=2m
 kubectl exec -it protonmail-bridge-init -n paperless -- /bin/bash
@@ -514,7 +514,7 @@ kubectl exec -it protonmail-bridge-init -n paperless -- /bin/bash
   gpg --generate-key --batch /app/GPGparams.txt && pass init ProtonMailBridge
 }
 
-/usr/bin/bridge --cli
+/app/bridge --cli
 ```
 
 At the `>>>` prompt:

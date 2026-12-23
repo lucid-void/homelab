@@ -10,12 +10,17 @@ the mailbox as a local IMAP/SMTP server Paperless consumes as ordinary IMAP. Liv
 the `paperless` namespace but as its own Flux Kustomization and Deployment — neither
 depends on the other's Kustomization.
 
-Image is `ghcr.io/videocurio/proton-mail-bridge`, **not** `shenxn/protonmail-bridge`
-(that repo's publish workflow is broken despite active commits — check the *registry
-tags*, not the commit log, before trusting an image repo). VideoCurio publishes a
-source build of upstream to GHCR with immutable `vX.Y.Z` tags, pinned per the
-repo-wide image policy. Login requires a **paid Proton plan** — free accounts cannot
-use it.
+Image is `ghcr.io/asyncura/proton-mail-bridge`, a fork of
+`VideoCurio/ProtonMailBridgeDocker` with the same env vars, ports and `/root` state
+path. Its CI checks upstream daily, builds the release from source and publishes
+`vX.Y.Z` (Debian) and `vX.Y.Z-alpine` tags. We run `-alpine`: same entrypoint, far
+fewer CVEs. It replaced the VideoCurio image, which stopped following upstream.
+**Not** `shenxn/protonmail-bridge`: its publish workflow is broken despite active
+commits — check the *registry tags*, not the commit log, before trusting an image repo.
+asyncura has one maintainer, so the same check applies if it goes quiet; a push to its
+`master` also rebuilds the current tag.
+
+Login requires a **paid Proton plan** — free accounts cannot use it.
 
 Storage is `openebs-hostpath` and **deliberately excluded from backups** — `/root`
 holds the gpg/`pass` keyring, the encrypted vault, and gluon's SQLite IMAP state
@@ -129,14 +134,17 @@ without it the account's own address is the only valid sender.
   problem rather than a policy one.
 - **Only one bridge instance may hold the vault, and the entrypoint starts one
   automatically** — log in by stopping the Deployment first, not exec'ing into the
-  running pod (`pkill bridge` inside a live pod just kills the container out from
-  under the exec session). Flux reverts a `kubectl scale` on its next reconcile, so
-  the HelmRelease must be **suspended** for the duration of a login.
+  running pod (after `pkill bridge` the liveness probe restarts the container within
+  about 5 minutes unless another bridge is running by then). Flux reverts a
+  `kubectl scale` on its next reconcile, so the HelmRelease must be **suspended** for
+  the duration of a login.
 - **`CONTAINER_*` (socat's listen side) and `PROTON_BRIDGE_*` (the bridge's own) must
   stay different values** — equal values make socat forward to itself.
 - **Readiness must probe the bridge's own listener (`netstat … 127.0.0.1:1143`), not
   socat's `:143`** — socat binds immediately and accepts connections whether or not
   the bridge is up, so a TCP probe on `:143` is green from the first second and proves
-  nothing. There is no liveness probe: the entrypoint is `cat faketty | bridge --cli`,
-  so a bridge exit ends the pipeline and restarts the container on its own — a
-  liveness probe would only risk killing a long initial sync.
+  nothing.
+- **Liveness must probe the bridge process (`pgrep -x bridge`)** — the entrypoint
+  outlives the bridge on purpose (`tail -f /dev/null` after it exits), so without the
+  probe a crashed bridge leaves the pod Running and never Ready, for good. Don't probe
+  the listener for liveness: that risks killing a long initial sync.
