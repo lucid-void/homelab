@@ -189,7 +189,7 @@ controller:
     resources:
       requests:
         cpu: 25m
-        memory: 224Mi   # p90 177, peak 201
+        memory: 128Mi   # 30d to 2026-12-23: median 67, peak 92
     securityContext:
       allowPrivilegeEscalation: true
       capabilities:

@@ -22,3 +22,24 @@ spec:
     name: keycloak-operator
   wait: true
   timeout: 5m
+  # Upstream ships 450Mi for both, and the peak sits on that limit (446 MiB; median
+  # 301 MiB, 30 days to 2026-12-23).
+  patches:
+    - patch: |
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata:
+          name: keycloak-operator
+        spec:
+          template:
+            spec:
+              containers:
+                - name: keycloak-operator
+                  resources:
+                    requests:
+                      memory: 512Mi
+                    limits:
+                      memory: 768Mi
+      target:
+        kind: Deployment
+        name: keycloak-operator

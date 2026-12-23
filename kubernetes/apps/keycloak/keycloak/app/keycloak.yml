@@ -51,15 +51,12 @@ spec:
     enabled: false
 
   # The operator defaults to requests 1700Mi / limits 2Gi per instance, which is
-  # far more than a homelab realm needs and would eat request headroom on a
-  # control plane that is already overcommitted on limits. Revisit from a 30d
-  # VictoriaMetrics window once it has run, per the platform sizing convention:
-  #   quantile_over_time(0.90, container_memory_working_set_bytes{
-  #     namespace="keycloak", metrics_path="/metrics/cadvisor", container!=""}[30d])
+  # more than this realm needs. 30 days to 2026-12-23: median 834, peak 848 MiB.
+  # The JVM sizes its heap from the limit, so changing the limit moves the usage.
   resources:
     requests:
       cpu: 100m
-      memory: 768Mi
+      memory: 1280Mi
     limits:
       memory: 1536Mi
 

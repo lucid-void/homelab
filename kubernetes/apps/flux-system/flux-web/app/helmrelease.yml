@@ -32,6 +32,11 @@ spec:
   values:
     fullnameOverride: flux-web
     installCRDs: false
+    # The chart's 64Mi request is a third of the 30-day median (193 MiB to 2026-12-23).
+    # The other resources stay at the chart defaults.
+    resources:
+      requests:
+        memory: 320Mi
     serviceMonitor:
       create: false
     web:

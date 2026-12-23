@@ -4,12 +4,11 @@ monitoring:
   grafanaDashboard:
     create: true
 
-# Resource requests, sized from a 30d VictoriaMetrics window (p90 148, peak 162 MiB).
-# The operator previously ran with none. Note this is the operator only -- the
+# Sized from the 30 days to 2026-12-23: median 49, peak 123 MiB. Operator only -- the
 # Postgres instances get their resources from the Cluster CR, not from here.
 resources:
   requests:
     cpu: 10m
-    memory: 192Mi
+    memory: 96Mi
   limits:
     memory: 384Mi

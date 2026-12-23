@@ -55,7 +55,7 @@ is removed.
   operator **image** is pinned by tag only, and the bootstrap helmfile install is not
   verified.
 - **Controller tuning lives in `spec.kustomize.patches`** (concurrency, QPS, 2 CPU/2Gi
-  limits, Helm OOMWatch), carried over from the old `flux` Kustomization.
+  limits, memory requests, Helm OOMWatch), carried over from the old `flux` Kustomization.
   `cluster.networkPolicy: false` replaces the old NetworkPolicy-delete patch.
   `cluster.size` is left unset so the operator adds no sizing of its own on top.
 - **Why the operator:** FluxReport and `get_flux_instance` for the MCP and the bot,

@@ -149,7 +149,7 @@ operator:
   resources:
     requests:
       cpu: 25m
-      memory: 256Mi  # p90 199, peak 229
+      memory: 160Mi  # 30d to 2026-12-23: median 87, peak 259
     limits:
       memory: 512Mi
   prometheus:
