@@ -78,6 +78,23 @@ whichever is reached first; the cap drops whole days, oldest first. Data is on a
 - **When VictoriaLogs or the NAS is down, each collector buffers on its node**, in
   `/var/lib/vlagent-data`, and sends the backlog afterwards. The buffer is capped at
   1 GB per node, then the oldest logs are dropped. `VictoriaLogsDown` fires after 15m.
+  A clean stop loses nothing, but **a crash or OOM kill of VictoriaLogs does**: it accepts
+  rows into memory and writes them to disk within about 5 seconds, and the collector
+  deletes a block as soon as it is accepted. During a backlog that can be hundreds of
+  thousands of rows.
+- **Keep `GOMAXPROCS=2` on the `VLSingle`** — insert buffers scale with it and the default is
+  every core of the node. At 8, four collectors sending a backlog OOM-killed it over and
+  over at the 1Gi limit and about a third of the rows were lost (local test, 1.9M rows; it
+  also happened on the first rollout). At 2 the same test lost none and stayed below
+  600 MiB, also with five times the backlog. `-maxConcurrentInserts=2` does not
+  replace it (within 40 MiB of the limit), and one sender queue per collector still ended
+  in OOM kills.
+- **The collectors' `job` label is `monitoring/vlagent-victorialogs`** — the operator scrapes
+  them through a `VMPodScrape`, which adds the namespace; `vlsingle-victorialogs` comes from
+  a `VMServiceScrape` and has none. A rule with the wrong one matches nothing.
+- **`VictoriaLogsNodeNotCollected` checks that a collector is up, not that it sends rows** —
+  llm-1 logs only a few lines a minute, so a row-rate check could fire on a healthy node.
+  One collector that is up but reads nothing is therefore not alerted on.
 - **Keep `logsPath` off its default** — with `/var/log/containers` the operator mounts
   the node's whole `/var/log` and `/var/lib`, and `/var/lib/kubelet` holds every Secret
   mounted on that node.

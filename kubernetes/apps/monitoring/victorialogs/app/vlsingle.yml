@@ -19,7 +19,13 @@ spec:
         storage: 15Gi
   # Runs as 65534 with a read-only root filesystem and no capabilities.
   useStrictSecurity: true
-  # Estimates (2026-12-23), not measured: resize from cAdvisor history.
+  # Insert buffers scale with GOMAXPROCS, by default every core of the node. With 8, the
+  # collectors' backlog after an outage OOM-kills this pod again and again, and each kill
+  # loses rows. With 2 it stays below 600 MiB. See design/decisions/monitoring.md.
+  extraEnvs:
+    - name: GOMAXPROCS
+      value: "2"
+  # The limit is from that load test; resize the requests from cAdvisor history.
   resources:
     requests:
       memory: 256Mi

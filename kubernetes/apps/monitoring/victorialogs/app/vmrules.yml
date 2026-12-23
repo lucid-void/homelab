@@ -29,13 +29,15 @@ spec:
             summary: "VictoriaLogs is up but has stored no new logs for 15m"
             description: "The cluster always logs something, so the collectors are not delivering. Check the vlagent-victorialogs DaemonSet in monitoring."
         - alert: VictoriaLogsNodeNotCollected
+          # The operator scrapes the collectors through a VMPodScrape, so their job is
+          # "<namespace>/<name>". Uses `up`, not the row rate: a healthy node can be quiet.
           # `or vector(0)` keeps this working when no collector reports at all.
           expr: |
-            (count(sum by (pod) (rate(vl_rows_ingested_total{job="vlagent-victorialogs",type="kubernetes_logs"}[30m])) > 0) or vector(0))
+            (count(up{job="monitoring/vlagent-victorialogs"} == 1) or vector(0))
               < count(kube_node_info)
           for: 30m
           labels:
             severity: warning
           annotations:
-            summary: "Only {{ $value }} nodes have their container logs collected"
-            description: "Fewer vlagent collectors are reading logs than there are nodes. Check that vlagent-victorialogs in monitoring has a Running pod on every node."
+            summary: "Only {{ $value }} nodes have a working log collector"
+            description: "Fewer vlagent collectors are up than there are nodes. Check that vlagent-victorialogs in monitoring has a Running pod on every node."
