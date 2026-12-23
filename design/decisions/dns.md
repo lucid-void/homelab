@@ -2,6 +2,16 @@
 
 **Read before editing:** `kubernetes/apps/network/blocky/`, `kubernetes/apps/monitoring/dns-monitoring/`, `infra/blocky-pi/`, `kubernetes/talos/talconfig.yaml` (`nameservers`)
 
+**Contents** — read this list, then only the section you need:
+
+- Current state
+- Per-device visibility
+- Rules
+- Limits
+- Hand-managed on the Pi
+- Hand-managed in UniFi
+- Verify
+
 ## Current state
 
 Two Blocky resolvers serve the LAN, and DHCP on the UDM hands out both:
@@ -19,7 +29,9 @@ validates first and rolls back if Blocky stops answering.
 
 `*.<domain>` is answered locally, so those names work with no internet. Cloudflare still
 holds the public records for remote Netbird clients and DNS-01. The UDM has no local DNS
-records and forwards everything upstream; its own upstream stays on public DNS.
+records and forwards everything upstream; its own upstream stays on public DNS. Other names go
+to Google `8.8.8.8` and Quad9 `9.9.9.9`, which see household lookups; not Cloudflare `1.1.1.1`,
+which the owner expects Belgium to block.
 
 There is no web UI: Blocky is configured only through `blocky.conf`, and Grafana is how you
 look at it.
@@ -123,6 +135,7 @@ Not in git, so a UDM reset means redoing these:
 - DHCP DNS servers on every VLAN: `172.16.20.7`, `172.16.20.53`
 - Firewall: allow TCP/UDP 53 to both from `172.16.10.0/23`
 - UDM ad blocking off
+- UDM upstream DNS: must not depend on `1.1.1.1` alone
 
 ## Verify
 

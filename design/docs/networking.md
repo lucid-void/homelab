@@ -38,7 +38,7 @@
 | ZeroTier VM | 172.16.20.23 | Plain compose, outside the cluster — gaming only |
 | Gateway VIP | 172.16.20.50 | Cilium L2 announcement — `shared` Gateway |
 | Pool-B VIPs | 172.16.20.51–.54 | Cilium L2 announcement — direct LoadBalancer services (.51 Plex, .52 Velocity proxy, .53 Blocky DNS, .54 Blocky query log DB) |
-| UDM SE | 172.16.20.254 | Gateway, DHCP. Hands out the two Blocky resolvers (`design/decisions/dns.md`); has no local DNS records of its own, upstream `1.1.1.1` |
+| UDM SE | 172.16.20.254 | Gateway, DHCP. Hands out the two Blocky resolvers (`design/decisions/dns.md`); has no local DNS records of its own, upstream `1.1.1.1` (set by hand in UniFi) |
 
 **Pod CIDR:** `10.244.0.0/16`
 **Service CIDR:** `10.96.0.0/12`
@@ -278,7 +278,7 @@ Manifests: `kubernetes/apps/cert-manager/`, `kubernetes/apps/gateway/shared-gate
 
 The Cloudflare API token is stored as `cloudflare-api-token` Secret in `cert-manager` namespace (SealedSecret).
 
-cert-manager checks DNS-01 propagation directly against `1.1.1.1` and `9.9.9.9` (`--dns01-recursive-nameservers-only`), because the LAN resolvers return nothing for TXT under `<domain>`.
+cert-manager checks DNS-01 propagation directly against `8.8.8.8` and `9.9.9.9` (`--dns01-recursive-nameservers-only`), because the LAN resolvers return nothing for TXT under `<domain>`.
 
 ### DNS (external-dns)
 

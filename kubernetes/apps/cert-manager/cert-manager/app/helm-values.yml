@@ -7,7 +7,7 @@ crds:
 # See design/decisions/dns.md.
 extraArgs:
   - --dns01-recursive-nameservers-only
-  - --dns01-recursive-nameservers=1.1.1.1:53,9.9.9.9:53
+  - --dns01-recursive-nameservers=8.8.8.8:53,9.9.9.9:53
 
 # Lets monitoring/cert-manager-monitoring's VMServiceScrape find the controller's
 # metrics Service (port 9402, http-metrics). The chart renders that Service only

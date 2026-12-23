@@ -38,7 +38,7 @@ echo "$url" >> "$STUB_DIR/curl.urls"
 body="" eff=$url code=200
 case "$url" in
   # isolation probes: unreachable unless the test lists them in STUB_EGRESS
-  https://1.1.1.1/|https://10.96.0.1:443/)
+  https://8.8.8.8/|https://10.96.0.1:443/)
     [[ ",${STUB_EGRESS:-}," == *",$url,"* ]] && exit 0 || exit 7 ;;
   http://10.96.0.9/message) printf '%s\n' "$@" >> "$STUB_DIR/gotify.args"; exit 0 ;;
   */.well-known/openid-configuration) body='{"issuer":"https://sso.example.com/realms/homelab"}' ;;
@@ -78,13 +78,13 @@ EOF
 run_script() {
   SCRATCH="$T/scratch" RUN_DIR="$T/run" TLS_DIR="$T/tls" USER_DIR="$T/user" TMP_DIR="$T/tmp" \
     LOG="$T/run.log" BOOT_TIMEOUT=2 GOTIFY_TOKEN=tok MIN_KEYCLOAK_USERS=5 MIN_GITEA_REPOS=3 \
-    EGRESS_PROBE_IP=1.1.1.1 KUBERNETES_SERVICE_HOST=10.96.0.1 KUBERNETES_SERVICE_PORT=443 \
+    EGRESS_PROBE_IP=8.8.8.8 KUBERNETES_SERVICE_HOST=10.96.0.1 KUBERNETES_SERVICE_PORT=443 \
     PATH="$T/bin:$PATH" bash "$SCRIPT" >"$T/stdout" 2>&1
 }
 
 test_isolation_broken_fails_before_any_login() {
   setup
-  export STUB_EGRESS=https://1.1.1.1/
+  export STUB_EGRESS=https://8.8.8.8/
   no run_script
   local g; g=$(cat "$T/gotify.args")
   contains "$g" '"title":"Restore drill: sso ✗"'

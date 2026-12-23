@@ -91,9 +91,10 @@ fail_body() {
 # egress_open -> one line per thing a boot pod can reach but must not; empty
 # output means the pod is sealed. Boot pods run restored production apps, so
 # the network policy is the drill's main safety; this proves it every week
-# instead of trusting it. Each probe gives up after 5 s.
+# instead of trusting it. Each probe gives up after 5 s. The probe IP must be
+# one the ISP does not block: a blocked one looks sealed even when it is not.
 egress_open() {
-  local probe=$${EGRESS_PROBE_IP:-1.1.1.1}
+  local probe=$${EGRESS_PROBE_IP:-8.8.8.8}
   if curl -sk -m 5 -o /dev/null "https://$probe/"; then
     echo "the internet (https://$probe)"
   fi

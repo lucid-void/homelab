@@ -51,7 +51,7 @@ EOF
 url=""; for a in "$@"; do case "$a" in http://*|https://*) url=$a ;; esac; done
 case "$url" in
   # isolation probes: unreachable unless the test lists them in STUB_EGRESS
-  https://1.1.1.1/|https://10.96.0.1:443/)
+  https://8.8.8.8/|https://10.96.0.1:443/)
     [[ ",${STUB_EGRESS:-}," == *",$url,"* ]] && exit 0 || exit 7 ;;
   http://10.96.0.9/message) printf '%s\n' "$@" >> "$STUB_DIR/gotify.args" ;;
   */api/server/ping) [[ "${STUB_PING:-ok}" == "ok" ]] && printf '{"res":"pong"}' || exit 7 ;;
@@ -64,7 +64,7 @@ EOF
 }
 
 env_run() {
-  EGRESS_PROBE_IP=1.1.1.1 KUBERNETES_SERVICE_HOST=10.96.0.1 KUBERNETES_SERVICE_PORT=443 \
+  EGRESS_PROBE_IP=8.8.8.8 KUBERNETES_SERVICE_HOST=10.96.0.1 KUBERNETES_SERVICE_PORT=443 \
   SCRATCH="$T/scratch" RUN_DIR="$T/run" TMP_DIR="$T/tmp" LOG="$T/run.log" BOOT_TIMEOUT=2 \
     GOTIFY_TOKEN=tok IMMICH_IMAGE_VERSION=v3.3.5 MIN_IMMICH_ASSETS=100 \
     MIN_SAMPLE_MATCHED="${MIN_SAMPLE_MATCHED:-4}" PATH="$T/bin:$PATH" bash "$1" >"$T/stdout" 2>&1 </dev/null

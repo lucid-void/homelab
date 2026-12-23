@@ -128,7 +128,7 @@ EOF
 }
 
 # egress stubs: curl reaches only the URLs listed in $T/open; getent resolves
-# only when $T/dns exists. Probes use EGRESS_PROBE_IP and the injected API env.
+# only when $T/dns exists. Probes use the default probe IP and the injected API env.
 egress_stubs() {
   mkdir -p "$T/bin"; : > "$T/open"
   cat > "$T/bin/curl" <<EOF
@@ -144,7 +144,7 @@ EOF
   chmod +x "$T/bin/"*
 }
 egress() {
-  EGRESS_PROBE_IP=1.1.1.1 KUBERNETES_SERVICE_HOST=10.96.0.1 KUBERNETES_SERVICE_PORT=443 \
+  KUBERNETES_SERVICE_HOST=10.96.0.1 KUBERNETES_SERVICE_PORT=443 \
     PATH="$T/bin:$PATH" bash -c "source '$SCRIPTS/lib.sh'; egress_open"
 }
 
@@ -156,7 +156,7 @@ test_egress_open_empty_when_sealed() {
 }
 
 test_egress_open_names_the_internet() {
-  egress_stubs; echo "https://1.1.1.1/" > "$T/open"
+  egress_stubs; echo "https://8.8.8.8/" > "$T/open"
   contains "$(egress)" "the internet"
 }
 
