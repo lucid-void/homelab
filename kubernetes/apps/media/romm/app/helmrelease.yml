@@ -146,10 +146,10 @@ spec:
               readiness: *probes
             resources:
               requests:
-                memory: 512Mi
+                memory: 640Mi
                 cpu: 50m
               limits:
-                memory: 2Gi
+                memory: 2560Mi
 
     service:
       app:

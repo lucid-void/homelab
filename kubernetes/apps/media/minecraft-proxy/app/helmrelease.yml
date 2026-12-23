@@ -76,9 +76,10 @@ spec:
                   failureThreshold: 5
             resources:
               requests:
-                memory: 512Mi
+                memory: 384Mi
                 cpu: 100m
               limits:
+                # MEMORY above lets the heap grow to 512M; the JVM needs room on top.
                 memory: 1Gi
 
     service:

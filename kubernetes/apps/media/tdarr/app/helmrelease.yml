@@ -56,7 +56,7 @@ spec:
               readiness: *probes
             resources:
               requests:
-                memory: 512Mi
+                memory: 384Mi
                 cpu: 100m
               limits:
                 memory: 2Gi
@@ -117,10 +117,10 @@ spec:
                 enabled: false
             resources:
               requests:
-                memory: 2Gi
+                memory: 1536Mi
                 cpu: 500m
               limits:
-                memory: 8Gi
+                memory: 4Gi
                 # Capped at 6 of llm-1's 8 vCPU so llama.cpp and Clef keep headroom.
                 cpu: "6"
 

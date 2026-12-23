@@ -125,9 +125,11 @@ Telegram bot (`design/decisions/telegram-bot.md`).
 - **Never run Clef from a GGUF in `llama-server`** — the community GGUFs hold only the Qwen
   backbone; the `joint_head` is a separate file and the decision logic is Cloudflare's
   `joint_schema_model.py`. A GGUF gives plausible-looking, wrong answers.
-- **`llama-swap` requests 46Gi, not 60Gi, so Clef (18Gi request, 24Gi limit) can schedule** —
-  allocatable is ~68 GiB and the DaemonSets request ~1.6 GiB. Measured Clef peak was 20.8 GiB
-  (includes page cache of the weights). If `llama-swap` decode slows or the pod is evicted,
+- **`llama-swap` requests 46Gi, not 60Gi, so Clef (6Gi request, 24Gi limit) can schedule** —
+  allocatable is ~68 GiB and the DaemonSets request ~1.6 GiB. Clef's working set peaks near
+  20 GiB, but its RSS stays at or below 5 GiB; the rest is reclaimable page cache of the
+  weights. The scheduler therefore sees ~14 GiB free that Clef's cache may be using: don't
+  place another large workload on `llm-1` on the strength of it. If `llama-swap` decode slows or the pod is evicted,
   suspect this split first.
 - **Clef has priority class `clef-low`** (value -100, no preemption), so the kubelet evicts it
   before `llama-swap` under node memory pressure; its callers fail open. `llama-swap`'s 46Gi

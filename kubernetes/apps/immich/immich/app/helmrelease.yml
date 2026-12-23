@@ -73,10 +73,10 @@ spec:
               readiness: *probes
             resources:
               requests:
-                memory: 512Mi
+                memory: 768Mi
                 cpu: 100m
               limits:
-                memory: 4Gi
+                memory: 2560Mi
 
       machine-learning:
         containers:
@@ -88,10 +88,10 @@ spec:
               MACHINE_LEARNING_CACHE_FOLDER: /cache
             resources:
               requests:
-                memory: 512Mi
+                memory: 384Mi
                 cpu: 100m
               limits:
-                memory: 4Gi
+                memory: 2112Mi
 
       valkey:
         containers:

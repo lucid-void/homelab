@@ -80,7 +80,7 @@ spec:
               readiness: *probes
             resources:
               requests:
-                memory: 1Gi
+                memory: 1152Mi
                 cpu: 200m
                 # Intel GPU device plugin (kubernetes/apps/kube-system/intel-gpu-plugin)
                 # exposes cp-2's passed-through iGPU as this schedulable resource — not
@@ -92,7 +92,7 @@ spec:
                 # design/decisions/jellyfin.md. Still no CPU limit: QSV doesn't cover
                 # every codec path, software fallback runs on the Arrow Lake P-cores,
                 # and throttling it produces buffering, not a clean failure.
-                memory: 6Gi
+                memory: 4Gi
                 gpu.intel.com/i915: 1
 
     service:

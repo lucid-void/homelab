@@ -63,9 +63,11 @@ spec:
               readiness: *probes
             resources:
               requests:
-                memory: 512Mi
+                memory: 448Mi
                 cpu: 50m
               limits:
+                # The JVM sets its max heap to 25% of this (512Mi), so lowering the
+                # limit also shrinks the heap.
                 memory: 2Gi
       # Chrome-based proxy for Cloudflare-gated sources (runs as root, own pod).
       flaresolverr:

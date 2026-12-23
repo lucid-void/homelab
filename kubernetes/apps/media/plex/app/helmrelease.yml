@@ -52,13 +52,14 @@ spec:
               readiness: *probes
             resources:
               requests:
-                memory: 1Gi
+                memory: 512Mi
                 cpu: 100m
               limits:
-                # Was 4Gi: OOM-killed about every 28 min overnight (00:25-04:25 UTC),
-                # at least 199 kills in 30 days. Peak was capped by the limit, so this
-                # is an estimate. If kills continue, find the overnight job instead.
-                memory: 8Gi
+                # An estimate: the peak was capped by the old 8Gi limit too. The memory
+                # is Plex's nightly loudness analysis (three ffmpeg jobs in parallel, one
+                # loudnorm filter per audio track), not a tmpfs. If kills continue, turn
+                # that task off rather than raising this: see design/decisions/plex.md.
+                memory: 10Gi
 
     service:
       app:
