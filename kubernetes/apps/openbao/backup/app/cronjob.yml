@@ -112,7 +112,7 @@ spec:
                   readOnly: true
           containers:
             - name: backup
-              image: docker.io/rclone/rclone:1.76.1
+              image: ghcr.io/lucid-void/backup-tools:v1.3.0
               command: ["/bin/sh", "/scripts/backup.sh"]
               envFrom:
                 - secretRef:

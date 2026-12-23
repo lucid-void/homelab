@@ -8,10 +8,9 @@
 
 Offsite target is restic over an rclone crypt remote to Filen cloud. One restic repo per
 job at `rclone:filen:backups/restic/{name}`. Every job is a `CronJob` in the app's own
-namespace running `ghcr.io/lucid-void/backup-tools`. `openbao-backup` is the exception: the
-image-scan gate fails `backup-tools` up to v1.2.0 for a new use, so it runs the rclone
-image and downloads a checksum-pinned restic. Its login and snapshot are init containers, which send
-no Gotify message when they fail; `KubeJobFailed` reports those.
+namespace running `ghcr.io/lucid-void/backup-tools`. `openbao-backup`'s login and
+snapshot are init containers on the OpenBao image, which send no Gotify message when they
+fail; `KubeJobFailed` reports those.
 
 | Time | Job | Quiescing |
 |---|---|---|

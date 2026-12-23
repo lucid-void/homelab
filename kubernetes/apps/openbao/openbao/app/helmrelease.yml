@@ -135,8 +135,8 @@ spec:
         - name: tmp
           mountPath: /tmp
       extraInitContainers:
-        # Needs a shell and nslookup, nothing else. rclone's image is used because the
-        # backup job already pulls it and it passes the image-scan gate.
+        # Needs a shell and nslookup, nothing else. rclone's image is small and passes the
+        # image-scan gate.
         - name: bootstrap-select
           image: docker.io/rclone/rclone:1.76.1
           command: ["/bin/sh", "/bootstrap/select.sh"]
