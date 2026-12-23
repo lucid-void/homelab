@@ -55,11 +55,11 @@ spec:
                 memory: 512Mi
                 cpu: 100m
               limits:
-                # An estimate: the peak was capped by the old 8Gi limit too. The memory
-                # is Plex's nightly loudness analysis, not a tmpfs, and the analysis has
-                # to stay on. If kills continue, check that Plex runs one loudness job
-                # at a time before raising this: see design/decisions/plex.md.
-                memory: 10Gi
+                # The owner's choice, as an experiment: the loudness analysis stays on and
+                # runs three jobs at once, and what those need is unmeasured (more than
+                # 8Gi). This is the most cp-1 can take, so do not raise it again. If kills
+                # continue, use the fallback in design/decisions/plex.md.
+                memory: 14Gi
 
     service:
       app:

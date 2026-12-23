@@ -28,12 +28,15 @@ HTTPRoute; direct/GDM access is via a dedicated `pool-b` LoadBalancer at
   tracks each (42 filters) reached the 8Gi limit about 3 seconds after the jobs started
   (2026-12-23). The kill ends the job before it records a result, so Plex queues the same
   files after every restart.
-- **Loudness analysis stays on** (owner decision, 2026-12-23) — do not fix the kills with
-  "never" or by turning it off per library.
-- **Run one loudness job at a time: `LoudnessAnalysisThreads=1`** — a hidden Plex setting
-  that Plex does not document. Unset, 1.43.6 runs a third of the CPUs it sees, rounded up,
-  at most 8: 3 jobs on an 8-CPU node. It lives in Plex's `Preferences.xml`, not in git, so
-  set it again if `/config` is ever rebuilt. `$PLEX_TOKEN` is the owner's Plex token:
+- **Loudness analysis stays on, with a 14Gi memory limit** (owner decision, 2026-12-23) — do
+  not fix the kills with "never" or by turning it off per library. 14Gi is an experiment:
+  what three parallel jobs need is unmeasured, only that it is more than 8Gi. It is also the
+  most to try on `cp-1`, where the config volume pins the pod: about 18 GiB is available
+  there without Plex, so a full 14Gi leaves about 4 GiB for everything else.
+- **Fallback if the kills continue: `LoudnessAnalysisThreads=1`** (not applied) — it makes
+  Plex run one loudness job at a time. It is a hidden setting that Plex does not document.
+  Unset, 1.43.6 runs a third of the CPUs it sees, rounded up, at most 8: 3 jobs on an 8-CPU
+  node. It lives in Plex's `Preferences.xml`, not in git. `$PLEX_TOKEN` is the owner's token:
   `curl -X PUT "http://172.16.20.51:32400/:/prefs?LoudnessAnalysisThreads=1&X-Plex-Token=$PLEX_TOKEN"`
 - **Memory per loudness job grows with the number of tracks and channels** — measured with
   Plex's own transcoder on synthetic 5.1 FLAC tracks: about 140 MB per track at the start,
