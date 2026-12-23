@@ -10,7 +10,7 @@
 - Local vs remote clients
 - Client-side stack
 - Keycloak wiring
-- The SSO plugin fails closed, twice
+- The SSO plugin: settings and limits
 - Seerr
 - Verify
 
@@ -90,7 +90,7 @@ below.
   than Jellyfin.
 - **Never install a theme or script from an unpinned CDN reference.** `@main`/`@latest`
   on jsDelivr lets a third party change what every viewer's browser loads, with nothing
-  for Renovate to track. Paste CSS inline, or pin a tag or commit.
+  for Renovate to track. Pin a commit; how the theme does it is in `jellyfin-ui.md`.
 - **Do not install KefinTweaks** — evaluated and rejected: its v12 support requires the
   legacy Desktop UI for everyone, and it ships as an unpinned `@latest` CDN script, not
   a plugin. Reasoning in `jellyfin-ui.md`.
@@ -149,59 +149,47 @@ roles. Redirect URIs:
 - `org.jellyfin.mobile://login-callback` — the official mobile client completes on a
   custom scheme.
 
-**Three things live only in the Keycloak console.** The CRD expresses none of them, so
-git does not hold them and a realm rebuild loses them (the same gap documented in
-`design/decisions/keycloak.md`). All three are in place:
-
-1. Groups `/jellyfin/user` and `/jellyfin/admin`, both carrying the `user` role.
-2. **A flat roles claim**, `jellyfin_roles` — a *User Client Role* mapper on the
-   `jellyfin` client, *Multivalued* on, ID token / access token / userinfo all on.
-   `RoleClaim` reads a flat array and cannot walk the nested
-   `resource_access.jellyfin.roles` that Grafana reaches with JMESPath. Two silent
-   failures: *Multivalued* off emits a bare string the array read misses, and the
-   mapper's *Name* is not the claim — *Token Claim Name* is, and only that must match
-   `RoleClaim`.
-3. The `browser-jellyfin` flow override, **bound to the client**: nested
-   `jellyfin-authenticate` sub-flow plus a CONDITIONAL `jellyfin-gate` on negated
-   `jellyfin.user`. Mirror an existing `browser-<svc>` flow rather than building from
-   scratch; appending the gate to a plain copy of `browser` locks out **everyone**.
+The groups, the `jellyfin_roles` mapper and the `browser-jellyfin` gate belong to the
+`keycloak-entitlements` Job (`kubernetes/apps/keycloak/entitlements/app/entitlements.conf`,
+`design/decisions/keycloak.md`); never make them by hand. On the plugin side, `RoleClaim`
+must be `jellyfin_roles`: it reads a flat array and cannot walk the nested
+`resource_access.jellyfin.roles`.
 
 Keycloak's roles gate login only. Jellyfin's own admin bit comes from the plugin's
 `AdminRoles`, ignored entirely unless *Enable Authorization* is on — with it off every
 SSO user is created as a plain user and the mapper is never consulted.
 
-## The SSO plugin fails closed, twice
+## The SSO plugin: settings and limits
 
-Both defaults are right in general and wrong here. Each surfaces only once the previous
-is cleared, and each reads as a login error, not a configuration error.
+Which plugin, and how to install it: `jellyfin-ui.md`.
 
-- **`AllowPrivateNetworkAddresses` must be ON.** `sso.<domain>` resolves to the
-  Gateway VIP `172.16.20.50`, so the plugin refuses to read the discovery document
-  (*"the outbound host resolves only to blocked addresses"*) without ever contacting
-  Keycloak. The guard stops a hostile IdP URL probing internal hosts — moot when the
-  IdP **is** the internal host. Saving it logs an audit warning naming the check.
 - **`SchemeOverride` must be `https`.** The Gateway terminates TLS, so the pod sees
   plain HTTP and builds an `http://` redirect URI; Keycloak matches exactly and rejects
   the pushed authorization request (*`invalid_request` — Failed to push authorization
   parameters*). `JELLYFIN_PublishedServerUrl` does not cover it — the plugin builds the
   URI from the incoming request.
+- **The client secret sits in plain text** in the plugin config on the config PVC. The
+  plugin has no secret encryption and uses `OidSecret` exactly as stored.
+- **An SSO user without a link is linked to the Jellyfin user of the same name**,
+  automatically. A Keycloak user named like the local admin would sign in to that account.
+- **SSO sign-in hangs in the official Android app** on "Logging in..." (upstream issue #79).
+  Use Quick Connect there.
+- **The login button is not managed by the plugin.** It is HTML in *Dashboard → General →
+  Branding → Login disclaimer*, pointing at `/sso/OID/start/keycloak`.
 
-**The provider form does not edit in place** — click the provider in the OID list to
-load it, then save from the bottom of that section. Editing without loading it first
-writes nothing, which reads as "the setting will not save".
+**Load the provider before saving it** — pick it in the list, load it, then save from the
+bottom of the form. A save writes every field of the form, so saving one that was not
+loaded blanks the rest, client secret included.
 
-**Never configure this plugin over the REST API.** Every other plugin here can be driven
-by `GET`ting `/Plugins/<guid>/Configuration`, mutating it and `POST`ing it back. This one
-returns `OidSecret` as **`null`** — it masks the secret on read — so that round trip
-writes `null` over the encrypted client secret and takes SSO down for everyone. The UI is
-the only safe way in. Details and the rest of the API notes are in `jellyfin-ui.md`.
+**Never configure this plugin over the REST API**; the reason is in `jellyfin-ui.md`.
 
 ## Seerr
 
-Seerr talks to **one** media server at a time — Plex *or* Jellyfin. It points at Plex and
-was deliberately left there; switching it is a separate decision. Jellyfin Enhanced's
-Seerr integration is therefore not worth wiring yet: with Seerr on Plex, Jellyfin users
-are not Seerr users and it has no account to act as.
+Seerr talks to **one** media server at a time — Plex *or* Jellyfin. **It stays on Plex**
+(decided 2026-12-23), because the Plex watchlist auto-request is in use
+(`design/decisions/watch-sync.md`). People who only have Jellyfin get a local Seerr account.
+Jellyfin Enhanced's Seerr integration stays unwired: Jellyfin users are not Seerr users, so
+it has no account to act as.
 
 ## Verify
 

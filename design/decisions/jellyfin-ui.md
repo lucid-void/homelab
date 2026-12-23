@@ -5,8 +5,8 @@ web UI and lives only on the config PVC, so this file is the rebuild script. It 
 run on 2026-09-21. The server deployment is `design/decisions/jellyfin.md`.
 
 **Installed:** SSO Authentication, File Transformation, Plugin Pages, Home Screen
-Sections, Media Bar, Jellyfin Enhanced, Intro Skipper, Trakt, Webhook. **No theme** —
-Custom CSS is unset.
+Sections, Media Bar, Jellyfin Enhanced, Intro Skipper, Trakt, Webhook. **Theme:**
+Abyss, through Custom CSS.
 
 **Contents** — read this list, then only the section you need:
 
@@ -26,7 +26,7 @@ Custom CSS is unset.
   - Plugins auto-update, deliberately
   - Webhook → Gotify
 - Theme
-  - Install it inline, not as an `@import`
+  - Import it pinned to a commit
   - Gotchas
 
 ## Plugins
@@ -42,7 +42,7 @@ Four URLs under *Dashboard → Plugins → Repositories* cover every plugin belo
 |---|---|
 | `https://www.iamparadox.dev/jellyfin/plugins/manifest.json` | File Transformation, Plugin Pages, Home Screen Sections, Media Bar |
 | `https://raw.githubusercontent.com/n00bcodr/jellyfin-plugins/main/manifest.json` | Jellyfin Enhanced |
-| `https://raw.githubusercontent.com/Flowfin/jellyfin-plugin-sso/manifest-beta/manifest.json` | SSO Authentication |
+| `https://raw.githubusercontent.com/K0lin/jellyfin-plugin-sso/manifest-release/manifest.json` | SSO Authentication |
 | `https://manifest.intro-skipper.org/manifest.json` | Intro Skipper |
 
 The intro-skipper URL serves the manifest **only** to a caller sending a
@@ -119,10 +119,17 @@ it turns cosmetic breakage into a lockout.
 ### The SSO plugin is a fork, and it is on the auth path
 
 `9p4/jellyfin-plugin-sso`, which every guide still points at, **was archived 2026-05-12
-and does not load on 10.11 or newer**. The successor is a community revival published as
-`Flowfin`/`kernicek`; one URL serves both 10.11 and 12.0.
+and does not load on 10.11 or newer**. The `Flowfin` revival used here first is gone too:
+its repo and manifest both return 404 (checked 2026-12-23). The source is now
+`K0lin/jellyfin-plugin-sso`.
 
-A revived third-party fork therefore mediates every login. The local Jellyfin admin is the
+**Coming from the Flowfin build, uninstall "Community SSO for Jellyfin" first.** Both share
+a plugin GUID but not a name, so Jellyfin does not clean up the old folder. It never
+switches by itself either: K0lin's version number is the lower one. Then re-enter the
+client secret, because the old plugin stored it encrypted and this one cannot decrypt it.
+Settings and known limits are in `jellyfin.md`.
+
+A third-party fork therefore mediates every login. The local Jellyfin admin is the
 break-glass path and must keep a real password — do not delete it after SSO works.
 
 
@@ -140,10 +147,11 @@ dashboard's Save button does, and it is reproducible. Three things make it sharp
 - **Only one auth header works on 12.x.** `Authorization: MediaBrowser Token="<key>"`.
   The `X-Emby-Token` header and the `?api_key=` query parameter both **401** — they were
   dropped, so a script written against any pre-12 guide fails looking like a bad key.
-- **Never round-trip the SSO plugin's config through the API.** `GET` returns `OidSecret`
-  as **`null`** — the plugin masks it — so reading the config and posting it back writes
-  `null` over the encrypted client secret and locks out every SSO user. The SSO provider
-  form is UI-only. Everything else here round-trips cleanly.
+- **Never round-trip the SSO plugin's config through the API.** The rule comes from the
+  Flowfin build, which masked `OidSecret` as **`null`** on `GET`, so posting the config back
+  wiped the client secret and locked out every SSO user. K0lin's build is untested here; its
+  source shows no masking, in which case `GET` prints the secret in plain text instead. Use
+  the provider form. Everything else here round-trips cleanly.
 - **A POST replaces the whole object**, so always GET first and mutate, never post a
   partial config.
 
@@ -335,29 +343,28 @@ Not chosen: **Jellyfish** (n00bcodr), a close second, sharing an author with Jel
 Enhanced; **ElegantFin**, which on v12 needs an un-upstreamed fork
 (`mihaif7/elegantfin-jf12`).
 
-### Install it inline, not as an `@import`
+### Import it pinned to a commit
 
-The documented install is a rolling CDN reference:
+*Dashboard → General → Custom CSS* holds one line (per-user overrides live in each user's
+Display settings):
 
 ```css
-@import url("https://cdn.jsdelivr.net/gh/AumGupta/abyss-jellyfin@main/abyss.css");
+@import url("https://cdn.jsdelivr.net/gh/AumGupta/abyss-jellyfin@c655780b4acd6b0bee3c61917bac314af02a4b9f/abyss.css");
 ```
 
-That `@main` is the unpinned-CDN shape KefinTweaks was rejected over, so it gets the same
-treatment: **fetch `abyss.css` once and paste its contents** into *Dashboard → General →
-Custom CSS* (per-user overrides live in each user's Display settings), ~68 KB. Re-paste to
-update, deliberately. A stylesheet can restyle and hide but not execute, so it is a
-smaller hazard than KefinTweaks' JS — but the pin costs nothing.
+Upstream documents `@main`, the unpinned-CDN shape KefinTweaks was rejected over. To update,
+read the upstream diff and change the commit. A stylesheet can restyle and hide but not
+execute, so it is a smaller hazard than KefinTweaks' JS — but the pin costs nothing.
 
-**Pasting inline does not eliminate the external fetches.** Wherever the CSS lives it
-pulls two sub-resources:
+**The pin does not cover every external fetch.** Besides jsDelivr for the stylesheet itself,
+every client that loads the UI requests:
 
-- `fonts.googleapis.com` — Google Sans, unpinned, a request to Google from every client
-  that loads the UI.
+- `fonts.googleapis.com` — Google Sans, unpinned.
 - `cdn.jsdelivr.net/npm/material-icons` — the Material Icons Round webfont, version-pinned.
 
-Delete those two rules (the leading `@import` and the `@font-face` block) for zero
-external requests; icons fall back to what Jellyfin ships, type to the system stack.
+Avoiding them means pasting the CSS inline without those two rules (the leading `@import`
+and the `@font-face` block); icons then fall back to what Jellyfin ships, type to the system
+stack.
 
 ### Gotchas
 
@@ -367,6 +374,6 @@ external requests; icons fall back to what Jellyfin ships, type to the system st
 - **The theme must match Display Mode** (*Settings → Display → Display Mode*). Abyss
   covers Auto/modern and Desktop (Legacy) both, which is why it was picked, but a
   half-styled UI is the symptom to check this against first.
-- **Re-check the theme after any Jellyfin image bump.** Unversioned CSS pinned to nothing
-  degrades silently — same failure class as the UI plugins, without even a plugin
-  dashboard to show a red mark.
+- **Re-check the theme after any Jellyfin image bump.** A pinned stylesheet does not
+  follow Jellyfin's markup, so it degrades silently — same failure class as the UI plugins,
+  without even a plugin dashboard to show a red mark.
