@@ -19,6 +19,7 @@ One job: routine changes to a running cluster. Tools and conventions: [CONTEXT.m
 - [Configure Proxmox SSO via Keycloak OIDC](#configure-proxmox-sso-via-keycloak-oidc)
 - [Bootstrap Proton Mail Bridge (one-time, and after a vault loss)](#bootstrap-proton-mail-bridge-one-time-and-after-a-vault-loss)
 - [Onboard a device to Obsidian LiveSync](#onboard-a-device-to-obsidian-livesync)
+- [Read-only login for the bots](#read-only-login-for-the-bots)
 - [Defragment etcd (`etcdDatabaseHighFragmentationRatio`)](#defragment-etcd-etcddatabasehighfragmentationratio)
 
 ## Patch Talos machine config
@@ -709,6 +710,67 @@ the new device: install the plugin → welcome notice →
 > container filesystem and **not** on the PVC — it would vanish on the next pod restart and
 > break sync later with no obvious cause. Anything genuinely missing belongs in the
 > ConfigMap and a git push.
+
+## Read-only login for the bots
+
+The owner runs this on the bot VM with the admin login. The identity and its rights are
+in `kubernetes/apps/security/bots-readonly/`; why each read is in or out is in
+`design/decisions/security-tooling.md`. The token never reaches the terminal, the shell
+history or a process argument: `kubectl` writes it to a file and the kubeconfig points at
+that file.
+
+**Create** (from the repo root, once Flux shows `bots-readonly` Ready):
+
+```bash
+(
+set -e; umask 077
+ADMIN=$HOME/.kube/config; BOT=$HOME/.kube/bots-readonly
+mkdir -p "$BOT"
+
+# 1. the token, valid 30 days
+mise exec -- kubectl --kubeconfig="$ADMIN" -n security create token bots-readonly --duration=720h > "$BOT/token.new"
+mv "$BOT/token.new" "$BOT/token"
+
+# 2. server address and CA, copied from the admin login (neither is secret)
+SERVER=$(mise exec -- kubectl --kubeconfig="$ADMIN" config view --minify -o jsonpath='{.clusters[0].cluster.server}')
+mise exec -- kubectl --kubeconfig="$ADMIN" config view --raw --minify \
+  -o jsonpath='{.clusters[0].cluster.certificate-authority-data}' | base64 -d > "$BOT/ca.crt"
+
+# 3. the kubeconfig
+export KUBECONFIG="$BOT/config"
+mise exec -- kubectl config set-cluster homelab-k8s --server="$SERVER" --certificate-authority="$BOT/ca.crt" --embed-certs=true
+mise exec -- kubectl config set users.bots-readonly.tokenFile "$BOT/token"
+mise exec -- kubectl config set-context bots-readonly --cluster=homelab-k8s --user=bots-readonly --namespace=default
+mise exec -- kubectl config use-context bots-readonly
+chmod 600 "$BOT"/*
+)
+```
+
+**Check** it (about two minutes; must end in `PASS`), and see when it expires. The API
+server may shorten a requested lifetime, so read the date rather than assume 30 days:
+
+```bash
+.agents/scripts/check-bots-readonly.sh ~/.kube/bots-readonly/config
+python3 -c 'import sys,json,base64,datetime as d; p=open(sys.argv[1]).read().split(".")[1]; print("expires", d.datetime.fromtimestamp(json.loads(base64.urlsafe_b64decode(p+"=="))["exp"]))' ~/.kube/bots-readonly/token
+```
+
+**Use** it: `KUBECONFIG=~/.kube/bots-readonly/config` in the bot's environment, or
+`--kubeconfig ~/.kube/bots-readonly/config` on each `kubectl` and `flux` call. mise does
+not set `KUBECONFIG` in this repo, so either works through `mise exec`. `-A` is refused
+for pods, workloads and ConfigMaps, which are bound per namespace: loop over the
+namespaces instead.
+
+**Renew** before it expires: repeat step 1 only. Nothing else changes, and running clients
+re-read the token file.
+
+**Revoke early**: a token cannot be withdrawn by itself, but it is tied to the UID of its
+ServiceAccount. Delete the ServiceAccount; Flux recreates it with a new UID within 30
+minutes, and every token issued before stays invalid. To close the login for good, revert
+the commit that added it.
+
+```bash
+mise exec -- kubectl -n security delete serviceaccount bots-readonly
+```
 
 ## Defragment etcd (`etcdDatabaseHighFragmentationRatio`)
 

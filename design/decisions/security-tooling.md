@@ -1,6 +1,6 @@
 # Security tooling
 
-**Contents:** Current state · Rules · Verify
+**Contents:** Current state · Read-only login for the bots · Rules · Verify
 
 **Read before editing:** `kubernetes/apps/security/`, `kubernetes/apps/kube-system/k8s-cleaner*/`, `kubernetes/apps/kube-system/descheduler/`, `.github/kube-linter-config.yaml`, `.github/kube-linter-run.sh` (read-only)
 
@@ -96,6 +96,40 @@ gates on `exit_code` and needs no equivalent fix.
 **Descheduler** — `kube-system`, chart `kubernetes-sigs/descheduler`
 (`https://kubernetes-sigs.github.io/descheduler/`), runs as a CronJob every 5 minutes
 with default policies. Depends on the `cilium` Flux Kustomization.
+
+## Read-only login for the bots
+
+ServiceAccount `security/bots-readonly` is the login for the bots that only look (Security
+check, Pull request review). Homelab-ops keeps the admin login because it reconciles Flux.
+Creating, renewing and revoking a token: `design/runbook/operations.md`.
+
+- **A ServiceAccount, not a client certificate**: Kubernetes cannot revoke a client
+  certificate before it expires. Deleting the ServiceAccount ends all its tokens.
+- **Own ClusterRoles, not the built-in `view`**: `view` is aggregated and grows whenever an
+  operator ships a role with an `aggregate-to-view` label.
+- **Two roles.** `bots-readonly` is cluster-wide and covers kinds that only refer to
+  credentials. `bots-readonly-workloads` covers ConfigMaps and everything with a pod spec,
+  and is bound one namespace at a time, because RBAC cannot exclude one object or one
+  namespace from a cluster-wide list. A new namespace is closed until it is added to
+  `rolebindings.yml`; when a namespace is removed, remove its RoleBinding too.
+- **`gitea` is not bound**: the chart renders the admin login into the `configure-gitea`
+  init container as a literal env value, so any read of its Deployment, ReplicaSets or
+  pods shows it. Bind it only after the chart takes that login from
+  `gitea.admin.existingSecret` and the old ReplicaSets are gone.
+- **Left out because the kind can hold a credential inline**: SealedSecrets (Git has them),
+  `exposedsecretreports` (they quote the matched text), external-secrets generators, Flux
+  Providers, Receivers, ResourceSets and their input providers, KeycloakRealmImports,
+  VMUsers, VMAuths, and the VictoriaMetrics and Prometheus Alertmanager and scrape configs.
+- **`pods/log` is left out**: some apps print passwords at startup.
+- **HelmReleases are readable, so keep credentials out of `spec.values`**: use `valuesFrom`
+  with a Secret. The same goes for literal env values and ConfigMaps in a bound namespace.
+- **`diff_kubernetes_manifest`, `kubectl diff` and `flux diff` do not work with this login**:
+  each is a server-side dry run, which the API server authorizes as a real `patch`. Build
+  both sides from Git instead (`flux build kustomization --dry-run`) and read the live object.
+- **It inherits one connect right**: the sealed-secrets chart lets every authenticated
+  identity reach the `sealed-secrets-controller` Service through `services/proxy`.
+- **It does not contain a bot by itself.** While the same Linux user can read the admin
+  kubeconfig, a bot can use that instead, and the MCP servers in `.mcp.json` always do.
 
 ## Rules
 

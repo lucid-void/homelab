@@ -1,0 +1,128 @@
+---
+# Login for the bots that only look (Security check, Pull request review). No pod
+# uses it. The owner issues short-lived tokens by hand; none is stored in the cluster
+# or in Git. Procedure: design/runbook/operations.md, "Read-only login for the bots".
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: bots-readonly
+  namespace: security
+automountServiceAccountToken: false
+---
+# Cluster-wide reads: kinds that hold references to credentials, never the
+# credentials themselves.
+#
+# RBAC has no deny rule, so keep every list explicit. Never add a wildcard, Secrets,
+# a write verb, a connect subresource (exec, attach, portforward, proxy), pods/log, an
+# aggregate-to-* label or an aggregationRule. What was left out, and why:
+# design/decisions/security-tooling.md, "Read-only login for the bots".
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: bots-readonly
+rules:
+  - apiGroups: [""]
+    resources:
+      - events
+      - namespaces
+      - nodes
+      - persistentvolumeclaims
+      - persistentvolumes
+      - serviceaccounts
+      - services
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["apiextensions.k8s.io"]
+    resources:
+      - customresourcedefinitions
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["cilium.io"]
+    resources:
+      - ciliumclusterwidenetworkpolicies
+      - ciliumnetworkpolicies
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["fluxcd.controlplane.io"]
+    resources:
+      - fluxinstances
+      - fluxreports
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["gateway.networking.k8s.io"]
+    resources:
+      - gateways
+      - grpcroutes
+      - httproutes
+      - tcproutes
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["helm.toolkit.fluxcd.io"]
+    resources:
+      - helmreleases
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["kustomize.toolkit.fluxcd.io"]
+    resources:
+      - kustomizations
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["networking.k8s.io"]
+    resources:
+      - networkpolicies
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["postgresql.cnpg.io"]
+    resources:
+      - clusters
+      - databases
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["rbac.authorization.k8s.io"]
+    resources:
+      - clusterrolebindings
+      - clusterroles
+      - rolebindings
+      - roles
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["source.toolkit.fluxcd.io"]
+    resources:
+      - gitrepositories
+      - helmcharts
+      - helmrepositories
+      - ocirepositories
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["storage.k8s.io"]
+    resources:
+      - storageclasses
+    verbs: ["get", "list", "watch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: bots-readonly
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: bots-readonly
+subjects:
+  - kind: ServiceAccount
+    name: bots-readonly
+    namespace: security
+---
+# Kinds that can carry a credential inline: everything with a pod spec (literal env
+# and args), and ConfigMaps. Only ever bound per namespace, in rolebindings.yml.
+# Never reference this role from a ClusterRoleBinding.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: bots-readonly-workloads
+rules:
+  - apiGroups: [""]
+    resources:
+      - configmaps
+      - pods
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["apps"]
+    resources:
+      - daemonsets
+      - deployments
+      - replicasets
+      - statefulsets
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["batch"]
+    resources:
+      - cronjobs
+      - jobs
+    verbs: ["get", "list", "watch"]

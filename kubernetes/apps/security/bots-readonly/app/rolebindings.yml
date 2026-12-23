@@ -1,0 +1,416 @@
+---
+# bots-readonly-workloads, bound in each namespace whose pod specs and ConfigMaps hold
+# no inline credential. A new namespace is closed to the bots until it is added here.
+#
+# gitea is left out on purpose: its chart renders the admin login into the pod spec as
+# a literal env value. Add it only once the chart reads that login from a Secret
+# (gitea.admin.existingSecret) and the old ReplicaSets are gone.
+#
+# The namespaces come from kubernetes/apps/<ns>/namespace.yml, applied by the
+# cluster-apps Kustomization, so they exist first. When a namespace goes away, delete
+# its RoleBinding in the same change, or this whole Kustomization stops applying.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: bots-readonly-workloads
+  namespace: ai
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: bots-readonly-workloads
+subjects:
+  - kind: ServiceAccount
+    name: bots-readonly
+    namespace: security
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: bots-readonly-workloads
+  namespace: cert-manager
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: bots-readonly-workloads
+subjects:
+  - kind: ServiceAccount
+    name: bots-readonly
+    namespace: security
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: bots-readonly-workloads
+  namespace: changedetection
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: bots-readonly-workloads
+subjects:
+  - kind: ServiceAccount
+    name: bots-readonly
+    namespace: security
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: bots-readonly-workloads
+  namespace: cnpg-system
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: bots-readonly-workloads
+subjects:
+  - kind: ServiceAccount
+    name: bots-readonly
+    namespace: security
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: bots-readonly-workloads
+  namespace: degoog
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: bots-readonly-workloads
+subjects:
+  - kind: ServiceAccount
+    name: bots-readonly
+    namespace: security
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: bots-readonly-workloads
+  namespace: democratic-csi
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: bots-readonly-workloads
+subjects:
+  - kind: ServiceAccount
+    name: bots-readonly
+    namespace: security
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: bots-readonly-workloads
+  namespace: external-secrets
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: bots-readonly-workloads
+subjects:
+  - kind: ServiceAccount
+    name: bots-readonly
+    namespace: security
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: bots-readonly-workloads
+  namespace: flux-system
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: bots-readonly-workloads
+subjects:
+  - kind: ServiceAccount
+    name: bots-readonly
+    namespace: security
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: bots-readonly-workloads
+  namespace: freshrss
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: bots-readonly-workloads
+subjects:
+  - kind: ServiceAccount
+    name: bots-readonly
+    namespace: security
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: bots-readonly-workloads
+  namespace: gateway
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: bots-readonly-workloads
+subjects:
+  - kind: ServiceAccount
+    name: bots-readonly
+    namespace: security
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: bots-readonly-workloads
+  namespace: gitea-runner
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: bots-readonly-workloads
+subjects:
+  - kind: ServiceAccount
+    name: bots-readonly
+    namespace: security
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: bots-readonly-workloads
+  namespace: homebox
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: bots-readonly-workloads
+subjects:
+  - kind: ServiceAccount
+    name: bots-readonly
+    namespace: security
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: bots-readonly-workloads
+  namespace: homepage
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: bots-readonly-workloads
+subjects:
+  - kind: ServiceAccount
+    name: bots-readonly
+    namespace: security
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: bots-readonly-workloads
+  namespace: immich
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: bots-readonly-workloads
+subjects:
+  - kind: ServiceAccount
+    name: bots-readonly
+    namespace: security
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: bots-readonly-workloads
+  namespace: keycloak
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: bots-readonly-workloads
+subjects:
+  - kind: ServiceAccount
+    name: bots-readonly
+    namespace: security
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: bots-readonly-workloads
+  namespace: kube-system
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: bots-readonly-workloads
+subjects:
+  - kind: ServiceAccount
+    name: bots-readonly
+    namespace: security
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: bots-readonly-workloads
+  namespace: media
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: bots-readonly-workloads
+subjects:
+  - kind: ServiceAccount
+    name: bots-readonly
+    namespace: security
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: bots-readonly-workloads
+  namespace: monitoring
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: bots-readonly-workloads
+subjects:
+  - kind: ServiceAccount
+    name: bots-readonly
+    namespace: security
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: bots-readonly-workloads
+  namespace: network
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: bots-readonly-workloads
+subjects:
+  - kind: ServiceAccount
+    name: bots-readonly
+    namespace: security
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: bots-readonly-workloads
+  namespace: obsidian
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: bots-readonly-workloads
+subjects:
+  - kind: ServiceAccount
+    name: bots-readonly
+    namespace: security
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: bots-readonly-workloads
+  namespace: openbao
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: bots-readonly-workloads
+subjects:
+  - kind: ServiceAccount
+    name: bots-readonly
+    namespace: security
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: bots-readonly-workloads
+  namespace: openebs
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: bots-readonly-workloads
+subjects:
+  - kind: ServiceAccount
+    name: bots-readonly
+    namespace: security
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: bots-readonly-workloads
+  namespace: openspeedtest
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: bots-readonly-workloads
+subjects:
+  - kind: ServiceAccount
+    name: bots-readonly
+    namespace: security
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: bots-readonly-workloads
+  namespace: paperless
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: bots-readonly-workloads
+subjects:
+  - kind: ServiceAccount
+    name: bots-readonly
+    namespace: security
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: bots-readonly-workloads
+  namespace: postgres
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: bots-readonly-workloads
+subjects:
+  - kind: ServiceAccount
+    name: bots-readonly
+    namespace: security
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: bots-readonly-workloads
+  namespace: reactive-resume
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: bots-readonly-workloads
+subjects:
+  - kind: ServiceAccount
+    name: bots-readonly
+    namespace: security
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: bots-readonly-workloads
+  namespace: renovate
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: bots-readonly-workloads
+subjects:
+  - kind: ServiceAccount
+    name: bots-readonly
+    namespace: security
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: bots-readonly-workloads
+  namespace: restore-drill
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: bots-readonly-workloads
+subjects:
+  - kind: ServiceAccount
+    name: bots-readonly
+    namespace: security
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: bots-readonly-workloads
+  namespace: security
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: bots-readonly-workloads
+subjects:
+  - kind: ServiceAccount
+    name: bots-readonly
+    namespace: security
