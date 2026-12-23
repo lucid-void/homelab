@@ -1,17 +1,19 @@
+# The only place these versions are set: the workflow reads them from here.
 ARG ALPINE_VERSION=3.25
-ARG KUBECTL_VERSION=1.32.0
-ARG RCLONE_VERSION=1.74.1
+ARG KUBECTL_VERSION=1.36.8
+ARG RCLONE_VERSION=1.76.1
 
 FROM alpine:${ALPINE_VERSION}
 
 ARG KUBECTL_VERSION
 ARG RCLONE_VERSION
 
-RUN apk add --no-cache \
+# upgrade: the base image lags Alpine's own package fixes.
+RUN apk upgrade --no-cache \
+    && apk add --no-cache \
         bash \
         curl \
         jq \
-        unzip \
         ca-certificates \
         restic \
         # Client major must be >= the shared CNPG cluster's server major: pg_dump

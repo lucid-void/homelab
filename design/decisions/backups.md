@@ -9,8 +9,8 @@
 Offsite target is restic over an rclone crypt remote to Filen cloud. One restic repo per
 job at `rclone:filen:backups/restic/{name}`. Every job is a `CronJob` in the app's own
 namespace running `ghcr.io/lucid-void/backup-tools`. `openbao-backup` is the exception: the
-image-scan gate fails `backup-tools` for a new use, so it runs the rclone image and
-downloads a checksum-pinned restic. Its login and snapshot are init containers, which send
+image-scan gate fails `backup-tools` up to v1.2.0 for a new use, so it runs the rclone
+image and downloads a checksum-pinned restic. Its login and snapshot are init containers, which send
 no Gotify message when they fail; `KubeJobFailed` reports those.
 
 | Time | Job | Quiescing |
@@ -59,6 +59,11 @@ held. Never restore-tested.
 `backup-tools` bundles bash, curl, **jq** (added in image v1.1.0 — older tags lack
 it), kubectl, restic, rclone and postgresql19-client (v1.2.0+; v1.1.0 has 17) — but **not** python3, and its
 `find` is busybox (no `-printf`, no `-readable`).
+
+The Dockerfile's `ARG` defaults are the only source of its Alpine, kubectl and rclone
+versions; the build workflow reads them from there. Never pass them as build-args from
+the workflow: a stale copy there silently overrides the Dockerfile. Bump `IMAGE_VERSION`
+in the workflow with every image change, or the build overwrites a tag already in use.
 
 Gotify notifications are priority 5 on success, 8 on failure. The token is in
 `gotify-secret`, managed by the `gotify-bootstrap` Job (not a SealedSecret), wired

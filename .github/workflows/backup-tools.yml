@@ -9,15 +9,9 @@ on:
   workflow_dispatch:
 
 env:
-  # Passed as a build-arg, so it overrides the Dockerfile ARG: keep the two equal.
-  # It sat at 3.21 while Renovate moved the Dockerfile to 3.25, and 3.21 has no
-  # postgresql19-client.
-  ALPINE_VERSION: "3.25"
-  KUBECTL_VERSION: "1.32.0"
-  RCLONE_VERSION: "1.74.1"
   # v1.2.0: postgresql19-client (was 17). Only for the PostgreSQL 19 cluster: pin it
   # together with the catalog move to major 19, not before.
-  IMAGE_VERSION: "1.2.0"
+  IMAGE_VERSION: "1.3.0"
   REGISTRY: ghcr.io
   IMAGE_NAME: lucid-void/backup-tools
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
@@ -31,6 +25,15 @@ jobs:
 
     steps:
       - uses: actions/checkout@v4
+
+      # The Dockerfile ARG defaults are the only source of the versions. A copy here,
+      # passed as build-args, once overrode a newer Alpine that Renovate had set there.
+      - name: Read versions from the Dockerfile
+        run: |
+          for v in ALPINE_VERSION KUBECTL_VERSION; do
+            line=$(grep -m1 -E "^ARG ${v}=.+" kubernetes/images/backup-tools/Dockerfile)
+            echo "${line#ARG }" >> "$GITHUB_ENV"
+          done
 
       - uses: docker/setup-buildx-action@v3
 
@@ -55,10 +58,6 @@ jobs:
           context: kubernetes/images/backup-tools
           push: true
           platforms: linux/amd64
-          build-args: |
-            ALPINE_VERSION=${{ env.ALPINE_VERSION }}
-            KUBECTL_VERSION=${{ env.KUBECTL_VERSION }}
-            RCLONE_VERSION=${{ env.RCLONE_VERSION }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
