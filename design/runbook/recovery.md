@@ -569,7 +569,10 @@ local login and doesn't help here. `keycloak-initial-admin` is no help either: i
    cat > /tmp/kc-breakglass.yaml <<'EOF'
    apiVersion: v1
    kind: Pod
-   metadata: {name: keycloak-breakglass, namespace: keycloak}
+   metadata:
+     name: keycloak-breakglass
+     namespace: keycloak
+     labels: {app: keycloak-breakglass}   # Postgres's network policy lets this in
    spec:
      restartPolicy: Never
      containers:

@@ -4,3 +4,4 @@ kind: Kustomization
 resources:
   - ./imagecatalog.yml
   - ./cluster.yml
+  - ./networkpolicy.yml

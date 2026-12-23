@@ -1,0 +1,146 @@
+---
+# Who may open connections to the pods in `postgres`. Egress is not restricted.
+#
+# AUDIT STAGE: `enableDefaultDeny.ingress: false` on BOTH policies means nothing is dropped.
+# Cilium adds a catch-all allow below these rules, and Hubble names the rule that let each
+# new connection in; a connection with no name is one that enforcing would drop. To enforce,
+# remove the field from both policies together: one left enforcing is enough to deny. The
+# query and why Cilium's own audit mode is not used: design/decisions/cnpg.md.
+#
+# Baseline: selects every pod in the namespace, allows nothing.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: default-deny-ingress
+  namespace: postgres
+spec:
+  endpointSelector: {}
+  enableDefaultDeny:
+    ingress: false
+  ingress:
+    - {}
+---
+# The shared CNPG cluster: its instances, and the join/upgrade Jobs that carry the same label.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: postgres
+  namespace: postgres
+spec:
+  endpointSelector:
+    matchLabels:
+      cnpg.io/cluster: postgres
+  enableDefaultDeny:
+    ingress: false
+  ingress:
+    # Apps with a database here. Backup Jobs have no fixed pod label, so they are matched
+    # by ServiceAccount.
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: ai
+            app.kubernetes.io/name: litellm
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: ai
+            app.kubernetes.io/name: open-webui
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: freshrss
+            app.kubernetes.io/name: freshrss
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: gitea
+            app.kubernetes.io/name: gitea
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: gitea
+            k8s:io.cilium.k8s.policy.serviceaccount: gitea-backup
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: immich
+            app.kubernetes.io/name: immich
+            app.kubernetes.io/component: server
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: immich
+            k8s:io.cilium.k8s.policy.serviceaccount: immich-backup
+        # The server, the realm-import Job (it writes to the database itself), and the
+        # hand-made pod of "Keycloak break-glass" in design/runbook/recovery.md.
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: keycloak
+            app: keycloak
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: keycloak
+            app: keycloak-realm-import
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: keycloak
+            app: keycloak-breakglass
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: media
+            app.kubernetes.io/name: radarr
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: media
+            app.kubernetes.io/name: romm
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: media
+            app.kubernetes.io/name: sonarr
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: paperless
+            app.kubernetes.io/name: paperless
+            app.kubernetes.io/component: app
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: paperless
+            k8s:io.cilium.k8s.policy.serviceaccount: paperless-backup
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: reactive-resume
+            app.kubernetes.io/name: reactive-resume
+      toPorts:
+        - ports:
+            - port: "5432"
+              protocol: TCP
+    # Jobs in this namespace.
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: postgres
+            k8s:io.cilium.k8s.policy.serviceaccount: postgres-backup
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: postgres
+            app.kubernetes.io/name: sso-audit
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: postgres
+            batch.kubernetes.io/job-name: immich-db-extensions
+      toPorts:
+        - ports:
+            - port: "5432"
+              protocol: TCP
+    # The other instances and the replica-join Job: replication (5432), and the primary's
+    # isolation check against its peers (8000).
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: postgres
+            cnpg.io/cluster: postgres
+      toPorts:
+        - ports:
+            - port: "5432"
+              protocol: TCP
+            - port: "8000"
+              protocol: TCP
+    # CNPG operator: instance status and control. Blocked, it loses sight of the cluster.
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: cnpg-system
+            app.kubernetes.io/name: cloudnative-pg
+      toPorts:
+        - ports:
+            - port: "8000"
+              protocol: TCP
+    # Metrics. Nothing scrapes 9187 yet; this keeps a future VMPodScrape from timing out.
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: monitoring
+            app.kubernetes.io/name: vmagent
+      toPorts:
+        - ports:
+            - port: "9187"
+              protocol: TCP
+    # kubelet startup, liveness and readiness probes.
+    - fromEntities:
+        - host
+      toPorts:
+        - ports:
+            - port: "8000"
+              protocol: TCP

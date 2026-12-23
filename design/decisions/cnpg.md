@@ -43,7 +43,25 @@ with its own `imageCatalogRef.major`: move it in a separate PR, by the same proc
 with no dumps to take, and drop the old catalog entry only after both clusters report
 the new major in `status.pgDataImageInfo`.
 
+**Network policy** (`cluster/app/networkpolicy.yml`): an ingress allowlist for the
+`postgres` namespace, in an **audit stage**: nothing is dropped yet, and egress is not
+restricted. Both policies set `enableDefaultDeny.ingress: false`, so Cilium adds a catch-all
+allow below the named rules. Hubble still reports which rule let each new connection in, so
+one with no policy name is a client the allowlist misses.
+
+Cilium's own audit mode (`verdict=AUDIT`) is not used. It is either agent-wide
+(`policyAuditMode`), which would also stop enforcing the `openbao`, `gitea-runner` and
+`restore-drill` policies, or set per endpoint with `cilium-dbg`, which is lost when the
+agent restarts and would then start dropping.
+
 ## Rules
+
+- **A new client of the shared cluster needs a rule in `networkpolicy.yml`** — today a
+  missing one only shows up in the query under Verify; once enforced it is a connection
+  timeout. Match a Job by ServiceAccount or by a pod label you set: its `job-name` label
+  changes every run.
+- **Remove `enableDefaultDeny` from both policies in one commit when enforcing** — default
+  deny applies as soon as any policy selecting the pod asks for it.
 
 - **Leave `enableSuperuserAccess: true` on the shared cluster** — the backup CronJob
   dumps every database as `postgres`, and the immich extension job needs superuser to
@@ -97,4 +115,16 @@ the new major in `status.pgDataImageInfo`.
 mise exec -- kubectl get cluster postgres -n postgres
 mise exec -- kubectl get cluster postgres -n postgres -o jsonpath='{.status.managedRolesStatus}'
 mise exec -- kubectl get cluster postgres -n postgres -o jsonpath='{.status.image}'
+```
+
+Clients the network policy misses (audit stage). Hubble keeps only a few minutes of flows and
+reports only new connections, so leave the last command running:
+
+```bash
+mise exec -- kubectl -n kube-system port-forward svc/hubble-relay 4245:80 &
+mise exec cilium-hubble@latest -- hubble observe --server localhost:4245 --follow \
+  --type policy-verdict --traffic-direction ingress --to-namespace postgres -o jsonpb \
+  | jq -r --unbuffered '.flow | select(any(.ingress_allowed_by[]?; .name) | not)
+      | [.time, .verdict, .source.namespace, .source.pod_name, (.source.labels // [] | join(",")),
+         .destination.pod_name, .l4.TCP.destination_port] | @tsv'
 ```

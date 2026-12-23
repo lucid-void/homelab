@@ -19,6 +19,10 @@ spec:
       backoffLimit: 0
       ttlSecondsAfterFinished: 86400
       template:
+        metadata:
+          labels:
+            # ../../cluster/app/networkpolicy.yml matches this label.
+            app.kubernetes.io/name: sso-audit
         spec:
           restartPolicy: Never
           automountServiceAccountToken: false

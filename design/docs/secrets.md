@@ -233,7 +233,7 @@ These are the **single source of truth** for database passwords. They are not Se
 A CNPG `Database` CR alone is **not enough** — its `owner` role must exist first, and
 the role only exists if it's declared in the cluster's `managed.roles`. Miss this and the
 app crashloops with `password authentication failed` / the Database reports
-`role "<app>" does not exist`. All four steps are required:
+`role "<app>" does not exist`. All five steps are required:
 
 1. **Managed role** — add an entry to `managed.roles` in
    `kubernetes/apps/postgres/cluster/app/cluster.yml` (`name`, `login: true`,
@@ -243,6 +243,8 @@ app crashloops with `password authentication failed` / the Database reports
 3. **Database CR** — a `Database` resource (`owner: <app>`) in the app's `database/app/`.
 4. **Backup** — add `<app>` to `kubernetes/apps/postgres/backup/app/databases.yml`
    (unless the app has its own quiesced backup CronJob).
+5. **Network policy** — add the app's pods, and its own backup Job if it has one, to
+   `kubernetes/apps/postgres/cluster/app/networkpolicy.yml`.
 
 ### Cross-Namespace Access via Reflector
 
