@@ -96,9 +96,8 @@ config:
             icon: immich.png
     - AI:
         # LiteLLM's own UI is at /ui and needs the master key, not SSO. Linked
-        # because it is where virtual keys, budgets and spend live -- the local
-        # models are served by llama-swap, which is ClusterIP-only and has
-        # no tile.
+        # because it is where virtual keys, budgets and spend live, and
+        # where models are added.
         - LiteLLM:
             href: https://llm.${CLUSTER_DOMAIN}/ui
             description: LLM gateway — keys & spend

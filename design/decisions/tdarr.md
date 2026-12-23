@@ -11,9 +11,9 @@ the flow, the test encode and the pilot are runtime work still to do (Gitea issu
   node port 8266 cluster-internal, config on a `tdarr-config` `nfs-client` PVC. No Keycloak
   gate — Tdarr has no OIDC, so reachability is the Gateway only.
 - **One node** pinned to **llm-1** (tolerates `workload=llm`), CPU x265 only, `startPaused: false`
-  (the queue resumes by itself after a restart), one CPU encode worker, CPU request `500m` and limit `6`. llm-1 requests 6 of
-  its 8 CPUs already (llama-swap 4, Clef 2), so the low request lets them win contention. The
-  node was chosen because llm-1 averaged 1.2% CPU (p95 3.7%, peak 9%) over 7 days.
+  (the queue resumes by itself after a restart), one CPU encode worker, CPU request `500m` and limit `6`. Clef
+  requests 2 CPUs there, so the low request lets it win contention. The node was chosen
+  because llm-1 averaged 1.2% CPU (p95 3.7%, peak 9%) over 7 days.
 - **Mounts:** server and node both mount `media-nfs` read-write, like sonarr/radarr. The encode
   cache, `/app/configs` and `/app/logs` on the node are `emptyDir`s.
 - **`tdarr-swap.sh`** (ConfigMap `tdarr-scripts`, mounted at `/scripts` on the node) verifies an
@@ -67,7 +67,7 @@ throwaway library: 365 MB -> 63 MB and 273 MB -> 95 MB, originals parked in the 
 - **Never put the trash inside `Series/`, `Series_done/` or `Movies/`.** It sits at the share
   root so Plex, Jellyfin and Tdarr never index it. Keep it on the same share and NFS mount,
   or the swap stops being an atomic rename (the script refuses a cross-filesystem swap).
-- **Never raise the node's CPU limit above 6.** llama.cpp and Clef run on the same 8 vCPU.
+- **Never raise the node's CPU limit above 6.** Clef runs on the same 8 vCPU.
 - **Set `startPaused` back to `true` before changing the policy** (flow, CRF, filters), and test
   the change on a throwaway library first. With `false` (the full run, since the pilot passed) the
   queue resumes by itself after a clean UPS shutdown and reboot; an encode in flight restarts from

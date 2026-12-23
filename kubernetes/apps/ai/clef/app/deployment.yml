@@ -6,9 +6,8 @@ metadata:
   namespace: ai
   annotations:
     reloader.stakater.com/auto: "true"
-    # Root so the files on the openebs-hostpath volume (created root-owned) are writable,
-    # the same reason llama-swap and model-fetch run as root.
-    ignore-check.kube-linter.io/run-as-non-root: "hostpath volume is root-owned; same as llama-swap"
+    # Root so the files on the openebs-hostpath volume (created root-owned) are writable.
+    ignore-check.kube-linter.io/run-as-non-root: "hostpath volume is root-owned"
 spec:
   replicas: 1
   strategy:
@@ -21,7 +20,7 @@ spec:
       labels:
         app.kubernetes.io/name: clef
     spec:
-      priorityClassName: clef-low   # kubelet evicts Clef before llama-swap under node memory pressure
+      priorityClassName: clef-low   # kubelet evicts Clef first under node memory pressure
       nodeSelector:
         kubernetes.io/hostname: llm-1
       tolerations:

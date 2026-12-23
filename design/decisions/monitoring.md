@@ -204,8 +204,8 @@ whichever is reached first; the cap drops whole days, oldest first. Data is on a
     route it. The discovery document is also what every OIDC app fetches, so a `200`
     means SSO works, not merely that the pod answers.
   - **LiteLLM** is checked at `/health/liveliness` (`/health` needs the master key).
-    That proves only the proxy process — it never reaches llama-swap, so a dead model
-    backend still shows green. The `ai-monitoring` VMRules cover that side.
+    That proves only the proxy process — it never reaches a model backend, so a
+    dead one still shows green. Nothing else watches the external backends.
   - **Obsidian LiveSync and FreshRSS assert `401`, not `200`.** For LiveSync a `200`
     would mean CouchDB's `require_valid_user` had come off, i.e. the probe going green
     *is* the incident.

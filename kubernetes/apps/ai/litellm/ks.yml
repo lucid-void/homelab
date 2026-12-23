@@ -11,7 +11,6 @@ spec:
       app.kubernetes.io/name: *app
   dependsOn:
     - name: ai-database
-    - name: llama-swap
     - name: shared-gateway
     - name: sealed-secrets
     - name: keycloak-clients

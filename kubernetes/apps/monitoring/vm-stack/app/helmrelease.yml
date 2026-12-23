@@ -402,14 +402,12 @@ spec:
         KubeMemoryOvercommit:
           spec:
             # Upstream asks "if the largest node dies, do all pod requests still
-            # fit?" — it subtracts llm-1's 68.2Gi of capacity while leaving
-            # llama-swap's 60Gi request in the numerator. llama-swap can never
-            # use cp capacity: it is pinned by nodeSelector to llm-1, tolerates
-            # workload=llm:NoSchedule, and its model PVC is node-local RWO
-            # openebs-hostpath on llm-1. If llm-1 dies that pod stays Pending by
-            # design, so counting its request against the cp nodes is nonsense —
-            # the alert fired continuously 2026-09-01..09-13, went quiet only
-            # because the stack was scaled to 0, and returned on scale-up.
+            # fit?" — it subtracts llm-1's 68.2Gi of capacity while leaving the
+            # requests of the pods pinned there (Clef, the Tdarr node) in the
+            # numerator. Those tolerate workload=llm:NoSchedule and are pinned by
+            # nodeSelector, so if llm-1 dies they stay Pending by design and never
+            # use cp capacity. Counting them made the alert fire continuously
+            # 2026-09-01..09-13.
             #
             # Excluding llm-1 from BOTH sides asks the question that actually
             # matters: can cp-1/2/3 absorb the loss of one cp node? Measured
@@ -422,8 +420,7 @@ spec:
             # (including its phase=~"Pending|Running" filter, worth 0.7Gi of
             # completed Job pods) because that rule aggregates away `node` and
             # so cannot be filtered. Keep the two in sync if the chart changes.
-            # Revisit if llm-1 ever gains a peer that llama-swap could fail over
-            # to, or if any other workload is pinned to a single large node.
+            # Revisit if llm-1 ever gains a peer its pods could fail over to, or if any other workload is pinned to a single large node.
             expr: >-
               (((sum(max(kube_pod_container_resource_requests{resource="memory",job="kube-state-metrics",node!="llm-1"})
               by(namespace,pod,container,cluster) * on(namespace,pod,cluster)

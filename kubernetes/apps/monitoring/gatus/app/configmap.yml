@@ -294,8 +294,7 @@ data:
 
       # /health needs the master key; /health/liveliness is the unauthenticated
       # one. It only proves the LiteLLM process is up -- it does NOT reach
-      # llama-swap, so a dead model backend still shows green here. The
-      # ai-monitoring VMRules cover that side.
+      # the model backends, so a dead one still shows green here.
       - name: LiteLLM
         group: apps
         url: https://llm.${CLUSTER_DOMAIN}/health/liveliness

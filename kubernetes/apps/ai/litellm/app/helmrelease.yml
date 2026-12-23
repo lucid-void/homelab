@@ -27,9 +27,9 @@ spec:
       app:
         replicas: 1
         annotations:
-          # Controller metadata, not pod.annotations — see the llama-swap
-          # HelmRelease for why that distinction is load-bearing. Restarts on
-          # config or credential rotation.
+          # On the CONTROLLER's metadata, not pod.annotations: Reloader reads the
+          # Deployment object, and under spec.template this is a silent no-op.
+          # Restarts on config or credential rotation.
           reloader.stakater.com/auto: "true"
         containers:
           app:
@@ -100,8 +100,8 @@ spec:
                     key: LITELLM_SALT_KEY
               # Lets the admin UI add models. Those models and their provider keys
               # live only in Postgres, the keys encrypted with LITELLM_SALT_KEY, so
-              # rotating that key makes them unreadable. Models in
-              # config-configmap.yml stay Git-managed and load next to them.
+              # rotating that key makes them unreadable. They are the only models:
+              # model_list in config-configmap.yml is empty.
               # Quoted: unquoted it would be a YAML boolean, not a string.
               STORE_MODEL_IN_DB: "True"
             probes:
@@ -140,7 +140,7 @@ spec:
         controller: app
         # No monitoring.${CLUSTER_DOMAIN}/scrape label: LiteLLM's /metrics is 404 on
         # this version (enterprise-gated), so there is no scrape to select it.
-        # See kubernetes/apps/monitoring/ai-monitoring/app/vmservicescrape.yml.
+        # See design/decisions/llm.md.
         ports:
           http:
             port: 4000

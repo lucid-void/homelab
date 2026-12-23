@@ -66,7 +66,7 @@ spec:
           reloader.stakater.com/auto: "true"
         pod:
           # llm-1 is tainted workload=llm. Same pin and toleration as
-          # kubernetes/apps/ai/llama-swap/app/helmrelease.yml.
+          # kubernetes/apps/ai/clef/app/deployment.yml.
           nodeSelector:
             kubernetes.io/hostname: llm-1
           tolerations:
@@ -121,7 +121,7 @@ spec:
                 cpu: 500m
               limits:
                 memory: 4Gi
-                # Capped at 6 of llm-1's 8 vCPU so llama.cpp and Clef keep headroom.
+                # Capped at 6 of llm-1's 8 vCPU so Clef keeps headroom.
                 cpu: "6"
 
     service:

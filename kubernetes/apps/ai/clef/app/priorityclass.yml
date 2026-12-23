@@ -6,4 +6,4 @@ metadata:
 value: -100
 preemptionPolicy: Never
 globalDefault: false
-description: Clef is evicted before llama-swap under memory pressure; its callers fail open.
+description: Clef is evicted first under node memory pressure; its callers fail open.

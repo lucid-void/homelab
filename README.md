@@ -75,8 +75,7 @@ UniFi network (UDM SE + USW Pro HD 24 PoE, VLANs 2/10/20), the Proxmox host runn
 - **Degoog** — `degoog.<domain>`, self-hosted search engine aggregator
 
 ### AI / LLM
-- **llama-swap** — Qwen3.6-35B-A3B Q8_0 on dedicated tainted `llm-1`, ClusterIP `llama-swap:8080`
-- **LiteLLM** — `llm.<domain>`, router with per-client virtual keys; model names `local-smart`, `local-fast`
+- **LiteLLM** — `llm.<domain>`, router with per-client virtual keys; models are external, added in its admin UI
 
 ### VPN
 - **Netbird** — primary VPN, runs as Talos extension on every node (`wt0` interface)

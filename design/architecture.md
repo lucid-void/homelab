@@ -15,7 +15,7 @@ cluster. Deep dives live in `design/docs/`; per-service gotchas live in
 | cp-1 | 172.16.20.11 | Control plane + workloads | 8 vCPU, 30 GB RAM, 100 GB disk |
 | cp-2 | 172.16.20.12 | Control plane + workloads | 8 vCPU, 30 GB RAM, 100 GB disk |
 | cp-3 | 172.16.20.13 | Control plane + workloads | 8 vCPU, 30 GB RAM, 100 GB disk |
-| llm-1 | 172.16.20.14 | Worker — LLM inference only | 8 vCPU, 70 GB RAM, 250 GB disk |
+| llm-1 | 172.16.20.14 | Worker — Clef and the Tdarr node | 8 vCPU, 70 GB RAM, 250 GB disk |
 | API VIP | 172.16.20.10 | Kubernetes API server endpoint | Floats via leader election |
 | Gateway VIP | 172.16.20.50 | Ingress for all HTTP/HTTPS | Cilium L2 announcement |
 
@@ -29,8 +29,9 @@ not Talos' default `512Mi`, which it outgrew roughly tenfold and was first to be
 evicted under memory pressure. It has no memory limit, so a growing watch cache is
 never OOMKilled. Size it from its 30-day working-set peak.
 
-`llm-1` is the one worker: a non-etcd node dedicated to LLM inference, tainted
-`workload=llm:NoSchedule` and labelled `workload=llm`. It exists because a large
+`llm-1` is the one worker: a non-etcd node, tainted
+`workload=llm:NoSchedule` and labelled `workload=llm`. It runs Clef and the Tdarr
+node. It exists because a large
 mmap'd model on an etcd member evicts etcd's page cache, and etcd is
 fsync-latency-sensitive, so the memory pressure causes leader-election churn — see
 `design/decisions/llm.md`.
@@ -64,7 +65,7 @@ Declared in `talconfig.yaml` under each node's
 
 | Topic | Decision |
 |---|---|
-| Compute platform | Talos Linux k8s cluster, FluxCD GitOps. 3 control planes `cp-1/2/3` (`.11`–`.13`, schedulable), API VIP `.10`, Gateway VIP `.50`. One worker, `llm-1` (`.14`), tainted for LLM inference only. |
+| Compute platform | Talos Linux k8s cluster, FluxCD GitOps. 3 control planes `cp-1/2/3` (`.11`–`.13`, schedulable), API VIP `.10`, Gateway VIP `.50`. One worker, `llm-1` (`.14`), tainted, runs Clef and the Tdarr node. |
 | Internet exposure | Cloudflare DNS used only for valid TLS certs (DNS-01); all A records → internal IPs; no port forwarding on UDM SE; remote access requires Netbird VPN. No Cloudflare proxy. |
 | Netbird / ZeroTier | Netbird = primary remote-access VPN, runs as a Talos extension on every node (`wt0`, isolated from k8s networking). ZeroTier = gaming with friends only, on a separate VM outside the cluster (plain compose). |
 | LAN DNS | Two Blocky resolvers, cluster (`.53`) and NUT Pi (`.7`), from one config in git; DHCP hands out both. `*.<domain>` answers locally with no internet. Nodes use the Pi, then the UDM, never `.53`. See `design/decisions/dns.md`. |
@@ -83,7 +84,7 @@ Declared in `talconfig.yaml` under each node's
 | Topic | Decision | Rationale |
 |---|---|---|
 | OS | Talos Linux | Immutable, API-only, fully reproducible from config; no SSH attack surface |
-| Control plane count | 3, all schedulable | etcd quorum survives 1-node loss; general workloads need no worker VMs — the one worker, `llm-1`, is tainted and exists only to keep LLM inference off etcd members |
+| Control plane count | 3, all schedulable | etcd quorum survives 1-node loss; general workloads need no worker VMs — the one worker, `llm-1`, is tainted and exists to keep model inference off etcd members |
 | CNI | Cilium | eBPF dataplane, replaces kube-proxy, built-in Gateway API, Hubble observability |
 | Routing mode | Native, auto direct node routes | All nodes share one L2 /24, so no encapsulation is needed; drops the VXLAN layer under WireGuard (issue #207) |
 | Ingress | Cilium Gateway API (not Traefik) | Cilium already required for CNI; single component to manage; Gateway API is the k8s standard |
