@@ -207,6 +207,8 @@ unknown key makes osv-scanner exit 127, which fails the scan step.
   fix. If it was the last one, keep the file: the workflow needs it, and a file with
   only comments is valid.
 
+### Output and scripts
+
 Both scanners run on each image: **grype** (Anchore) and **osv-scanner** (Google).
 Results are posted as a single PR comment with before/after/delta tables and
 collapsible introduced/fixed CVE lists. Raw scanner output (grype JSON, osv-scanner
