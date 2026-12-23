@@ -28,6 +28,7 @@ no Gotify message when they fail; `KubeJobFailed` reports those.
 | 05:30 | open-webui-backup | scale to 0 |
 | 06:00 | freshrss-backup | none — the database is in Postgres |
 | 06:15 | telegram-bot-backup | none — small JSON state files |
+| 06:30 | reactive-resume-backup | none — uploads only, the database is in Postgres |
 | 07:00 | minecraft-backup | quiesced |
 
 Scale-down jobs go to 0 replicas and come back via `trap cleanup EXIT`.
@@ -75,9 +76,9 @@ Gatus, Grafana and Degoog. Every PVC without a backup job carries its reason in
 `kubernetes/apps/monitoring/coverage-audit/app/exemptions.json`, and `coverage-audit`
 reports any PVC that has neither (`design/decisions/monitoring.md`).
 
-`media-config-backup`, `open-webui-backup`, `freshrss-backup` and `telegram-bot-backup`
-share one generic script (each job's `script-configmap.yml` holds the same text), driven
-by `BACKUP_NAME`, `NAMESPACE` and `SCALE_DOWN`.
+`media-config-backup`, `open-webui-backup`, `freshrss-backup`, `telegram-bot-backup` and
+`reactive-resume-backup` share one generic script (each job's `script-configmap.yml` holds
+the same text), driven by `BACKUP_NAME`, `NAMESPACE` and `SCALE_DOWN`.
 
 ### Restore drill
 
@@ -172,9 +173,9 @@ rebuild path, or an in-place restore into production.
   the image 2026-11-15. The drill's `fail_body` escapes with `jq -Rs` instead; the
   backup scripts still use the awk form.
 
-- **The four generic jobs share the `media` namespace's `restic-secret` and
+- **The five generic jobs share the `media` namespace's `restic-secret` and
   `rclone-secret`** — as does `openbao-backup`. Reflector mirrors both into `ai`, `freshrss`,
-  `monitoring` and `openbao` from
+  `monitoring`, `openbao` and `reactive-resume` from
   annotations on the SealedSecret templates in `media/minecraft-backup/app/`. Their
   repos therefore use the same restic password as `minecraft-backup`. Adding a namespace
   means adding it to both annotation lists on both files; template metadata is not
@@ -198,6 +199,8 @@ rebuild path, or an in-place restore into production.
   no-op) and has been removed, but the job backed up that unused volume until
   2026-11-14. Snapshots in the Gitea repo older than that hold a database
   dump but no repositories.
+- **`reactive-resume-backup` runs as `1000:1000`, the app's own uid** — the app writes private
+  uploads with mode `0600`, which uid 65534 cannot read. An empty volume is a valid backup.
 - **`gitea-backup` runs as `1000:1000`, Gitea's own uid** — `/data/gitea` is mode `0700`,
   so as 65534 every snapshot lacked the config tree, including `app.ini` and the keys
   Gitea encrypts its secrets with, and restic exited 3 (first real run, 2026-11-15).

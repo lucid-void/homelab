@@ -107,7 +107,8 @@ Every service is reachable only on the internal network or via Netbird VPN.
 | gitea-backup | gitea | CronJob | — | — | Daily 05:00; Postgres dump + the `gitea-shared-storage` PVC (the one Gitea really uses); restic → rclone-filen |
 | FreshRSS | freshrss | HelmRelease | `rss.<domain>` | Keycloak OIDC (Apache mod_auth_openidc) | `nfs-client` PVC (config); CNPG Postgres |
 | freshrss-backup | freshrss | CronJob | — | — | Daily 06:00; `freshrss-data` PVC, no downtime; restic → rclone-filen |
-| Reactive Resume | reactive-resume | HelmRelease | `cv.<domain>` | Keycloak OIDC only (client `reactive-resume`, gate `user`); password login off | `reactive-resume-data` PVC (`nfs-client`, uploads; no backup yet, see Gitea issue #200); CNPG Postgres (`reactiveresume`) |
+| Reactive Resume | reactive-resume | HelmRelease | `cv.<domain>` | Keycloak OIDC only (client `reactive-resume`, gate `user`); password login off | `reactive-resume-data` PVC (`nfs-client`, uploads); CNPG Postgres (`reactiveresume`) |
+| reactive-resume-backup | reactive-resume | CronJob | — | — | Daily 06:30; `reactive-resume-data` PVC (uploads), no downtime; restic → rclone-filen |
 | Homebox | homebox | HelmRelease | `homebox.<domain>` | Built-in | `nfs-client` PVC (SQLite data dir) |
 | homebox-backup | homebox | CronJob | — | — | Daily 02:00; SQLite data dir; restic → rclone-filen |
 | CouchDB (Obsidian LiveSync) | obsidian | HelmRelease | `obsidian.<domain>` | **CouchDB HTTP Basic** (SealedSecret) — not on SSO | `couchdb-data` PVC (`openebs-hostpath`, RWO — shards + _users) |
