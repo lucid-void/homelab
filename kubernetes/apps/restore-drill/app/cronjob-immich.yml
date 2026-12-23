@@ -89,7 +89,7 @@ spec:
                 requests: {cpu: 100m, memory: 512Mi}
                 limits: {memory: 2Gi}
             - name: load-immich
-              image: ghcr.io/lucid-void/backup-tools:v1.2.0
+              image: ghcr.io/lucid-void/backup-tools:v1.3.0
               command: ["/bin/bash", "/scripts/load-immich.sh"]
               env:
                 # must equal the immich-server container's image tag below
@@ -169,7 +169,7 @@ spec:
                 limits: {memory: 4Gi}
           containers:
             - name: driver
-              image: ghcr.io/lucid-void/backup-tools:v1.2.0
+              image: ghcr.io/lucid-void/backup-tools:v1.3.0
               command: ["/bin/bash", "/scripts/drive-immich.sh"]
               env:
                 - name: HOME

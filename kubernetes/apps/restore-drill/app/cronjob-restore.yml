@@ -68,7 +68,7 @@ spec:
                 defaultMode: 0440
           containers:
             - name: restore
-              image: ghcr.io/lucid-void/backup-tools:v1.2.0
+              image: ghcr.io/lucid-void/backup-tools:v1.3.0
               command: ["/bin/bash", "/scripts/restore.sh"]
               env:
                 - name: RCLONE_CONFIG

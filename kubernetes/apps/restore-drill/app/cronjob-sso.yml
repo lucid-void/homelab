@@ -185,7 +185,7 @@ spec:
                 requests: {cpu: 100m, memory: 256Mi}
                 limits: {memory: 1Gi}
             - name: load-sso
-              image: ghcr.io/lucid-void/backup-tools:v1.2.0
+              image: ghcr.io/lucid-void/backup-tools:v1.3.0
               command: ["/bin/bash", "/scripts/load-sso.sh"]
               env:
                 # must equal the keycloak container's image tag below
@@ -306,7 +306,7 @@ spec:
                 limits: {memory: 2Gi}
           containers:
             - name: driver
-              image: ghcr.io/lucid-void/backup-tools:v1.2.0
+              image: ghcr.io/lucid-void/backup-tools:v1.3.0
               command: ["/bin/bash", "/scripts/drive-sso.sh"]
               env:
                 - name: HOME

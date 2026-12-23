@@ -52,7 +52,7 @@ spec:
                 defaultMode: 0755
           containers:
             - name: backup
-              image: ghcr.io/lucid-void/backup-tools:v1.2.0
+              image: ghcr.io/lucid-void/backup-tools:v1.3.0
               command: ["/bin/bash", "/scripts/backup.sh"]
               envFrom:
                 - secretRef:
