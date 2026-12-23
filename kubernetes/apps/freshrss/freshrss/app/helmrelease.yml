@@ -85,7 +85,9 @@ spec:
               OIDC_SCOPES: "openid email profile"
               OIDC_USERNAME_CLAIM: "preferred_username"
               OIDC_REMOTE_USER_CLAIM: "preferred_username"
-              OIDC_X_FORWARDED_HEADERS: "X-Forwarded-Host X-Forwarded-Port X-Forwarded-Proto"
+              # Only the header the Gateway sends: each one listed here but absent
+              # from a request logs a warning. Host and port come from `Host`.
+              OIDC_X_FORWARDED_HEADERS: "X-Forwarded-Proto"
             envFrom:
               - secretRef:
                   name: freshrss-oidc-secret
@@ -94,8 +96,10 @@ spec:
                 enabled: true
                 custom: true
                 spec:
+                  # Not `/`: that redirects to Keycloak, so every probe logged a
+                  # ProbeWarning. /api/ answers 200 without a login.
                   httpGet:
-                    path: /
+                    path: /api/
                     port: 80
                   initialDelaySeconds: 30
                   periodSeconds: 30

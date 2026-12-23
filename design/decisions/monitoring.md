@@ -73,6 +73,9 @@ whichever is reached first; the cap drops whole days, oldest first. Data is on a
   inside a line, so the whole pod is excluded and its log files are never opened. Add a
   new *arr app, or any other app found doing this, to the filter before it is deployed.
   Only these cases are known; other apps have not been checked.
+- **Trivy scan pods are excluded as noise** — `scan-vulnerabilityreport-*` in `security`
+  print their whole report (almost half of all log lines), and the operator stores it as
+  `VulnerabilityReport` objects. To debug a scan, read the pod with `kubectl logs`.
 - **Removing a pod from the filter also ships what it already logged** — vlagent has no
   read position for it, so it reads the container's current log file from the start.
 - **When VictoriaLogs or the NAS is down, each collector buffers on its node**, in

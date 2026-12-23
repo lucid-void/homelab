@@ -17,7 +17,11 @@ spec:
     # These apps print credentials, so their log files are never opened: Proton Mail
     # Bridge logs failed IMAP LOGINs with the password, the *arr apps log their Postgres
     # connection string at startup. Add any new *arr app here before deploying it.
-    excludeFilter: 'kubernetes.pod_name:~"^(protonmail-bridge|sonarr|radarr|prowlarr)-"'
+    # The last clause is noise, not secrets: Trivy scan pods print their whole report,
+    # which the operator reads from the pod and stores as VulnerabilityReport objects.
+    excludeFilter: >-
+      kubernetes.pod_name:~"^(protonmail-bridge|sonarr|radarr|prowlarr)-"
+      or (kubernetes.pod_namespace:=security kubernetes.pod_name:~"^scan-vulnerabilityreport-")
     # Not the default /var/log/containers on purpose. With the default the operator
     # mounts the node's whole /var/log and /var/lib, and /var/lib holds the kubelet's
     # copy of every Secret on the node.

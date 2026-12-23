@@ -48,6 +48,8 @@ spec:
               PLAYWRIGHT_DRIVER_URL: ws://localhost:3000
               DISABLE_VERSION_CHECK: "true"
               LLM_FEATURES_DISABLED: "true"
+              # The default is DEBUG.
+              LOGGER_LEVEL: WARNING
               # 0.71.2 refuses notifications to private addresses, and Gotify is
               # one. This only opens notifications: watches still may not fetch
               # from private addresses (ALLOW_IANA_RESTRICTED_ADDRESSES stays unset).

@@ -122,6 +122,8 @@ driver:
 # worse than the overrun. The helper sidecars are bounded and get limits.
 node:
   driver:
+    # info logs every routine kubelet call (capabilities, volume stats, probe).
+    logLevel: warn
     image:
       tag: v1.9.5
     resources:
@@ -184,6 +186,7 @@ controller:
   hostIPC: true
 
   driver:
+    logLevel: warn
     image:
       tag: v1.9.5
     resources:
