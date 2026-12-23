@@ -28,6 +28,9 @@ spec:
       # the image grants o+rwx on /home/suwayomi so arbitrary UIDs work.
       app:
         replicas: 1
+        annotations:
+          # Restart when the sealed login changes: it is read from the env.
+          reloader.stakater.com/auto: "true"
         pod:
           securityContext:
             runAsUser: 2202
@@ -43,7 +46,19 @@ spec:
               TZ: Europe/Brussels
               BIND_PORT: "4567"
               DOWNLOAD_AS_CBZ: "true"
-              AUTH_MODE: none
+              # The web UI's own login page. An empty username or password would mean
+              # admin/password, so both must come from the Secret.
+              AUTH_MODE: ui_login
+              AUTH_USERNAME:
+                valueFrom:
+                  secretKeyRef:
+                    name: suwayomi-auth
+                    key: AUTH_USERNAME
+              AUTH_PASSWORD:
+                valueFrom:
+                  secretKeyRef:
+                    name: suwayomi-auth
+                    key: AUTH_PASSWORD
               FLARESOLVERR_ENABLED: "true"
               FLARESOLVERR_URL: http://suwayomi-flaresolverr:8191
               # Seed the Keiyoushi extension repo (maintained Tachiyomi/Mihon extensions).

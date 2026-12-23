@@ -17,18 +17,32 @@ HelmRelease: controller `app` (`ghcr.io/suwayomi/suwayomi-server`, port `4567`,
 embedded H2 DB — no CNPG) + controller `flaresolverr`
 (`ghcr.io/flaresolverr/flaresolverr`, service `suwayomi-flaresolverr:8191`); services
 are `suwayomi-app`/`suwayomi-flaresolverr` (HTTPRoute → `suwayomi-app:4567`). Config via
-env: `BIND_PORT`, `DOWNLOAD_AS_CBZ=true`, `AUTH_MODE=none`,
+env: `BIND_PORT`, `DOWNLOAD_AS_CBZ=true`, `AUTH_MODE=ui_login`,
 `FLARESOLVERR_ENABLED`/`FLARESOLVERR_URL` — see `server-reference.conf` upstream. Runs
 as uid 2202/gid 2200 (the image `chmod 777`s `/home/suwayomi` so arbitrary UIDs work).
 Data dir `/home/suwayomi/.local/share/Tachidesk` is on the `suwayomi-config`
 nfs-client PVC; downloads are a nested mount — `media-nfs` subPath `Manga` mounted at
-`…/Tachidesk/downloads` so CBZs land on the Synology share for Kavita. No auth of its
-own (VPN-gated like the rest of the media stack). Suwayomi ships with no extension repos
-(legal reasons); `EXTENSION_REPOS` seeds the Keiyoushi repo
+`…/Tachidesk/downloads` so CBZs land on the Synology share for Kavita. Suwayomi ships
+with no extension repos (legal reasons); `EXTENSION_REPOS` seeds the Keiyoushi repo
 (`["https://github.com/keiyoushi/extensions/tree/repo"]`) so sources are installable —
 installing a source and adding a manga is runtime app-state, done in the web UI, not
 GitOps. For licensed English titles use a source like ComicK/Bato/WeebCentral
 (Keiyoushi), not MangaDex (licensed-empty). Degoog's Google engine also uses this FlareSolverr, so scaling Suwayomi to 0 breaks Google results in Degoog.
+
+**Suwayomi login.** `AUTH_MODE=ui_login`, with the admin's `AUTH_USERNAME` and
+`AUTH_PASSWORD` from the SealedSecret `suwayomi-auth`. The server copies both into its user
+table at every start, so change them there, not in the UI. OPDS readers send the same pair
+as basic auth. Nothing in the cluster calls Suwayomi's API: Kavita only reads the files.
+To set or change the login, run this from the repo root and commit the file:
+
+```bash
+bash -c '
+read -rp "Username: " u; read -rsp "Password: " p; echo >&2
+[[ $u =~ ^[A-Za-z0-9_-]+$ && $p =~ ^[A-Za-z0-9_-]{16,}$ ]] || { echo "letters, digits, _ and - only; password 16 or longer" >&2; exit 1; }
+printf "apiVersion: v1\nkind: Secret\nmetadata:\n  name: suwayomi-auth\n  namespace: media\nstringData:\n  AUTH_USERNAME: \"%s\"\n  AUTH_PASSWORD: \"%s\"\n" "$u" "$p"
+' | mise exec -- kubeseal --cert kubernetes/flux/pub-cert.pem --format yaml \
+  > kubernetes/apps/media/suwayomi/app/auth-sealed.yml
+```
 
 Kavita's first admin is created by an idempotent `kavita-bootstrap` Job
 (POST `/api/account/register`; first user auto-becomes admin; creds from
@@ -80,6 +94,9 @@ the POST.
 - **Always re-inject the real `OIDC_CLIENT_SECRET` when calling Kavita's
   `POST /api/settings`** — the preceding GET returns a masked secret, and posting that
   back verbatim breaks OIDC.
+- **Keep Suwayomi's username and password to letters, digits, `_` and `-`** — the image
+  writes them into `server.conf` with `sed`, so `/`, `&`, `\` or `"` breaks the start or
+  changes the password. An empty value means `admin` / `password`.
 
 ## Verify
 

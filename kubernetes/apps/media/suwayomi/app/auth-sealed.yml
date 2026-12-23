@@ -1,0 +1,18 @@
+---
+# PLACEHOLDER: replace this whole file with real kubeseal output before merging.
+# The command is in design/decisions/media-stack.md. The values below cannot be
+# decrypted, so no Secret is created and the new pod does not start.
+apiVersion: bitnami.com/v1alpha1
+kind: SealedSecret
+metadata:
+  name: suwayomi-auth
+  namespace: media
+spec:
+  encryptedData:
+    AUTH_USERNAME: PLACEHOLDER-REPLACE-WITH-KUBESEAL-OUTPUT
+    AUTH_PASSWORD: PLACEHOLDER-REPLACE-WITH-KUBESEAL-OUTPUT
+  template:
+    metadata:
+      name: suwayomi-auth
+      namespace: media
+    type: Opaque
