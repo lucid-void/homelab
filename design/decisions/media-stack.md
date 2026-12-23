@@ -11,6 +11,12 @@ linuxserver image — it uses `ghcr.io/seerr-team/seerr` with pod `securityConte
 (`runAsUser`/`runAsGroup`/`fsGroup`) instead of PUID/PGID env vars. Shared `media-nfs`
 RWX PVC for the Synology Media share; per-service `nfs-client` PVC for config.
 
+**Sonarr, Radarr and Prowlarr logins** are pinned by env: `<APP>__AUTH__METHOD=Forms` and
+`<APP>__AUTH__REQUIRED=Enabled`. The env values win over the UI fields. The single login
+user is created in the app (Settings -> General -> Security) and stored in its database, not
+in git. API keys are checked separately, so key clients need no login, and `/ping` (probes,
+Gatus) is anonymous.
+
 **Manga stack.** Suwayomi-Server (downloader) + Kavita (reader) in `media`, both
 `app-template`, writing/reading `media-nfs` subPath `Manga`. Single `app-template`
 HelmRelease: controller `app` (`ghcr.io/suwayomi/suwayomi-server`, port `4567`,
@@ -68,6 +74,13 @@ the POST.
 
 ## Rules
 
+- **Never drop the login method or the "required" setting from the *arr env** — with the
+  method at None or External, or with "disabled for local addresses", `/initialize.json`
+  hands the API key to anyone who can reach the Gateway. Required alone is not enough: it
+  has no effect while the method is None or External.
+- **Create the login user before pinning Forms on a new or rebuilt *arr app** — with no user
+  every login fails, and there is no first-run page to create one. Way back: remove the two
+  env lines, add the user in the UI, put the lines back.
 - **Do not deploy Tranga, Kaizoku or mangal** — Tranga was tried and removed: its
   4-connector set (WeebCentral/MangaDex/AsuraComic/Mangaworld) cannot reliably source
   licensed English titles (e.g. MangaDex is licensed-empty for some, WeebCentral's
