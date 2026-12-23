@@ -32,6 +32,9 @@ spec:
         # silently losing every watch added by the first. Also avoids two pods
         # contending for the RWO claim.
         strategy: Recreate
+        annotations:
+          # Restart when the sealed password changes: it is read from the env.
+          reloader.stakater.com/auto: "true"
         containers:
           app:
             image:
@@ -54,6 +57,15 @@ spec:
               # one. This only opens notifications: watches still may not fetch
               # from private addresses (ALLOW_IANA_RESTRICTED_ADDRESSES stays unset).
               ALLOW_NOTIFICATION_DESTINATION_IANA_PRIVATE: "true"
+              # The login password, as changedetection's own salted hash (not the
+              # password itself). While it is set, the UI can neither change nor
+              # remove the password. How to make one:
+              # design/decisions/changedetection.md
+              SALTED_PASS:
+                valueFrom:
+                  secretKeyRef:
+                    name: changedetection-password
+                    key: SALTED_PASS
               # Deliberately NOT setting USE_X_SETTINGS: that is for reverse
               # proxies that rewrite Host or add X-Forwarded-Prefix. The shared
               # Gateway passes the real Host and serves this at the domain root.

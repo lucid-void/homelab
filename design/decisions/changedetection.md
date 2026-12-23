@@ -30,8 +30,25 @@ App env: `BASE_URL`, `PORT`, `PLAYWRIGHT_DRIVER_URL`, `TZ`, `DISABLE_VERSION_CHE
 notifications to private addresses, Gotify included; watch fetches stay blocked). Browser env: `SCREEN_WIDTH`, `SCREEN_HEIGHT`, `SCREEN_DEPTH`,
 `MAX_CONCURRENT_CHROME_PROCESSES`.
 
-Authentication is changedetection's own password, set once in the UI and stored in the
-datastore. There is no OIDC and no SSO client.
+Authentication is changedetection's own password. `SALTED_PASS` holds its salted hash, from
+the SealedSecret `changedetection-password`; it wins over a password saved in the datastore,
+and the UI cannot change or remove it. The API (`x-api-key`), RSS (token in the URL) and MCP
+keep their own tokens and do not use the password. There is no OIDC and no SSO client.
+
+To set or change the password, run this from the repo root and commit the file. It asks for
+the password without showing it, and only the hash is sealed:
+
+```bash
+python3 -c '
+import base64, getpass, hashlib, os
+p = getpass.getpass("New password: ")
+assert p and p == getpass.getpass("Again: "), "empty, or the two differ"
+s = os.urandom(32)
+k = hashlib.pbkdf2_hmac("sha256", p.encode(), s, 100000)
+print("apiVersion: v1\nkind: Secret\nmetadata:\n  name: changedetection-password\n  namespace: changedetection\nstringData:\n  SALTED_PASS: " + base64.b64encode(s + k).decode())
+' | mise exec -- kubeseal --cert kubernetes/flux/pub-cert.pem --format yaml \
+  > kubernetes/apps/changedetection/changedetection/app/password-sealed.yml
+```
 
 Backups are the `changedetection-backup` CronJob at 01:30 — scale to 0, restic to
 `rclone:filen:backups/restic/changedetection`, scale back up via an `EXIT` trap. Its
@@ -84,7 +101,7 @@ Gotify token comes from `changedetection/gotify-secret`, provisioned by the
 - **Keep `BASE_URL` pointing at the public hostname** — it prefixes links inside
   notification bodies, so without it alerts arrive with unclickable relative paths.
 - **This service is VPN-gated, not behind SSO** — upstream has no OIDC support, so the
-  only authentication is the built-in password set in the UI, the same position as
+  only authentication is the built-in password, the same position as
   Obsidian LiveSync. Do not add a `KeycloakOIDCClient` for it expecting a login
   flow to appear.
 - **The backup scales the Deployment to 0 first** — not for SQLite reasons, but because the
