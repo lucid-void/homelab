@@ -109,9 +109,9 @@ queries are lost, and logging resumes on its own.
 
 - **No serve-stale.** A long internet outage still breaks external names once cached answers
   expire. `minTime: 5m` and prefetching cover short gaps only.
-- **`myriade.be` has no fallback.** `conditional` forwards it and its subdomains only to
-  `172.27.0.13`, so they fail on both resolvers when that server is down. The UDM, the nodes'
-  second resolver, does not have this rule and asks public DNS instead.
+- **`myriade.be` has no fallback.** `conditional` sends it to `172.27.0.13`, reachable only over
+  the VPN; the UDM has no such rule and asks public DNS. The VPN endpoint, `remote.myriade.be`, goes
+  to `9.9.9.9` and `8.8.8.8` instead (not `1.1.1.1`, on purpose), or a dropped VPN could not return.
 - **Query history has gaps.** Lookups made while the log database is down aren't recorded,
   including everything the Pi answers during a cluster outage.
 - **Only DNS is visible.** A device using its own DoH or a hardcoded resolver doesn't appear,
