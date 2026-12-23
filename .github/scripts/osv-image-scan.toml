@@ -12,3 +12,17 @@
 [[IgnoredVulns]]
 id = "DEBIAN-CVE-2019-1010022"
 reason = "Debian rates it unimportant and lists no fix; glibc upstream does not treat it as a security issue"
+
+# oauth2-proxy, two Criticals (CVSS 9.1) already fixed in the version we run (7.15.6),
+# approved by the owner on 2026-12-23. The binary reports its version as "(devel)", so
+# osv-scanner cannot tell and matches old advisories. Review both entries if the image
+# is ever moved below 7.15.2.
+# https://osv.dev/vulnerability/GO-2025-3833
+[[IgnoredVulns]]
+id = "GO-2025-3833"
+reason = "Fixed in oauth2-proxy 7.11.0; the binary reports (devel), so osv-scanner cannot tell. Review if the image moves below 7.15.2"
+
+# https://osv.dev/vulnerability/GO-2026-5147
+[[IgnoredVulns]]
+id = "GO-2026-5147"
+reason = "Fixed in oauth2-proxy 7.15.2; the binary reports (devel), so osv-scanner cannot tell. Review if the image moves below 7.15.2"

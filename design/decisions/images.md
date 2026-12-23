@@ -157,15 +157,18 @@ config, applied to the new and the baseline scan. It holds approved exceptions o
 one exact advisory ID each, with the reason and links. A missing file, bad TOML or an
 unknown key makes osv-scanner exit 127, which fails the scan step.
 
-- Only exception: `DEBIAN-CVE-2019-1010022` (glibc, CVSS 9.8, so a Critical in every
+- `DEBIAN-CVE-2019-1010022` (glibc, CVSS 9.8, so a Critical in every
   Debian image that ships the package database). Debian rates it unimportant and lists
   no fix, and upstream does not treat it as a security issue, so no image bump clears it.
+- `GO-2025-3833` and `GO-2026-5147` (oauth2-proxy): both fixed before the version we run,
+  but the binary reports its version as `(devel)`, so osv-scanner cannot tell. Review both
+  if the image is ever moved below 7.15.2.
 - Use the ID osv-scanner prints: the bare `CVE-2019-1010022` matches nothing, and the
   log then says `has unused ignores`.
 - The ignored finding is absent from the PR comment; the raw `osv.gha` artifact has a
   `has been filtered out because` line for each one.
-- grype has no exception: it does not rate this CVE Critical or High.
-- To remove it, delete its `[[IgnoredVulns]]` block, for example once Debian ships a
+- grype has no exception: it does not rate these Critical or High.
+- To remove one, delete its `[[IgnoredVulns]]` block, for example once Debian ships a
   fix. If it was the last one, keep the file: the workflow needs it, and a file with
   only comments is valid.
 
