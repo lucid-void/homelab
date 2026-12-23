@@ -21,6 +21,10 @@ https://gitea.<domain>/lucid-void/homelab/issues?state=open&labels=8
 - No Synology telemetry (SNMP, node-exporter) and no share quotas: the Immich library and
   `/volume2/Media` grow uncapped, and the only coverage is the 85% `SynologyShareAlmostFull`
   alert. Owner decision 2026-12-23 (Gitea #210).
+- Every Obsidian LiveSync device shares one CouchDB admin login: a device cannot be
+  revoked alone, and any device can delete the database. Mitigated by LiveSync end-to-end
+  encryption (owner-confirmed; set client-side, so not verifiable from git), VPN-gated
+  access and the daily restic backup. Owner decision 2026-12-23 (Gitea #221).
 - 64 single-replica Deployments, 2 PDBs, and `postgres-primary` allows 0 disruptions —
   a Talos rolling upgrade blocks on it and takes most services down as it proceeds.
   Reasonable homelab trade-off; design/runbook/operations.md's upgrade section should state it
