@@ -10,10 +10,11 @@ Three subcommands:
     comment    -- all image pairs. Reads every meta.json and renders the
                   markdown posted to the PR.
 
-Gate: when a baseline exists, fail only if the NET Critical or High count
-increases. An upgrade that introduces some CVEs while fixing more is a net
-improvement and passes -- the introduced ones are still listed in the comment.
-With no baseline (a brand-new image) there is nothing to compare against, so an
+Gate: when a baseline exists, any Critical, High or unknown-severity finding the
+running image does not already have fails, even when the upgrade fixes more than it
+adds. "Already has" is decided per finding, never from totals: see `new_findings`.
+A baseline that exists but could not be scanned counts as empty, so every such
+finding is new. For a brand-new image there is nothing to compare against, so an
 absolute threshold applies instead: any Critical fails.
 
 The two scanners disagree on how severity is expressed and both are normalised
@@ -39,11 +40,16 @@ import json
 import os
 import re
 import sys
+from collections import Counter, defaultdict
 
 # Standard CVSS v3.1 qualitative severity ranges.
 CVSS_BANDS = [(9.0, "Critical"), (7.0, "High"), (4.0, "Medium"), (0.0, "Low")]
 
-GATING = ("Critical", "High")
+GATING = ("Critical", "High", "Unknown")
+
+# Package types installed by the distribution's package manager. Their file is only
+# the package database, so the package name alone says where the finding is.
+OS_PACKAGES = {"deb", "apk", "rpm", "alpm", "portage"}
 
 
 def band(score):
@@ -59,14 +65,16 @@ def band(score):
 class Finding:
     """One vulnerability occurrence, normalised across scanners."""
 
-    __slots__ = ("vid", "package", "version", "severity", "ecosystem")
+    __slots__ = ("vid", "ids", "package", "version", "severity", "ecosystem", "place")
 
-    def __init__(self, vid, package, version, severity, ecosystem):
+    def __init__(self, vid, package, version, severity, ecosystem, place=""):
         self.vid = vid
+        self.ids = [vid]  # every advisory ID on this row; osv-scanner groups some
         self.package = package
         self.version = version
         self.severity = severity
         self.ecosystem = ecosystem
+        self.place = place  # the file the package was found in
 
     def as_row(self):
         return [self.package, self.version, self.vid, self.severity, self.ecosystem]
@@ -90,13 +98,22 @@ def parse_grype(path):
     for match in data.get("matches") or []:
         vuln = match.get("vulnerability") or {}
         artifact = match.get("artifact") or {}
+        kind = artifact.get("type", "?")
+        locations = artifact.get("locations") or []
+        # Supporting evidence (a copyright file, say) is not where the package lives.
+        primary = [loc for loc in locations
+                   if (loc.get("annotations") or {}).get("evidence") == "primary"]
+        paths = sorted({loc.get("path", "?") for loc in primary or locations})
+        # grype's "Negligible" is a known severity: a low one, not an unknown one.
+        severity = (vuln.get("severity") or "Unknown").capitalize()
         findings.append(
             Finding(
                 vuln.get("id", "?"),
                 artifact.get("name", "?"),
                 artifact.get("version", "?"),
-                (vuln.get("severity") or "Unknown").capitalize(),
-                artifact.get("type", "?"),
+                "Low" if severity == "Negligible" else severity,
+                kind,
+                "" if kind in OS_PACKAGES else ", ".join(paths),
             )
         )
     return findings
@@ -173,13 +190,14 @@ def parse_osv(path):
                     except ValueError:
                         raise OsvFormatError(f"unexpected CVSS cell {cvss!r}") from None
                     ids = [vid] if vid else []
-                    current = Finding("?", package, version, band(score), source)
+                    current = Finding("?", package, version, band(score), source, source)
                     findings.append(current)
                 elif current is None:
                     raise OsvFormatError(f"continuation row before any package: {cells}")
                 elif vid:  # a multi-line FIXED VERSION cell leaves the ID blank
                     ids.append(vid)
                 current.vid = _preferred_id(ids)
+                current.ids = ids or ["?"]
     return findings
 
 
@@ -211,20 +229,83 @@ def counts(findings):
     return out
 
 
-def delta(old, new):
-    """Introduced / fixed detail rows, keyed on gating-severity vulnerability ID."""
-    old_ids = {f.vid for f in old if f.severity in GATING}
-    new_ids = {f.vid for f in new if f.severity in GATING}
+def _covers(old, new):
+    """The old finding is at least as severe as the new one, as far as anyone knows.
 
-    def rows(findings, ids):
-        seen, out = set(), []
-        for finding in findings:
-            if finding.severity in GATING and finding.vid in ids and finding.vid not in seen:
-                seen.add(finding.vid)
-                out.append(finding.as_row())
-        return sorted(out, key=lambda r: (r[3] != "Critical", r[2]))
+    An unknown severity only matches itself, or a Critical, which nothing exceeds.
+    """
+    return old.severity in (new.severity, "Critical")
 
-    return rows(new, new_ids - old_ids), rows(old, old_ids - new_ids)
+
+def _place(finding):
+    """The file, without version numbers, which change with every upgrade."""
+    path = finding.place
+    if len(finding.version) > 1:
+        path = path.replace(finding.version, "#")
+    return re.sub(r"\d+(\.\d+)+", "#", path)
+
+
+def _is_go_code(package):
+    return package == "stdlib" or package.startswith("golang.org/x/")
+
+
+def new_findings(old, new):
+    """Split the gating findings of `new`: (not in the old image, known Go copies).
+
+    A finding is already in the old image when the same advisory was there for the
+    same package in the same file, at least as severe. Each old finding accounts for
+    one new finding, so an extra copy is new. A row with several advisory IDs is only
+    known when the old image had every one of them.
+
+    One exception, returned separately: the Go standard library contains copies of
+    golang.org/x modules, and one GO- advisory covers both. The second match of that
+    advisory in the same binary is the flaw the running binary already has.
+    """
+    available, go_code = defaultdict(list), defaultdict(list)
+    for finding in old:
+        for vid in finding.ids:
+            available[vid, finding.package, _place(finding)].append(finding)
+            if vid.startswith("GO-") and _is_go_code(finding.package):
+                go_code[vid, _place(finding)].append(finding)
+
+    introduced, copies = [], []
+    gating = sorted((f for f in new if f.severity in GATING),
+                    key=lambda f: GATING.index(f.severity))
+    for finding in gating:
+        place = _place(finding)
+        matched = []
+        for vid in finding.ids:
+            candidates = available[vid, finding.package, place]
+            # Prefer an equal severity, so a Critical is left for another Critical.
+            match = min((o for o in candidates if _covers(o, finding)),
+                        key=lambda o: o.severity != finding.severity, default=None)
+            matched.append((candidates, match))
+        if all(match for _, match in matched):
+            for candidates, match in matched:
+                candidates.remove(match)
+        elif _is_go_code(finding.package) and all(
+            any(o.package != finding.package and _covers(o, finding)
+                for o in go_code[vid, place])
+            for vid in finding.ids
+        ):
+            copies.append(finding)
+        else:
+            introduced.append(finding)
+    return introduced, copies
+
+
+def rows(findings):
+    """Table rows, identical ones merged, worst first."""
+    seen = Counter(tuple(f.as_row()) for f in findings)
+    out = [[*row[:4], f"{row[4]} (x{n})" if n > 1 else row[4]] for row, n in seen.items()]
+    return sorted(out, key=lambda r: (GATING.index(r[3]), r[2], r[0], r[4]))
+
+
+def usable(path):
+    """The scan left a result: grype JSON with a match list, or an osv file."""
+    if path.endswith(".json"):
+        return isinstance((load(path) or {}).get("matches"), list)
+    return os.path.exists(path)
 
 
 def analyze(args):
@@ -238,22 +319,31 @@ def analyze(args):
         ("grype", parse_grype, "grype.json", "grype-old.json"),
         ("osv", parse_osv, "osv.gha", "osv-old.gha"),
     ):
-        new = parser(os.path.join(scan_dir, new_file))
-        old = parser(os.path.join(scan_dir, old_file)) if has_baseline else []
-        new_counts, old_counts = counts(new), counts(old)
-        introduced, fixed = delta(old, new) if has_baseline else ([], [])
+        new_path, old_path = (os.path.join(scan_dir, f) for f in (new_file, old_file))
+        if not usable(new_path):
+            print(f"{name}: no usable result for {args.new}")
+            return 1
+        baseline_ok = has_baseline and usable(old_path)
+        new = parser(new_path)
+        old = parser(old_path) if baseline_ok else []
 
+        introduced, copies, fixed = [], [], []
         if has_baseline:
-            regressed = any(new_counts[s] > old_counts[s] for s in GATING)
+            introduced, copies = new_findings(old, new)
+            regressed = bool(introduced)
+            remaining = {vid for f in new for vid in f.ids}
+            fixed = [f for f in old if f.severity in GATING and not remaining & set(f.ids)]
         else:
-            regressed = new_counts["Critical"] > 0
+            regressed = counts(new)["Critical"] > 0
         failed = failed or regressed
 
         tools[name] = {
-            "counts": new_counts,
-            "old_counts": old_counts,
-            "introduced": introduced,
-            "fixed": fixed,
+            "counts": counts(new),
+            "old_counts": counts(old),
+            "introduced": rows(introduced),
+            "copies": rows(copies),
+            "fixed": rows(fixed),
+            "baseline_failed": has_baseline and not baseline_ok,
             "regressed": regressed,
         }
 
@@ -275,8 +365,11 @@ def analyze(args):
             f"{name}: {tool['old_counts']['Critical']}C/{tool['old_counts']['High']}H "
             f"-> {tool['counts']['Critical']}C/{tool['counts']['High']}H "
             f"({len(tool['fixed'])} fixed, {len(tool['introduced'])} introduced)"
+            f"{'  BASELINE SCAN FAILED' if tool['baseline_failed'] else ''}"
             f"{'  REGRESSION' if tool['regressed'] else ''}"
         )
+        for row in tool["introduced"]:
+            print("  new: " + "  ".join(row))
 
     return 1 if failed else 0
 
@@ -312,41 +405,50 @@ def changelog_url(image):
 def delta_cell(before, after):
     diff = after - before
     if diff > 0:
-        return f"+{diff} ❌"
+        return f"+{diff}"
     if diff < 0:
         return f"{diff} ✅"
     return "0"
 
 
+MAX_ROWS = 50
+
+
 def render_table(out, rows, header):
     out.append(f"| {' | '.join(header)} |")
     out.append("|" + "|".join("---" for _ in header) + "|")
-    for pkg, ver, vid, sev, eco in rows:
+    for pkg, ver, vid, sev, eco in rows[:MAX_ROWS]:
         out.append(f"| `{pkg}` | {ver} | {vid} | **{sev}** | {eco} |")
+    if len(rows) > MAX_ROWS:
+        out.append(f"\n_{len(rows) - MAX_ROWS} more in the artifact's `meta.json`._")
+
+
+def render_section(out, summary, rows, columns):
+    out.append("<details>")
+    out.append(f"<summary>{summary}</summary>\n")
+    render_table(out, rows, columns)
+    out.append("\n</details>\n")
 
 
 def render_detail(out, tool, label, columns):
-    introduced, fixed = tool["introduced"], tool["fixed"]
-    if introduced:
-        icon = "❌" if tool["regressed"] else "⚠️"
-        out.append("<details>")
+    what = "Critical/High/unknown finding(s)"
+    if tool.get("baseline_failed"):
         out.append(
-            f"<summary>{label} — {icon} {len(introduced)} new Critical/High CVE(s) "
-            f"introduced</summary>\n"
+            f"**{label}: ⚠️ the running image could not be scanned**, so every finding "
+            "counts as new. Re-run the checks; if the old tag is gone, this cannot clear.\n"
         )
-        render_table(out, introduced, columns)
-        out.append("\n</details>\n")
+    if tool["introduced"]:
+        render_section(out, f"{label} — ❌ {len(tool['introduced'])} new {what}",
+                       tool["introduced"], columns)
     else:
-        out.append(f"**{label}:** no new Critical/High CVEs introduced. ✅\n")
-
-    if fixed:
-        out.append("<details>")
-        out.append(
-            f"<summary>{label} — ✅ {len(fixed)} Critical/High CVE(s) fixed by this "
-            f"upgrade</summary>\n"
-        )
-        render_table(out, fixed, [columns[0], "Was"] + columns[2:])
-        out.append("\n</details>\n")
+        out.append(f"**{label}:** no new {what}. ✅\n")
+    if tool.get("copies"):
+        render_section(
+            out, f"{label} — ℹ️ {len(tool['copies'])} known Go advisory(ies) matched again in "
+            "the same binary (not blocking)", tool["copies"], columns)
+    if tool["fixed"]:
+        render_section(out, f"{label} — ✅ {len(tool['fixed'])} {what} fixed by this upgrade",
+                       tool["fixed"], [columns[0], "Was"] + columns[2:])
 
 
 def comment(args):
@@ -446,8 +548,8 @@ def comment(args):
             out.append(f"### `{new}` — {badge} _(no baseline)_")
             out.append(f"<sub>{meta['file']}</sub>\n")
             out.append(
-                "_No prior version to compare against (new image, or the previous tag "
-                "could not be pulled). Absolute threshold applied (fail on Critical)._\n"
+                "_No prior version to compare against. Absolute threshold applied "
+                "(fail on Critical)._\n"
             )
             gc, oc = grype["counts"], osv["counts"]
             out.append("| Tool | Critical | High | Medium | Low |")

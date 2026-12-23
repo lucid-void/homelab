@@ -1,0 +1,117 @@
+# Exceptions for the image detection of the image-scan gate
+# (.gitea/workflows/image-scan.yml), read by extract-images.py and image_evidence.py.
+# Rules and how to add an entry: design/decisions/images.md, "Images the detector misses".
+
+# A chart that takes only a tag: `image` is what it really runs, and gets scanned.
+# {tag} is the tag in the manifest.
+
+[[tag_only]]
+file = "kubernetes/apps/democratic-csi/democratic-csi/app/helm-values.yml"
+image = "ghcr.io/democratic-csi/democratic-csi:{tag}"
+reason = "the chart supplies the repository"
+
+[[tag_only]]
+file = "kubernetes/apps/gitea/gitea/app/helmrelease.yml"
+image = "docker.gitea.com/gitea:{tag}-rootless"
+reason = "the chart supplies the repository and appends -rootless"
+
+# Nothing to scan in this file. One entry covers exactly `count` findings (default 1)
+# of one rule, so a new image in the same file still fails.
+
+[[allow]]
+file = "kubernetes/apps/flux-system/flux-operator/instance/fluxinstance.yml"
+rule = "registry"
+reason = "a registry prefix; flux-operator picks the controller images from distribution.version"
+
+[[allow]]
+file = "kubernetes/apps/kube-system/reloader/app/helmrelease.yml"
+rule = "tag"
+reason = "the chart ignores this values path and runs its default image, so scanning this tag would scan the wrong one"
+
+[[allow]]
+file = "kubernetes/apps/democratic-csi/democratic-csi/app/helmrelease.yml"
+rule = "no-image"
+reason = "its values, and the image, are in helm-values.yml beside it"
+
+# HelmReleases that name no image: the chart version decides it, and chart defaults
+# are not scanned (see images.md).
+
+[[allow]]
+file = "kubernetes/apps/cert-manager/cert-manager/app/helmrelease.yml"
+rule = "no-image"
+reason = "chart default image"
+
+[[allow]]
+file = "kubernetes/apps/cnpg-system/cnpg/app/helmrelease.yml"
+rule = "no-image"
+reason = "chart default image"
+
+[[allow]]
+file = "kubernetes/apps/external-secrets/external-secrets/app/helmrelease.yml"
+rule = "no-image"
+reason = "chart default image"
+
+[[allow]]
+file = "kubernetes/apps/flux-system/flux-operator/app/helmrelease.yml"
+rule = "no-image"
+reason = "chart default image"
+
+[[allow]]
+file = "kubernetes/apps/flux-system/flux-web/app/helmrelease.yml"
+rule = "no-image"
+reason = "chart default image"
+
+[[allow]]
+file = "kubernetes/apps/homepage/homepage/app/helmrelease.yml"
+rule = "no-image"
+reason = "chart default image"
+
+[[allow]]
+file = "kubernetes/apps/kube-system/cilium/app/helmrelease.yml"
+rule = "no-image"
+reason = "chart default image"
+
+[[allow]]
+file = "kubernetes/apps/kube-system/descheduler/app/helmrelease.yml"
+rule = "no-image"
+reason = "chart default image"
+
+[[allow]]
+file = "kubernetes/apps/kube-system/k8s-cleaner/app/helmrelease.yml"
+rule = "no-image"
+reason = "chart default image"
+
+[[allow]]
+file = "kubernetes/apps/kube-system/reflector/app/helmrelease.yml"
+rule = "no-image"
+reason = "chart default image"
+
+[[allow]]
+file = "kubernetes/apps/kube-system/sealed-secrets/app/helmrelease.yml"
+rule = "no-image"
+reason = "chart default image"
+
+[[allow]]
+file = "kubernetes/apps/kube-system/spegel/app/helmrelease.yml"
+rule = "no-image"
+reason = "chart default image"
+
+[[allow]]
+file = "kubernetes/apps/monitoring/vm-stack/app/helmrelease.yml"
+rule = "no-image"
+reason = "chart default image"
+
+[[allow]]
+file = "kubernetes/apps/network/external-dns/app/helmrelease.yml"
+rule = "no-image"
+reason = "chart default image"
+
+[[allow]]
+file = "kubernetes/apps/openebs/openebs/app/helmrelease.yml"
+rule = "no-image"
+reason = "chart default image"
+
+[[allow]]
+file = "kubernetes/apps/security/falco/app/helmrelease.yml"
+rule = "no-image"
+reason = "chart default image"

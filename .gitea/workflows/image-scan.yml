@@ -9,11 +9,13 @@ name: Image Security Scan
 # Renovate PRs hit this automatically; manual image bumps do too.
 #
 # Gate logic:
-#   - When a baseline exists (tag bump): fail only if the NET Critical or High count
-#     INCREASES. An upgrade that introduces some CVEs but fixes more (net improvement)
-#     always passes. Introduced/fixed detail is shown in the comment but does not gate.
-#   - When no baseline exists (brand-new image, or the old tag no longer pulls):
-#     fall back to an absolute threshold (any Critical fails).
+#   - Every sign of an image in a changed manifest must belong to an image that is
+#     scanned, or be allowed in .github/scripts/image-detect.toml.
+#   - When a baseline exists (tag bump): fail on any Critical, High or unknown-severity
+#     finding the running image does not already have. Compared per finding, never as
+#     totals. A baseline that cannot be scanned counts as empty, so all findings are new.
+#   - When no baseline exists (brand-new image): fall back to an absolute threshold
+#     (any Critical fails).
 #
 # Image detection and CVE analysis live in .github/scripts/ rather than inline in
 # this file -- the osv-scanner severity banding in particular is far too fiddly to
@@ -70,6 +72,15 @@ jobs:
 
           echo "Detected $COUNT image change(s):"
           echo "$MATRIX" | python3 -m json.tool
+
+      # Independent of the extraction above: an image it missed fails here instead
+      # of passing unscanned.
+      - name: Fail on images the detection missed
+        run: python3 .github/scripts/image_evidence.py --base "origin/${{ github.base_ref }}" --head HEAD
+
+      # The gate's own tests, including that its steps really exit non-zero.
+      - name: Test the gate scripts
+        run: python3 -m unittest discover -s .github/scripts
 
   # ── Job 2: scan each image pair (matrix, parallel) ─────────────────────────
   scan:
@@ -170,16 +181,16 @@ jobs:
           python3 .github/scripts/scan-report.py osv-check --file "scan-${SAFE}/osv.gha" --exit-code "$rc" \
             || { grep -v '^::' "scan-${SAFE}/osv.gha" | tail -n 20; echo "osv-scanner failed on $NEW_IMAGE"; exit 1; }
 
-      # ── Old image (best effort — a deleted upstream tag drops the baseline) ─
+      # ── Old image ──────────────────────────────────────────────────────────
+      # A failed scan leaves no result file. The analysis then treats every finding
+      # as new, since nothing shows the running image has it.
 
       - name: Scan baseline image
         if: matrix.old != ''
         run: |
           if ! grype "$OLD_IMAGE" -o json > "scan-${SAFE}/grype-old.json"; then
-            echo "::warning::Could not scan baseline $OLD_IMAGE — falling back to absolute threshold"
-            rm -f "scan-${SAFE}/grype-old.json" "scan-${SAFE}/osv-old.gha"
-            echo "OLD_IMAGE=" >> "$GITHUB_ENV"
-            exit 0
+            echo "::warning::grype could not scan baseline $OLD_IMAGE — all its findings count as new"
+            rm -f "scan-${SAFE}/grype-old.json"
           fi
           rc=255  # stays 255 if the pull fails
           if crane pull --platform linux/amd64 "$OLD_IMAGE" "$RUNNER_TEMP/old.tar"; then
@@ -189,9 +200,10 @@ jobs:
               --all-vulns > /dev/null 2> "scan-${SAFE}/osv-old.gha" || rc=$?
           fi
           rm -f "$RUNNER_TEMP/old.tar"
-          # As before with JSON: an unusable osv baseline counts as empty.
-          python3 .github/scripts/scan-report.py osv-check --file "scan-${SAFE}/osv-old.gha" --exit-code "$rc" \
-            || : > "scan-${SAFE}/osv-old.gha"
+          if ! python3 .github/scripts/scan-report.py osv-check --file "scan-${SAFE}/osv-old.gha" --exit-code "$rc"; then
+            echo "::warning::osv-scanner could not scan baseline $OLD_IMAGE — all its findings count as new"
+            rm -f "scan-${SAFE}/osv-old.gha"
+          fi
 
       # ── Analysis, artifact, gate ──────────────────────────────────────────
 
@@ -266,7 +278,7 @@ jobs:
           echo "scan:          $SCAN"
 
           if [ "$DETECT" != "success" ]; then
-            echo "detect-images did not succeed"
+            echo "Image detection failed — see the 'Detect changed images' job for the file and the fix"
             exit 1
           fi
           if [ "$SCAN" != "success" ] && [ "$SCAN" != "skipped" ]; then

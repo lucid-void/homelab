@@ -3,6 +3,8 @@ import contextlib
 import importlib.util
 import io
 import json
+import os
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -45,6 +47,16 @@ LOG = (
     "Starting filesystem walk for root: \n"
     "Filtered 1 non container relevant package/s from the scan.\n"
 )
+
+
+def grype(*rows):
+    """grype JSON for (id, severity, package, version, type, path) rows."""
+    return json.dumps({"matches": [{
+        "vulnerability": {"id": vid, "severity": severity},
+        "artifact": {"name": package, "version": version, "type": kind, "locations": [
+            {"path": path, "annotations": {"evidence": "primary"}},
+            {"path": "/usr/share/doc/copyright", "annotations": {"evidence": "supporting"}}]},
+    } for vid, severity, package, version, kind, path in rows]})
 
 
 def write(directory, name, text):
@@ -113,6 +125,8 @@ class AnalyzeTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             write(d, "osv-old.gha", GOBIN)
             write(d, "osv.gha", GOBIN + DPKG)
+            write(d, "grype.json", grype())
+            write(d, "grype-old.json", grype())
             args = argparse.Namespace(dir=d, new="img:2", old="img:1", file="f.yml")
             with contextlib.redirect_stdout(io.StringIO()):
                 self.assertEqual(scan_report.analyze(args), 1)
@@ -120,7 +134,166 @@ class AnalyzeTest(unittest.TestCase):
         self.assertTrue(osv["regressed"])
         self.assertEqual(osv["counts"]["Critical"], 1)
         self.assertEqual([r[2] for r in osv["introduced"]],
-                         ["UBUNTU-CVE-2026-148636", "USN-9730-1"])
+                         ["UBUNTU-CVE-2026-148636", "USN-9730-1", "UBUNTU-CVE-2026-146838"])
+
+
+PEBBLE = "/usr/bin/pebble"
+STDLIB = ("GO-2026-7051", "High", "stdlib", "go1.27.3", "go-module", PEBBLE)
+STDLIB_NEW = ("GO-2026-7051", "High", "stdlib", "go1.27.4", "go-module", PEBBLE)
+XNET = ("GO-2026-7051", "High", "golang.org/x/net", "v0.62.0", "go-module", PEBBLE)
+
+
+def osv_perl(*rows):
+    return annotation("../../../var/lib/dpkg/status", [f"| {r} | |" for r in rows])
+
+
+def gate(new, old=(), osv_new="", osv_old="", baseline="img:1", skip=()):
+    """Run the gate on fixture findings; returns (exit code, meta or None)."""
+    with tempfile.TemporaryDirectory() as d:
+        for name, text in {"grype.json": grype(*new), "grype-old.json": grype(*old),
+                           "osv.gha": osv_new, "osv-old.gha": osv_old}.items():
+            if name not in skip:
+                write(d, name, text)
+        args = argparse.Namespace(dir=d, new="img:2", old=baseline, file="f.yml")
+        with contextlib.redirect_stdout(io.StringIO()):
+            rc = scan_report.analyze(args)
+        meta = Path(d) / "meta.json"
+        return rc, json.loads(meta.read_text())["tools"] if meta.exists() else None
+
+
+class KnownFindingsTest(unittest.TestCase):
+    """Findings the running image already has do not block."""
+
+    def test_pr_295_plex(self):
+        # Real rows. The new pebble also lists golang.org/x/net, so the advisory it
+        # had through stdlib matches twice; perl's USN-9884-1 was the second ID of a
+        # group whose first ID the upgrade fixes.
+        rc, tools = gate(
+            [STDLIB_NEW, XNET], [STDLIB],
+            osv_perl("perl | https://osv.dev/USN-9884-1 | 9.8 | 5.40.1-7ubuntu0.6"),
+            osv_perl("perl | https://osv.dev/USN-9806-1 | 9.8 | 5.40.1-7ubuntu0.5",
+                     " | https://osv.dev/USN-9884-1 | | "))
+        self.assertEqual(rc, 0)
+        self.assertEqual([r[0] for r in tools["grype"]["copies"]], ["golang.org/x/net"])
+        self.assertEqual(tools["osv"]["introduced"], [])
+
+    def test_unchanged_unknown_severity(self):
+        row = ("CVE-1", "Unknown", "curl", "8.1", "deb", "")
+        self.assertEqual(gate([row], [row])[0], 0)
+
+    def test_version_in_the_path(self):
+        old = ("CVE-1", "High", "foo", "1.2.3", "python", "/usr/lib/python3.13/foo-1.2.3.dist-info")
+        new = ("CVE-1", "High", "foo", "1.3.0", "python", "/usr/lib/python3.14/foo-1.3.0.dist-info")
+        self.assertEqual(gate([new], [old])[0], 0)
+
+    def test_new_medium_low_and_negligible(self):
+        self.assertEqual(gate([(f"CVE-{s}", s, "a", "1", "deb", "")
+                               for s in ("Medium", "Low", "Negligible")])[0], 0)
+
+
+class StillBlocksTest(unittest.TestCase):
+    def blocks(self, *args, **kwargs):
+        rc, tools = gate(*args, **kwargs)
+        self.assertEqual(rc, 1)
+        return tools
+
+    def test_new_advisory_even_when_more_are_fixed(self):
+        old = [(f"CVE-{n}", "Critical", "a", "1", "deb", "") for n in range(5)]
+        self.blocks([("CVE-9", "High", "a", "2", "deb", "")], old)
+
+    def test_known_advisory_in_another_package(self):
+        self.blocks([("CVE-1", "High", "passwd", "1", "deb", "")],
+                    [("CVE-1", "High", "login.defs", "1", "deb", "")])
+
+    def test_known_advisory_in_another_binary(self):
+        # the old binary is fixed, so the totals are equal
+        self.blocks([(*STDLIB_NEW[:5], "/usr/bin/other")], [STDLIB])
+
+    def test_go_copy_in_another_binary(self):
+        self.blocks([STDLIB_NEW, (*XNET[:5], "/usr/bin/other")], [STDLIB])
+
+    def test_go_module_that_is_no_stdlib_copy(self):
+        self.blocks([STDLIB_NEW, ("GO-2026-7051", "High", "example.com/x", "v1", "go-module", PEBBLE)],
+                    [STDLIB])
+
+    def test_second_copy_in_the_same_place(self):
+        self.blocks([STDLIB_NEW, STDLIB_NEW], [STDLIB])
+
+    def test_severity_rise(self):
+        for before, after in (("Medium", "High"), ("High", "Critical"), ("Unknown", "High"),
+                              ("Medium", "Unknown"), ("High", "Unknown")):
+            with self.subTest(before=before, after=after):
+                self.blocks([("CVE-1", after, "a", "2", "deb", "")],
+                            [("CVE-1", before, "a", "1", "deb", "")])
+
+    def test_new_unknown_severity(self):
+        self.blocks([("CVE-1", "Unknown", "a", "1", "deb", "")])
+        self.blocks([], osv_new=osv_perl("perl | https://osv.dev/USN-1 | | 1"))
+
+    def test_osv_group_with_one_new_id(self):
+        self.blocks([], osv_new=osv_perl("perl | https://osv.dev/USN-1 | 9.8 | 2",
+                                         " | https://osv.dev/USN-2 | | "),
+                    osv_old=osv_perl("perl | https://osv.dev/USN-1 | 9.8 | 1"))
+
+    def test_failed_baseline_scan(self):
+        tools = self.blocks([STDLIB_NEW], [STDLIB], skip=("grype-old.json",))
+        self.assertTrue(tools["grype"]["baseline_failed"])
+        row = osv_perl("perl | https://osv.dev/USN-1 | 7.0 | 1")
+        tools = self.blocks([], osv_new=row, osv_old=row, skip=("osv-old.gha",))
+        self.assertTrue(tools["osv"]["baseline_failed"])
+
+    def test_brand_new_image_with_a_critical(self):
+        self.blocks([("CVE-1", "Critical", "a", "1", "deb", "")], baseline="")
+
+    def test_missing_result_for_the_new_image(self):
+        for name in ("grype.json", "osv.gha"):
+            self.assertEqual(gate([], skip=(name,))[0], 1)
+
+
+def step_script(name):
+    """The `run: |` script of a workflow step, dedented."""
+    lines = (Path(__file__).parents[2] / ".gitea/workflows/image-scan.yml").read_text().split("\n")
+    at = lines.index(f"      - name: {name}")
+    at = next(i for i in range(at, len(lines)) if lines[i] == "        run: |") + 1
+    end = next((i for i in range(at, len(lines))
+                if lines[i].strip() and not lines[i].startswith(" " * 10)), len(lines))
+    return "\n".join(line[10:] for line in lines[at:end])
+
+
+class WorkflowExitCodeTest(unittest.TestCase):
+    """The steps as written, in the runner's shell (`bash -e`, no pipefail)."""
+
+    def run_step(self, script, **env):
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / "scan-x").mkdir()
+            (Path(d) / ".github").symlink_to(Path(__file__).parents[1])
+            for name, text in env.pop("files", {}).items():
+                write(d, f"scan-x/{name}", text)
+            return subprocess.run(["bash", "-e", "-c", script], cwd=d, capture_output=True,
+                                  text=True, env={**os.environ, **env})
+
+    def analyze(self, new):
+        return self.run_step(
+            step_script("Analyze delta"), SAFE="x", NEW_IMAGE="img:2", OLD_IMAGE="img:1",
+            MANIFEST="f.yml", files={"grype.json": grype(*new), "grype-old.json": grype(STDLIB),
+                                     "osv.gha": "", "osv-old.gha": ""})
+
+    def test_analyze_step(self):
+        self.assertEqual(self.analyze([STDLIB_NEW]).returncode, 0)
+        result = self.analyze([("CVE-9", "High", "a", "2", "deb", "")])
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("REGRESSION", result.stdout)
+
+    def test_gate_step(self):
+        for detect, scan, rc in (("success", "success", 0), ("success", "skipped", 0),
+                                 ("failure", "skipped", 1), ("success", "failure", 1),
+                                 ("success", "cancelled", 1)):
+            script = step_script("Gate check")
+            script = script.replace("${{ needs.detect-images.result }}", detect)
+            script = script.replace("${{ needs.scan.result }}", scan)
+            self.assertNotIn("${{", script)
+            with self.subTest(detect=detect, scan=scan):
+                self.assertEqual(self.run_step(script).returncode, rc)
 
 
 class CommentTest(unittest.TestCase):

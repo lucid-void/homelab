@@ -147,12 +147,50 @@ its output does not parse. When a scan job dies without a result, the PR comment
 names that image as **Scan failed**: `comment` takes the detect-images matrix, not
 just the uploaded artifacts.
 
-**Gate:** with a baseline (a tag bump), a PR fails only if the *net* Critical or
-High count **increases**. An upgrade that introduces some CVEs while fixing more
-passes — the introduced ones are still listed in the PR comment. With no baseline
-(new image, or the old tag no longer pulls) any Critical fails.
+**Gate:** with a baseline (a tag bump), a PR fails on any Critical, High or
+unknown-severity finding the running image does not already have, even when the upgrade
+fixes more than it adds. With no baseline (a brand-new image) any Critical fails.
 
-**Exceptions:** `.github/scripts/osv-image-scan.toml`, osv-scanner's own ignore
+A finding is *already there* only when the baseline has the same advisory, for the same
+package, in the same file, at least as severe (`new_findings` in `scan-report.py`):
+
+- Never compare totals. Plex ls338 to ls339 failed on High 6 to 7 while nothing was new:
+  the new `pebble` lists its Go modules, so an advisory it already had through `stdlib`
+  matched again on `golang.org/x/net`.
+- That case is the only exception: a `GO-` advisory seen on both `stdlib` and
+  `golang.org/x/*` in one binary is one flaw, because the standard library contains
+  copies of those modules. The comment lists it as matched again. Any other package or
+  binary is new.
+- An osv-scanner row can hold several advisory IDs, and a later ID stays when the first
+  is fixed. Compare all of them, not the one shown. The row's CVSS is the highest in the
+  group, so a member can look more severe in the baseline than it is alone.
+- An unknown severity matches only an unchanged unknown one (or a baseline Critical).
+- Each baseline finding accounts for one new finding, so an extra copy is new.
+- A baseline that cannot be scanned counts as empty: everything is new and the comment
+  says so. Re-run the checks; if the old tag is gone, the owner decides.
+- Version numbers in file paths are ignored. A file that moves for another reason makes
+  its findings new.
+
+### Images the detector misses
+
+`image_evidence.py` is a second look that shares no parsing with `extract-images.py`: any
+line of a changed manifest that shows an image, and that the extractor did not use, fails
+the `Detect changed images` job. So does a workload or HelmRelease without any image. The
+error names the file, the line and the fix. Exceptions are in
+`.github/scripts/image-detect.toml`:
+
+- `[[tag_only]]`: the chart takes only a tag; the entry names the real image, which is
+  then scanned. Prefer this over `[[allow]]`.
+- `[[allow]]`: nothing to scan, with a reason. An entry covers one rule and an exact
+  number of findings, and fails when it no longer matches.
+
+Most `[[allow]]` entries are charts whose default image is not named in the manifest.
+**Those images are not scanned**, and neither is a chart bump that changes them.
+Check every manifest with `python3 .github/scripts/image_evidence.py --all`.
+
+### osv-scanner exceptions
+
+`.github/scripts/osv-image-scan.toml`, osv-scanner's own ignore
 config, applied to the new and the baseline scan. It holds approved exceptions only,
 one exact advisory ID each, with the reason and links. A missing file, bad TOML or an
 unknown key makes osv-scanner exit 127, which fails the scan step.
@@ -179,6 +217,7 @@ Logic lives in `.github/scripts/`, not inline in the workflow:
 | Script | Role |
 |---|---|
 | `extract-images.py` | Pairs old/new image refs across the diff |
+| `image_evidence.py` | Fails on an image the extractor missed |
 | `scan-report.py` | Normalises both scanners, computes the delta, renders the comment |
 
 Three things make this repo-specific and are easy to get wrong if the workflow is
@@ -209,8 +248,8 @@ ever rewritten:
 Helm chart coordinates (`chart:` + `version:`, OCIRepository `url:`) are
 deliberately not scanned — they are chart artifacts, not runnable images.
 
-Tests for the report script (no CI job runs them):
-`cd .github/scripts && python3 -m unittest test_scan_report`.
+Tests, which the `Detect changed images` job also runs on every PR:
+`python3 -m unittest discover -s .github/scripts`.
 
 Test the extractor against a real PR without pushing:
 
