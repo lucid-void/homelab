@@ -199,8 +199,9 @@ forwarded to Telegram).
   generator produces new **names**, so there is nothing for it to see
   (`--reload-on-create` is off on this install). `force: true` is needed anyway for
   edits to `job.yml` itself.
-- **After adding a new app token to `gotify-bootstrap`, update the echo log at the end
-  of the job script** — otherwise the run under-reports what it provisioned.
+- **After adding a new app token to `gotify-bootstrap`, add its Secret to
+  `gotify-bootstrap/app/rbac.yml` and update the echo log at the end of the job
+  script** — otherwise the Job fails, or under-reports what it provisioned.
 - **A HelmRelease in a new namespace needs its own eventSource on the `Alert`** —
   mandatory when its Kustomization lacks `wait: true`: nothing else reports a failed
   install, so a forgotten entry means a silent failure. With `wait: true` the

@@ -5,23 +5,488 @@ metadata:
   name: gotify-bootstrap
   namespace: monitoring
 ---
-# ClusterRole needed to create/patch secrets across namespaces (postgres, immich, monitoring)
+# One Role + RoleBinding per namespace that bootstrap.sh writes a token Secret to.
+# There is no cluster-wide grant, so every new `ensure_*_token` line in bootstrap.sh
+# needs its namespace and Secret name here in the same change. Without it the Job
+# fails before it touches that token in Gotify.
+#
+# `kubectl apply` needs get + create + patch. `create` cannot be restricted by
+# resourceName, so it is its own rule: this account can create a Secret of any name
+# in these namespaces, but can read and change only the named ones.
+#
+# The namespaces come from kubernetes/apps/<ns>/namespace.yml, applied by the
+# cluster-apps Kustomization that also creates this app's Kustomization, so they
+# exist first. When an app's namespace goes away, delete its Role and its
+# `ensure_*_token` line in the same change, or this whole Kustomization stops applying.
 apiVersion: rbac.authorization.k8s.io/v1
-kind: ClusterRole
+kind: Role
 metadata:
   name: gotify-bootstrap
+  namespace: monitoring
 rules:
   - apiGroups: [""]
     resources: ["secrets"]
-    verbs: ["get", "create", "update", "patch"]
+    resourceNames:
+      - gotify-bootstrap-secret
+      - telegram-bot-backup-gotify-secret
+      - gatus-gotify-secret
+      - coverage-audit-gotify-secret
+      - gotify-secret
+      - flux-gotify
+      - gotify-client-secret
+    verbs: ["get", "patch"]
+  - apiGroups: [""]
+    resources: ["secrets"]
+    verbs: ["create"]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
-kind: ClusterRoleBinding
+kind: RoleBinding
 metadata:
   name: gotify-bootstrap
+  namespace: monitoring
 roleRef:
   apiGroup: rbac.authorization.k8s.io
-  kind: ClusterRole
+  kind: Role
+  name: gotify-bootstrap
+subjects:
+  - kind: ServiceAccount
+    name: gotify-bootstrap
+    namespace: monitoring
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: gotify-bootstrap
+  namespace: changedetection
+rules:
+  - apiGroups: [""]
+    resources: ["secrets"]
+    resourceNames:
+      - gotify-secret
+    verbs: ["get", "patch"]
+  - apiGroups: [""]
+    resources: ["secrets"]
+    verbs: ["create"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: gotify-bootstrap
+  namespace: changedetection
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: gotify-bootstrap
+subjects:
+  - kind: ServiceAccount
+    name: gotify-bootstrap
+    namespace: monitoring
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: gotify-bootstrap
+  namespace: freshrss
+rules:
+  - apiGroups: [""]
+    resources: ["secrets"]
+    resourceNames:
+      - gotify-secret
+    verbs: ["get", "patch"]
+  - apiGroups: [""]
+    resources: ["secrets"]
+    verbs: ["create"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: gotify-bootstrap
+  namespace: freshrss
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: gotify-bootstrap
+subjects:
+  - kind: ServiceAccount
+    name: gotify-bootstrap
+    namespace: monitoring
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: gotify-bootstrap
+  namespace: gitea
+rules:
+  - apiGroups: [""]
+    resources: ["secrets"]
+    resourceNames:
+      - gotify-secret
+    verbs: ["get", "patch"]
+  - apiGroups: [""]
+    resources: ["secrets"]
+    verbs: ["create"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: gotify-bootstrap
+  namespace: gitea
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: gotify-bootstrap
+subjects:
+  - kind: ServiceAccount
+    name: gotify-bootstrap
+    namespace: monitoring
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: gotify-bootstrap
+  namespace: homebox
+rules:
+  - apiGroups: [""]
+    resources: ["secrets"]
+    resourceNames:
+      - gotify-secret
+    verbs: ["get", "patch"]
+  - apiGroups: [""]
+    resources: ["secrets"]
+    verbs: ["create"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: gotify-bootstrap
+  namespace: homebox
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: gotify-bootstrap
+subjects:
+  - kind: ServiceAccount
+    name: gotify-bootstrap
+    namespace: monitoring
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: gotify-bootstrap
+  namespace: immich
+rules:
+  - apiGroups: [""]
+    resources: ["secrets"]
+    resourceNames:
+      - gotify-secret
+    verbs: ["get", "patch"]
+  - apiGroups: [""]
+    resources: ["secrets"]
+    verbs: ["create"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: gotify-bootstrap
+  namespace: immich
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: gotify-bootstrap
+subjects:
+  - kind: ServiceAccount
+    name: gotify-bootstrap
+    namespace: monitoring
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: gotify-bootstrap
+  namespace: keycloak
+rules:
+  - apiGroups: [""]
+    resources: ["secrets"]
+    resourceNames:
+      - gotify-secret
+    verbs: ["get", "patch"]
+  - apiGroups: [""]
+    resources: ["secrets"]
+    verbs: ["create"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: gotify-bootstrap
+  namespace: keycloak
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: gotify-bootstrap
+subjects:
+  - kind: ServiceAccount
+    name: gotify-bootstrap
+    namespace: monitoring
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: gotify-bootstrap
+  namespace: kube-system
+rules:
+  - apiGroups: [""]
+    resources: ["secrets"]
+    resourceNames:
+      - gotify-secret
+    verbs: ["get", "patch"]
+  - apiGroups: [""]
+    resources: ["secrets"]
+    verbs: ["create"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: gotify-bootstrap
+  namespace: kube-system
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: gotify-bootstrap
+subjects:
+  - kind: ServiceAccount
+    name: gotify-bootstrap
+    namespace: monitoring
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: gotify-bootstrap
+  namespace: media
+rules:
+  - apiGroups: [""]
+    resources: ["secrets"]
+    resourceNames:
+      - gotify-secret
+      - media-config-backup-gotify-secret
+      - minecraft-events-gotify-secret
+      - jellyfin-gotify-secret
+    verbs: ["get", "patch"]
+  - apiGroups: [""]
+    resources: ["secrets"]
+    verbs: ["create"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: gotify-bootstrap
+  namespace: media
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: gotify-bootstrap
+subjects:
+  - kind: ServiceAccount
+    name: gotify-bootstrap
+    namespace: monitoring
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: gotify-bootstrap
+  namespace: obsidian
+rules:
+  - apiGroups: [""]
+    resources: ["secrets"]
+    resourceNames:
+      - gotify-secret
+    verbs: ["get", "patch"]
+  - apiGroups: [""]
+    resources: ["secrets"]
+    verbs: ["create"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: gotify-bootstrap
+  namespace: obsidian
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: gotify-bootstrap
+subjects:
+  - kind: ServiceAccount
+    name: gotify-bootstrap
+    namespace: monitoring
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: gotify-bootstrap
+  namespace: openbao
+rules:
+  - apiGroups: [""]
+    resources: ["secrets"]
+    resourceNames:
+      - gotify-secret
+    verbs: ["get", "patch"]
+  - apiGroups: [""]
+    resources: ["secrets"]
+    verbs: ["create"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: gotify-bootstrap
+  namespace: openbao
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: gotify-bootstrap
+subjects:
+  - kind: ServiceAccount
+    name: gotify-bootstrap
+    namespace: monitoring
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: gotify-bootstrap
+  namespace: paperless
+rules:
+  - apiGroups: [""]
+    resources: ["secrets"]
+    resourceNames:
+      - gotify-secret
+    verbs: ["get", "patch"]
+  - apiGroups: [""]
+    resources: ["secrets"]
+    verbs: ["create"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: gotify-bootstrap
+  namespace: paperless
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: gotify-bootstrap
+subjects:
+  - kind: ServiceAccount
+    name: gotify-bootstrap
+    namespace: monitoring
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: gotify-bootstrap
+  namespace: postgres
+rules:
+  - apiGroups: [""]
+    resources: ["secrets"]
+    resourceNames:
+      - gotify-secret
+      - sso-audit-gotify-secret
+    verbs: ["get", "patch"]
+  - apiGroups: [""]
+    resources: ["secrets"]
+    verbs: ["create"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: gotify-bootstrap
+  namespace: postgres
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: gotify-bootstrap
+subjects:
+  - kind: ServiceAccount
+    name: gotify-bootstrap
+    namespace: monitoring
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: gotify-bootstrap
+  namespace: reactive-resume
+rules:
+  - apiGroups: [""]
+    resources: ["secrets"]
+    resourceNames:
+      - gotify-secret
+    verbs: ["get", "patch"]
+  - apiGroups: [""]
+    resources: ["secrets"]
+    verbs: ["create"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: gotify-bootstrap
+  namespace: reactive-resume
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: gotify-bootstrap
+subjects:
+  - kind: ServiceAccount
+    name: gotify-bootstrap
+    namespace: monitoring
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: gotify-bootstrap
+  namespace: restore-drill
+rules:
+  - apiGroups: [""]
+    resources: ["secrets"]
+    resourceNames:
+      - gotify-secret
+    verbs: ["get", "patch"]
+  - apiGroups: [""]
+    resources: ["secrets"]
+    verbs: ["create"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: gotify-bootstrap
+  namespace: restore-drill
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: gotify-bootstrap
+subjects:
+  - kind: ServiceAccount
+    name: gotify-bootstrap
+    namespace: monitoring
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: gotify-bootstrap
+  namespace: security
+rules:
+  - apiGroups: [""]
+    resources: ["secrets"]
+    resourceNames:
+      - gotify-secret
+      - falco-gotify-secret
+    verbs: ["get", "patch"]
+  - apiGroups: [""]
+    resources: ["secrets"]
+    verbs: ["create"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: gotify-bootstrap
+  namespace: security
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
   name: gotify-bootstrap
 subjects:
   - kind: ServiceAccount
@@ -29,8 +494,8 @@ subjects:
     namespace: monitoring
 ---
 # The run-classification state (script hash + last run) lives in a ConfigMap that
-# this Job writes itself, so it is deliberately namespaced rather than folded into
-# the cluster-wide Secret grant above.
+# this Job writes itself, so it gets its own Role rather than a rule in the Secret
+# Role for this namespace.
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:

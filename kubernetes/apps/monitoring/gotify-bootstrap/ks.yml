@@ -5,7 +5,8 @@ metadata:
   name: &app gotify-bootstrap
   namespace: flux-system
 spec:
-  targetNamespace: monitoring
+  # No targetNamespace: it would move the Roles for the other namespaces into
+  # monitoring. Every resource in ./app sets its own namespace.
   commonMetadata:
     labels:
       app.kubernetes.io/name: *app

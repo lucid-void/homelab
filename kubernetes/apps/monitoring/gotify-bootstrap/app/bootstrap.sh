@@ -68,12 +68,18 @@ upsert_secret() {
 }
 
 # Reads a token back out of the destination Secret. Empty if the Secret or key
-# does not exist yet. `prefix` strips the non-token part of composite values
-# (see flux-gotify below).
+# does not exist yet. Any other read failure (no Role for the namespace, API server
+# blip) is fatal: treated as "missing", it would rotate a token that is still in use
+# and then fail to store the new one. `prefix` strips the non-token part of
+# composite values (see flux-gotify below).
 stored_token() {
   local ns="$1" name="$2" key="$3" prefix="$4" raw
-  raw=$(kubectl get secret "$name" -n "$ns" -o "jsonpath={.data.${key}}" 2>/dev/null \
-    | base64 -d 2>/dev/null) || raw=""
+  if ! raw=$(kubectl get secret "$name" -n "$ns" --ignore-not-found \
+      -o "jsonpath={.data.${key}}"); then
+    echo "FATAL: could not read ${ns}/${name} — is it listed in rbac.yml?" >&2
+    return 1
+  fi
+  raw=$(printf '%s' "$raw" | base64 -d 2>/dev/null) || raw=""
   printf '%s' "${raw#"$prefix"}"
 }
 
@@ -190,7 +196,7 @@ ensure_client_token() {
 # swallowed notification is how a four-day outage stayed invisible.
 notify_gotify() {
   local title="$1" msg="$2" prio="$3" token
-  token=$(stored_token "$STATE_NS" "$SELF_SECRET" GOTIFY_TOKEN "")
+  token=$(stored_token "$STATE_NS" "$SELF_SECRET" GOTIFY_TOKEN "") || token=""
   if [ -z "$token" ]; then
     echo "WARN: no self token in ${STATE_NS}/${SELF_SECRET}; drift not notified" >&2
     return 0

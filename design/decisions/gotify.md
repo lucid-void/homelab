@@ -73,6 +73,14 @@ with no `pip install` at boot. The `gotify-telegram` Kustomization survives only
   `GET /application` or `GET /client` turns a transient blip into a permanent duplicate
   application, because an empty id is indistinguishable from "does not exist" and the
   create branch runs.
+- **A new `ensure_*_token` line needs its namespace and Secret name in
+  `gotify-bootstrap/app/rbac.yml` in the same change** — the Job has a Role per namespace,
+  limited to named Secrets, and no cluster-wide grant. A missing entry fails the Job.
+  Removing an app's namespace means removing its Role and its line too, or the
+  Kustomization cannot apply.
+- **Never let a failed Secret read count as "missing"** — `stored_token` uses
+  `--ignore-not-found` and treats any other error as fatal. Read as "missing", a refused
+  read rotates a token still in use and then cannot store the new one.
 - **Never re-add a "look up the token each run" path** — Gotify 3 blanks tokens on GET,
   so that pattern creates a duplicate application every run; the destination Secret must
   stay the source of truth.
