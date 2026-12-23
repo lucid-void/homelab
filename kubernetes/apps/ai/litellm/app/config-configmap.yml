@@ -7,6 +7,9 @@ metadata:
 data:
   config.yaml: |
     model_list:
+      # Not the full list: models added in the admin UI live only in Postgres
+      # (STORE_MODEL_IN_DB in the HelmRelease) and load next to these.
+      #
       # Names here are what clients ask for. They are deliberately generic
       # (`local-smart`, not `qwen3.6-35b`) so the backing model can be swapped
       # without reconfiguring Open WebUI, opencode and DeepSeek Harness.
@@ -83,8 +86,8 @@ data:
 
     general_settings:
       master_key: os.environ/LITELLM_MASTER_KEY
-      # NO database_url key here, deliberately. Virtual keys, budgets and spend
-      # logs live in Postgres, but the connection is assembled by LiteLLM from
+      # NO database_url key here, deliberately. Virtual keys, budgets, spend logs
+      # and UI-added models live in Postgres, but the connection is assembled by LiteLLM from
       # the split DATABASE_HOST / DATABASE_USERNAME / DATABASE_PASSWORD /
       # DATABASE_NAME env vars (see the HelmRelease). That path exists precisely
       # so the CNPG-managed password can arrive by secretKeyRef instead of being

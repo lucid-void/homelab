@@ -99,6 +99,12 @@ spec:
                   secretKeyRef:
                     name: litellm-secret
                     key: LITELLM_SALT_KEY
+              # Lets the admin UI add models. Those models and their provider keys
+              # live only in Postgres, the keys encrypted with LITELLM_SALT_KEY, so
+              # rotating that key makes them unreadable. Models in
+              # config-configmap.yml stay Git-managed and load next to them.
+              # Quoted: unquoted it would be a YAML boolean, not a string.
+              STORE_MODEL_IN_DB: "True"
             probes:
               liveness: &probes
                 enabled: true

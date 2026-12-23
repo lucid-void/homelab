@@ -100,8 +100,8 @@ config:
             description: Local LLM chat
             icon: open-webui.png
         # LiteLLM's own UI is at /ui and needs the master key, not SSO. Linked
-        # because it is where virtual keys, budgets and spend live -- the models
-        # themselves are served by llama-swap, which is ClusterIP-only and has
+        # because it is where virtual keys, budgets and spend live -- the local
+        # models are served by llama-swap, which is ClusterIP-only and has
         # no tile.
         - LiteLLM:
             href: https://llm.${CLUSTER_DOMAIN}/ui

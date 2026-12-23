@@ -118,9 +118,16 @@ Telegram bot (`design/decisions/telegram-bot.md`).
   records `cannotReconcile: failed to get password secret … not found` and never
   retries. `flux reconcile` does not help since the `Cluster` object already matches
   git; nudge it with an annotation instead (see `design/decisions/cnpg.md`).
+- **Models added in LiteLLM's admin UI are not in Git** — `STORE_MODEL_IN_DB: "True"`
+  stores them in the `litellm` database, next to the Git-managed `model_list`, which the UI
+  cannot edit. Their provider keys are encrypted with `LITELLM_SALT_KEY`: rotate it and they
+  are unreadable, and a database restore needs the same key.
+- **`STORE_MODEL_IN_DB` also lets settings saved in the UI override `config.yaml`** — general,
+  router and LiteLLM settings in the database win on conflict. A `store_model_in_db: true`
+  saved there keeps the feature on even after the env var is removed.
 - **There is no cloud fallback, by choice** — `router_settings.fallbacks` is commented
   out in the LiteLLM config, so `local-*` requests take as long as they take rather than
-  being routed away. There is no cloud model: the `hermes` OpenRouter alias went with Hermes Agent (2026-12-20), and its `litellm-openrouter-secret` and `OPENROUTER_API_KEY` env followed. A cloud model is a new owner decision: seal its key as its own Secret, so re-sealing `litellm-secret` from the gitignored plaintext can't drop it.
+  being routed away. There is no cloud model in Git: the `hermes` OpenRouter alias went with Hermes Agent (2026-12-20), and its `litellm-openrouter-secret` and `OPENROUTER_API_KEY` env followed. Adding one there is a new owner decision: seal its key as its own Secret, so re-sealing `litellm-secret` from the gitignored plaintext can't drop it.
 - **Never bump Clef's `python` image minor/major** — the venv at `/data/venv` is built by the `setup` initContainer on the `clef-data` PVC under the interpreter it first ran with; a new minor leaves it pointing at a missing interpreter and wrong-ABI wheels. Renovate is told to skip it (`.github/renovate.json`); to move, delete the venv on the PVC and let `setup` rebuild.
 - **Never run Clef from a GGUF in `llama-server`** — the community GGUFs hold only the Qwen
   backbone; the `joint_head` is a separate file and the decision logic is Cloudflare's
