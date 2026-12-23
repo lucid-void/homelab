@@ -56,9 +56,9 @@ spec:
                 cpu: 100m
               limits:
                 # An estimate: the peak was capped by the old 8Gi limit too. The memory
-                # is Plex's nightly loudness analysis (three ffmpeg jobs in parallel, one
-                # loudnorm filter per audio track), not a tmpfs. If kills continue, turn
-                # that task off rather than raising this: see design/decisions/plex.md.
+                # is Plex's nightly loudness analysis, not a tmpfs, and the analysis has
+                # to stay on. If kills continue, check that Plex runs one loudness job
+                # at a time before raising this: see design/decisions/plex.md.
                 memory: 10Gi
 
     service:

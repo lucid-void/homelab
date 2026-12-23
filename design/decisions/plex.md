@@ -22,21 +22,27 @@ HTTPRoute; direct/GDM access is via a dedicated `pool-b` LoadBalancer at
   git hash between the build number and the `ls` revision, unlike the other lscr
   images here.
 
-- **Overnight OOM kills are the loudness analysis, not playback** — the Butler (02:00-05:00
-  local) runs three `Plex Transcoder` jobs at once, and each job decodes every audio track
-  of its file in one process, with one `loudnorm` filter per track. Three episodes with 14
+- **Overnight OOM kills are the loudness analysis, not playback** — in the 02:00-05:00
+  local window Plex runs several `Plex Transcoder` jobs at once, and each job decodes every
+  audio track of its file, with one `loudnorm` filter per track. Three episodes with 14
   tracks each (42 filters) reached the 8Gi limit about 3 seconds after the jobs started
   (2026-12-23). The kill ends the job before it records a result, so Plex queues the same
-  files after every restart. How much memory these files need in total is not known.
-- **Fix it in Plex, not with the memory limit** — set Settings > (server) > Library >
-  "Analyze audio tracks for loudness" to "never". It lives in Plex's own preferences, and
-  the linuxserver image has no variable for it. Forum users report that "never" also
-  removes the loudness values already stored for music. The per-library "Enable loudness
-  analysis" switch keeps those, but reports differ on whether the Butler obeys it.
+  files after every restart.
+- **Loudness analysis stays on** (owner decision, 2026-12-23) — do not fix the kills with
+  "never" or by turning it off per library.
+- **Run one loudness job at a time: `LoudnessAnalysisThreads=1`** — a hidden Plex setting
+  that Plex does not document. Unset, 1.43.6 runs a third of the CPUs it sees, rounded up,
+  at most 8: 3 jobs on an 8-CPU node. It lives in Plex's `Preferences.xml`, not in git, so
+  set it again if `/config` is ever rebuilt. `$PLEX_TOKEN` is the owner's Plex token:
+  `curl -X PUT "http://172.16.20.51:32400/:/prefs?LoudnessAnalysisThreads=1&X-Plex-Token=$PLEX_TOKEN"`
+- **Memory per loudness job grows with the number of tracks and channels** — measured with
+  Plex's own transcoder on synthetic 5.1 FLAC tracks: about 140 MB per track at the start,
+  then flat at about 115 MB, so about 2 GB for 14 tracks and 6 GB for three such jobs. The
+  E-AC3 decoder's share is not included: it needs a helper that could not be run outside
+  the server.
 - **The E-AC3 decoder leak was a different bug, fixed in Plex 1.43.6** — it caused the kills
   up to 2026-12-04, which stopped the day 1.43.6 was deployed. The kills since 2026-12-21
-  happen on the fixed version, so waiting for that fix does not help
-  ([Plex forum](https://forums.plex.tv/t/943677)).
+  happen on the fixed version ([Plex forum](https://forums.plex.tv/t/943677)).
 - **`TranscoderTempDirectory` is `/transcode`, which no volume backs** — it is not a RAM
   disk, so transcodes don't count against the memory limit. If it ever becomes an
   `emptyDir` with `medium: Memory`, set a `sizeLimit` and add it to the limit.
