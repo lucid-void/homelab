@@ -1,5 +1,7 @@
 # Security tooling
 
+**Contents:** Current state · Rules · Verify
+
 **Read before editing:** `kubernetes/apps/security/`, `kubernetes/apps/kube-system/k8s-cleaner*/`, `kubernetes/apps/kube-system/descheduler/`, `.github/kube-linter-config.yaml`, `.github/kube-linter-run.sh` (read-only)
 
 ## Current state
@@ -90,6 +92,15 @@ with default policies. Depends on the `cilium` Flux Kustomization.
   set in memory while reconciling and pins to the ceiling during a full scan sweep even
   though steady state is far lower. Re-check with
   `max_over_time(container_memory_working_set_bytes{namespace="security",container="trivy-operator",metrics_path="/metrics/cadvisor"}[7d])`.
+- **Set Trivy's namespace scope with the chart's top-level `excludeNamespaces`, never under
+  `operator:`** — a nested key is silently ignored, and every namespace was scanned that
+  way until 2026-12. `excludeNamespaces` only works while `targetNamespaces` is empty. The
+  report TTL cleaner skips excluded namespaces too, so reports made before a namespace was
+  excluded never expire: delete them once by hand.
+- **Skip a Trivy false positive by exact path in `trivy.skipFiles`, never by rule or
+  directory** — it reaches every scan job as `TRIVY_SKIP_FILES` and hides the file from all
+  scanners, secrets included. The one entry is the placeholder key from Debian's `ssl-cert`
+  package, present in every CNPG Postgres image.
 - **Leave `operator.sbomGenerationEnabled` at `false`** — nothing reads SBOM reports
   (vulnerability reports do not need them; CI scans images with grype), and they are
   huge: ~580 of them were most of etcd's live data, `media`'s alone listed at 66 MB, an

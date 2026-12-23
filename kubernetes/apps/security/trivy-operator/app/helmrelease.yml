@@ -27,6 +27,11 @@ spec:
       repository: aquasec/trivy-operator
       tag: "0.37.0"
 
+    # Scan every namespace except these two. Both namespace keys are top-level in
+    # this chart: under `operator:` they are silently ignored. excludeNamespaces only
+    # works while targetNamespaces is empty (the chart default), so do not set both.
+    excludeNamespaces: "kube-system,flux-system"
+
     operator:
       vulnerabilityScannerEnabled: true
       configAuditScannerEnabled: true
@@ -43,8 +48,6 @@ spec:
       # shared cache lock. This flag also forces trivy.mode=ClientServer and
       # serverURL=http://trivy-service.security:4954 (as the chart renders it).
       builtInTrivyServer: true
-      # Scan user workloads only; exclude kube-system and flux-system noise
-      targetNamespaces: "auth,cert-manager,cnpg-system,democratic-csi,freshrss,gitea,homebox,homepage,immich,media,monitoring,network,paperless,postgres,security"
 
     trivy:
       # The trivy-server pod holds the one vuln DB copy; scan jobs query it.
@@ -52,6 +55,10 @@ spec:
       # dbRepository is left at the chart default (aquasec/trivy-db from mirror.gcr.io).
       # Setting a full ghcr.io/... path here causes double-prefixing: mirror.gcr.io/ghcr.io/...
       mode: ClientServer
+      # Debian's ssl-cert package ships this self-signed placeholder key, so the secret
+      # scanner flags every CNPG Postgres image. Skip this exact file only; the
+      # private-key rule and the rest of /etc/ssl/private stay scanned.
+      skipFiles: "/etc/ssl/private/ssl-cert-snakeoil.key"
       # trivy-server's DB lives on a PVC so a restart doesn't re-download it.
       # openebs-hostpath, not nfs-client: a DB on NFS is the fsync/lock trap.
       storageClassEnabled: true
