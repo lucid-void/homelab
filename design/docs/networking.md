@@ -43,7 +43,7 @@
 **Service CIDR:** `10.96.0.0/12`
 **Cluster domain:** `<domain>`
 
-The k8s control planes (`.11`–`.13`), the `llm-1` worker (`.14`) and the API VIP (`.10`) are in the same `/24` as the rest of the homelab — no separate VLAN. (Swarm is retired; the cluster is the primary platform.)
+The k8s control planes (`.11`–`.13`), the `llm-1` worker (`.14`) and the API VIP (`.10`) are in the same `/24` as the rest of the homelab — no separate VLAN.
 
 ---
 
@@ -57,7 +57,7 @@ Cilium is the CNI, kube-proxy replacement, and Gateway API controller.
 | Datapath | BPF host routing + BPF masquerade (`bpf.masquerade: true`), `devices: ens18,wt0` so Netbird clients reach the Gateway VIP; needs Talos `forwardKubeDNSToHost: false` — see `design/decisions/cilium-gateway.md` |
 | Encryption | WireGuard pod-to-pod (`encryption.type: wireguard`); node encryption off, so pool-b LoadBalancers use `externalTrafficPolicy: Local` — why in `design/decisions/cilium-gateway.md` |
 | MTU | Jumbo frames — `MTU: 9000` set **explicitly** in Cilium values. The node NIC `ens18` is pinned to `mtu: 9000` in `talconfig.yaml` (and the Proxmox tap is 9000 in `infra/terraform/kubernetes.tf`). **Must be explicit:** Cilium's MTU auto-detection otherwise latches onto the Netbird `wt0` interface (1280) and throttles all pod traffic to ~1200–1280 byte frames. Cilium subtracts WireGuard overhead from the pod route MTU. Requires bridge/switch jumbo support end-to-end. |
-| kube-proxy replacement | Full (`kubeProxyReplacement: true`, `k8sServiceHost: localhost`, `k8sServicePort: 7445` — KubePrism, VIP-independent). The leftover kube-proxy DaemonSet was removed on 2026-12-21 — see `design/decisions/cilium-gateway.md` |
+| kube-proxy replacement | Full (`kubeProxyReplacement: true`, `k8sServiceHost: localhost`, `k8sServicePort: 7445` — KubePrism, VIP-independent). No kube-proxy DaemonSet is deployed — see `design/decisions/cilium-gateway.md` |
 | Hubble | Enabled — relay + UI |
 | L2 Announcements | Enabled (`l2announcements.enabled: true`) |
 | Gateway API | Enabled (`gatewayAPI.enabled: true`, `enableAppProtocol: true`, `enableAlpn: true`) |
@@ -103,20 +103,26 @@ pool-a is exclusively for the `shared` Gateway. pool-b is for any other `LoadBal
 
 ### Never share one pool-b IP between Services
 
-These two Services previously shared `172.16.20.51` via `lbipam.cilium.io/sharing-key: pool-b-shared`. **Do not reintroduce that.** Cilium's L2 announcer creates one `Lease` per *Service* (`cilium-l2announce-<ns>-<svc>`) and elects each leader independently, so a shared address gets announced by two different nodes simultaneously:
+**One Service per pool-b address; never reintroduce `lbipam.cilium.io/sharing-key`.**
+Cilium's L2 announcer creates one `Lease` per *Service*
+(`cilium-l2announce-<ns>-<svc>`) and elects each leader independently, so a shared
+address gets announced by two different nodes simultaneously and both answer ARP for it.
+With `externalTrafficPolicy: Cluster` the failure is worse than flapping: whichever node
+receives a flow SNATs it locally, so the connection's conntrack state exists on that node
+alone. When a client's ARP entry flips to the other node mid-connection, its packets are
+re-SNATed there under a fresh source port, arrive at the backend pod as an unknown
+4-tuple, and the pod's kernel replies `RST`.
 
-```
-cilium-l2announce-media-mc-router     → cp-3    (the historical example; that
-                                                 Service has since been replaced
-                                                 by minecraft-proxy on its own IP)
-cilium-l2announce-media-plex-direct   → cp-2
-```
+Symptoms: long-lived TCP dies a few seconds in while short HTTP bursts complete fine (they
+finish before a flip); clients on the same L2 segment as the nodes are unaffected because
+their ARP entry stays pinned, while clients routed in from another VLAN break constantly
+because the router re-resolves on its own schedule. The `RST` carries the *pod's* TTL, not
+the gateway's, which rules out middlebox injection and misleadingly points at the backend.
 
-Both nodes then answer ARP for the same IP. Because `externalTrafficPolicy` was `Cluster` then, whichever node receives a flow SNATs it locally, so the connection's conntrack state exists on that node alone. When a client's ARP entry flips to the other node mid-connection, its packets are re-SNATed there under a fresh source port, arrive at the backend pod as an unknown 4-tuple, and the pod's kernel replies `RST`.
-
-Symptoms: long-lived TCP dies a few seconds in while short HTTP bursts complete fine (they finish before a flip); clients on the same L2 segment as the nodes are unaffected because their ARP entry stays pinned, while clients routed in from another VLAN break constantly because the router re-resolves on its own schedule. The `RST` carries the *pod's* TTL, not the gateway's, which rules out middlebox injection and misleadingly points at the backend.
-
-Widening the pool further is the correct way to add a third direct-LB Service. Cross-namespace sharing would need `lbipam.cilium.io/sharing-cross-namespace`; not used.
+With `externalTrafficPolicy: Local` (what every pool-b Service runs today) a flip instead
+lands on a node with no local backend. Widening the pool is the correct way to add another
+direct-LB Service. Cross-namespace sharing would need
+`lbipam.cilium.io/sharing-cross-namespace`; not used.
 
 ### Netbird IP Isolation
 
@@ -148,22 +154,24 @@ kubectl delete ciliumnode <name>   # agent recreates from correct kubelet-report
 
 Gateway API CRDs are installed from the upstream `kubernetes-sigs/gateway-api` git source (experimental channel, which includes `GRPCRoute`):
 
-- **GitRepository** `gateway-api` → `https://github.com/kubernetes-sigs/gateway-api` tag `v1.6.1`
+- **GitRepository** `gateway-api` → `https://github.com/kubernetes-sigs/gateway-api`, pinned by `ref.tag` — the tag in `kubernetes/flux/repositories/git/gateway-api.yml` is the only record of what is installed
 - **Kustomization** `gateway-api` → path `./config/crd/experimental`
 - The `cilium` Kustomization depends on `gateway-api` — CRDs exist before the Cilium HelmRelease applies
+
+Read the installed bundle with:
+
+```bash
+kubectl get crd gateways.gateway.networking.k8s.io \
+  -o jsonpath='{.metadata.annotations.gateway\.networking\.k8s\.io/bundle-version}{"\n"}'
+```
 
 Manifests: `kubernetes/flux/repositories/git/gateway-api.yml`, `kubernetes/apps/kube-system/gateway-api/`
 
 ### Version constraint — pinned to 1.6.x
 
-**Do not bump the Gateway API bundle past 1.6.x without checking Cilium first.** The CRDs are only as useful as the controller reading them, and Cilium is that controller:
+**Do not bump the Gateway API bundle past 1.6.x without checking Cilium first.** The CRDs are only as useful as the controller reading them, and Cilium is that controller: the bundle has to match what the *running* Cilium release targets, which is why the tag above moves together with the Cilium version rather than independently.
 
-| | Gateway API |
-|---|---|
-| Cilium 1.20.0 (running) documents | v1.6.1 |
-| Installed here | **v1.6.1** — matched to what Cilium targets |
-
-`TCPRoute` was promoted to `v1` in Gateway API **1.6.1** — the 1.5.1 bundle serves `v1alpha2` only, so on 1.5.1 a `TCPRoute` is unusable. `GatewayClass.status.supportedFeatures` lists TCPRoute regardless (the check runs against Cilium's own compiled-in scheme, not the installed CRD), so that field is **not** evidence the feature works; `kubectl get tcproutes.v1.gateway.networking.k8s.io` is the real test. This is what git-over-SSH on the shared Gateway needs.
+`TCPRoute` was promoted to `v1` in Gateway API **1.6.1** — that is the floor here; the 1.5.1 bundle serves `v1alpha2` only, so on 1.5.1 a `TCPRoute` is unusable. `GatewayClass.status.supportedFeatures` lists TCPRoute regardless (the check runs against Cilium's own compiled-in scheme, not the installed CRD), so that field is **not** evidence the feature works; `kubectl get tcproutes.v1.gateway.networking.k8s.io` is the real test. This is what git-over-SSH on the shared Gateway needs.
 
 To check before revisiting:
 
@@ -178,8 +186,8 @@ kubectl get crd tcproutes.gateway.networking.k8s.io \
 
 Two mechanical notes for the next bump:
 
-- The `gateway-api` Kustomization is `prune: true`, so a bundle that *removes* a CRD would delete it. The 1.5.1 → 1.6.1 move only added one (`xbackends`), but this must be re-checked per bump.
-- The bundle installs an enforcing `ValidatingAdmissionPolicy` (`safe-upgrades.gateway.networking.k8s.io`) that rejects installing bundles older than the current one and experimental CRDs on top of standard-channel ones. It does **not** block forward upgrades — but having moved to 1.6.1, rolling back below it now requires deleting the policy first.
+- The `gateway-api` Kustomization is `prune: true`, so a bundle that *removes* a CRD would delete it. The move to 1.6.x only added one (`xbackends`), but this must be re-checked per bump.
+- The bundle installs an enforcing `ValidatingAdmissionPolicy` (`safe-upgrades.gateway.networking.k8s.io`) that rejects installing bundles older than the current one and experimental CRDs on top of standard-channel ones. It does **not** block forward upgrades — but rolling *back* below the installed bundle requires deleting the policy first.
 
 ### Hierarchy
 
@@ -306,8 +314,7 @@ Hosts outside the cluster (`pi`, `synology` with its `nas` CNAME, `pve`) are not
 external-dns's: OpenTofu publishes them from `infra/terraform/external.tf`
 (`ip_last` is the last octet), applied by hand. Each must match its line in
 `kubernetes/apps/network/blocky/app/blocky.conf`. The LAN resolvers answer from Blocky,
-so a wrong Cloudflare record only shows up for Netbird clients (`pi` pointed at `.1`
-until 2026-12).
+so a wrong Cloudflare record only shows up for Netbird clients.
 
 No Cloudflare proxy. External access requires Netbird VPN.
 
@@ -343,7 +350,7 @@ spec:
           port: 8080
 ```
 
-HTTP→HTTPS redirect is handled by the `httproute-redirect` resource on the `http` listener (`kubernetes/apps/gateway/shared-gateway/config/httproute-redirect.yml`) — individual app HTTPRoutes only need to target the `https` listener.
+HTTP→HTTPS redirect is handled by the `redirect-http-to-https` HTTPRoute on the `http` listener (`kubernetes/apps/gateway/shared-gateway/config/httproute-redirect.yml`) — individual app HTTPRoutes only need to target the `https` listener.
 
 ---
 

@@ -74,10 +74,16 @@ FluxCD picks up the commit → Sealed Secrets controller decrypts → `Secret` i
 
 **The plaintext files are not a backup.** The gitignored `*-secret.yml` files exist only
 on the workstation, nothing in this repo backs them up, and they are the only source for
-re-sealing if the controller key is lost. Some sealed files have no plaintext sibling at
-all: 16 of the 80 tracked `*-sealed.yml` files had no `<same-prefix>-secret.yml` beside
-them when counted on 2026-11-13. Those values exist only as ciphertext in git and as
-live Secrets in the cluster.
+re-sealing if the controller key is lost. Many sealed files have no plaintext sibling at
+all — check before assuming one exists:
+
+```bash
+for f in $(git ls-files | grep '\-sealed\.yml$'); do
+  s="${f%-sealed.yml}-secret.yml"; [ -f "$s" ] || echo "no plaintext: $f"
+done
+```
+
+Those values exist only as ciphertext in git and as live Secrets in the cluster.
 
 ### Flux Variable Substitution (`cluster-secrets`)
 
@@ -163,8 +169,8 @@ kubectl rollout restart deployment sealed-secrets-controller -n kube-system
 
 ### Rotating the Controller Key After a Compromise
 
-> **Untested.** Written 2026-12-10 from the repo state and the upstream sealed-secrets
-> README and chart `values.yaml`. Never performed here. Correct it on first use.
+> **Untested.** Written from the repo state and the upstream sealed-secrets README and
+> chart `values.yaml`. Never performed here. Correct it on first use.
 
 Scheduled rotation stays off (`keyrenewperiod: "0"`). This is only for when the private
 key may have leaked: a stray `kubectl get secret … -o yaml`, a copy of the key backup, or
@@ -250,17 +256,18 @@ app crashloops with `password authentication failed` / the Database reports
 
 Apps need the DB password in their own namespace. **Reflector** (in `kube-system`) mirrors the secret automatically.
 
-On the SealedSecret template in `postgres/<app>/database/app/role-sealed.yml`, add annotations:
+On the SealedSecret template in `kubernetes/apps/<app>/database/app/role-sealed.yml` (which
+seals to a Secret in the `postgres` namespace), add annotations:
 
 ```yaml
 metadata:
   name: myapp-role-secret
   namespace: postgres
   annotations:
+    reflector.v1.k8s.emberstack.com/reflection-allowed: "true"
+    reflector.v1.k8s.emberstack.com/reflection-allowed-namespaces: "myapp"
     reflector.v1.k8s.emberstack.com/reflection-auto-enabled: "true"
     reflector.v1.k8s.emberstack.com/reflection-auto-namespaces: "myapp"
-    reflector.v1.k8s.emberstack.com/reflection-auto-allowed: "true"
-    reflector.v1.k8s.emberstack.com/reflection-auto-allowed-namespaces: "myapp"
 ```
 
 Reflector watches for changes to `postgres/myapp-role-secret` and syncs it to `myapp/myapp-role-secret`. The app then references:
@@ -311,9 +318,9 @@ data:
 Use the Helm-valuesFrom style when credentials need to populate a chart values list.
 
 Because git owns the value on both sides, rebuilding the realm does **not** rotate
-anything — the opposite of the old Zitadel arrangement, where a database reset silently
-reissued every app's credentials and apps without `reloader.stakater.com/auto` kept
-authenticating with secrets that no longer existed.
+anything: a realm reset leaves every client secret exactly as committed, so an app keeps
+authenticating. Rotation means changing the sealed value and the Keycloak client in the
+same commit.
 
 **Generate these with `openssl rand -hex 32`, never `openssl rand -base64`.** Base64
 emits `+`, which decodes as a SPACE in a form-encoded client-credentials body: Keycloak

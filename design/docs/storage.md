@@ -13,7 +13,8 @@
 
 ## democratic-csi (`nfs-client`)
 
-**Provisioner:** `org.democratic-csi.nfs-client`
+**Provisioner:** `synology.democratic-csi.nfs-client` (the chart composes
+`<family>.democratic-csi.<driver>` from `driver.config.driver: nfs-client`)
 
 The controller mounts the Synology parent NFS share (`synology.<domain>:/volume2/Kubernetes`, mounted in the controller at `/mnt/kubernetes.nfs`) at startup via a `postStart` lifecycle hook. For each PVC, it creates a subdirectory under that share. No Synology REST API is needed.
 
@@ -126,13 +127,14 @@ metadata:
   name: media-nfs
 spec:
   capacity:
-    storage: 10Ti
+    storage: 2Ti
   accessModes: [ReadWriteMany]
   nfs:
     server: 172.16.20.2
     path: /volume2/Media
   mountOptions:
     - nfsvers=4   # NOT nfsvers=4.1 — Talos kernel limitation
+    - hard
   persistentVolumeReclaimPolicy: Retain
 ```
 
@@ -154,7 +156,8 @@ An `openebs-hostpath` PVC is a **plain directory on the node's `EPHEMERAL` parti
 - **They cannot be expanded in place**, because there is nothing to expand; the only lever is growing the node disk (see `design/runbook/operations.md` → *Grow the node disks*).
 - Everything on the node competes for the same space: container images, etcd, logs, and every other hostpath PVC.
 
-Nodes are 100 GB (`EPHEMERAL` ≈ 105 GB after Talos claims the other partitions). Current consumers:
+Nodes are 100 GB (`EPHEMERAL` ≈ 105 GB after Talos claims the other partitions); `llm-1`
+is provisioned with 250 GB. Current consumers:
 
 | Node | `/var/lib/containerd` | `/var/openebs` |
 |---|---|---|
@@ -162,7 +165,11 @@ Nodes are 100 GB (`EPHEMERAL` ≈ 105 GB after Talos claims the other partitions
 | cp-2 | ~30 GB | ~1.4 GB → ~2.5 GB (matcha world, pregenerated) |
 | cp-3 | ~28 GB | ~1.4 GB → ~2.5 GB (vanilla world, pregenerated) |
 
-`obsidian/couchdb-data` is pinned to **cp-1**, sharing the node with Plex's config. It
+`obsidian/couchdb-data` is pinned to **cp-1**, sharing the node with Plex's config. The
+full hostpath set, read from PV node affinity: cp-1 — `plex-config-local`,
+`couchdb-data`, `vmsingle-…`, `protonmail-bridge-config`, `data-openbao-0`; cp-2 —
+`jellyfin-config-local`, `matcha-data`, `data-openbao-2`; cp-3 — `vanilla-data`,
+`data-trivy-server-0`, `data-openbao-1`; `llm-1` — `clef-data`. It
 is negligible in size — an Obsidian vault is text plus one header per chunk — so it
 does not change the capacity picture, but it is a fourth hostpath consumer and it means
 cp-1 now carries both a media-server config DB and the notes sync backend. Re-check

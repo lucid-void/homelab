@@ -49,7 +49,8 @@ kubernetes/
 ├── flux/
 │   ├── config/
 │   │   ├── kustomization.yml
-│   │   └── cluster.yml           # GitRepository + root cluster Kustomization
+│   │   ├── cluster.yml           # GitRepository home-kubernetes + root cluster Kustomization
+│   │   └── gitea-deploy-key-sealed.yml   # the SSH key the GitRepository reads
 │   ├── apps.yml                  # Root apps Kustomization → kubernetes/apps/
 │   ├── repositories/
 │   │   ├── helm/                 # HelmRepository sources (one file per chart registry)
@@ -141,7 +142,7 @@ Flux Kustomization names are globally unique within `flux-system`. Naming scheme
 
 ### targetNamespace
 
-Most Kustomizations set `spec.targetNamespace`. **Critical:** `targetNamespace` overrides the namespace on ALL resources in the path, including those with explicit `metadata.namespace`. Only use `targetNamespace` when every resource in the path belongs to that one namespace. Cross-namespace RBAC needs its own Kustomization without `targetNamespace`. The worked example was `kubernetes/apps/auth/bootstrap-rbac/`: `zitadel-bootstrap` set `targetNamespace: auth`, so the Roles it needed in `gitea`, `immich`, `media` and the rest could not live in the same path. That directory went with the Keycloak migration and the rest of `auth/` with Zitadel's retirement (2026-09-21), so nothing in the repo demonstrates the trap today — the rule stands regardless.
+Most Kustomizations set `spec.targetNamespace`. **Critical:** `targetNamespace` overrides the namespace on ALL resources in the path, including those with explicit `metadata.namespace`. Only use `targetNamespace` when every resource in the path belongs to that one namespace. Cross-namespace RBAC needs its own Kustomization without `targetNamespace` — a `Roles` set for other namespaces cannot live in the same path as a Kustomization that forces one.
 
 ### Variable Substitution
 
@@ -194,7 +195,7 @@ Then add it to `kubernetes/flux/repositories/helm/kustomization.yml`.
 ## HelmRelease Conventions
 
 - Chart version: pin an exact version and let Renovate raise the bump. Every HelmRelease
-  does this except `reflector`, which floats on a major wildcard
+  does this
 - `valuesFrom`: use for secrets that must come from a Secret rather than inline values
 - `postRenderers`: avoid unless absolutely necessary
 - `crds: CreateReplace` — use for charts that ship CRDs
@@ -234,7 +235,7 @@ spec:
 
 ### app-template Service/Deployment Naming
 
-**Single controller named `app`** → Deployment is `{release-name}` (e.g. `homebox`, `gitea`).
+**Single controller named `app`** → Deployment is `{release-name}` (e.g. `homebox`, `romm`).
 **Two+ controllers** → all get `{release-name}-{controller}` (e.g. `paperless-app`, `immich-server`).
 Same rule applies to Services.
 
@@ -302,7 +303,7 @@ spec:
         name: cluster-settings
       - kind: Secret
         name: cluster-secrets
-        optional: true
+        optional: false   # a missing secret must fail the reconcile, not render `myapp.`
 ```
 
 ### 4. Wire into namespace kustomization
