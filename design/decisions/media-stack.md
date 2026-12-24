@@ -11,6 +11,18 @@ linuxserver image — it uses `ghcr.io/seerr-team/seerr` with pod `securityConte
 (`runAsUser`/`runAsGroup`/`fsGroup`) instead of PUID/PGID env vars. Shared `media-nfs`
 RWX PVC for the Synology Media share; per-service `nfs-client` PVC for config.
 
+**SABnzbd behind the Gateway.** SABnzbd answers 403 to any request with an
+`X-Forwarded-For` header unless `verify_xff_header` is on and the sender is in
+`xff_trusted_hosts`; the Gateway always adds that header. The `trust-gateway`
+initContainer sets those two keys in `sabnzbd.ini` on every start and leaves the other
+settings alone, so a change to either in the web UI lasts only until the next restart.
+It trusts the pod CIDR: the Gateway connects from the Cilium ingress IPs, one per node,
+which can change when a node is rebuilt. The cost is that any pod can state a false client
+address. That grants no access a pod lacks, since SABnzbd already counts private
+addresses as local, but it can sidestep the per-address login lockout. With no list set,
+SABnzbd trusts every private range, which is wider. On a first install there is no file
+yet, so the container does nothing until the next start.
+
 **Manga stack.** Suwayomi-Server (downloader) + Kavita (reader) in `media`, both
 `app-template`, writing/reading `media-nfs` subPath `Manga`. Single `app-template`
 HelmRelease: controller `app` (`ghcr.io/suwayomi/suwayomi-server`, port `4567`,
