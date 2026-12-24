@@ -4,26 +4,23 @@ kind: Job
 metadata:
   name: kavita-bootstrap
   namespace: media
-  annotations:
-    ignore-check.kube-linter.io/no-read-only-root-fs: "alpine bootstrap installs packages at startup"
-    ignore-check.kube-linter.io/run-as-non-root: "alpine bootstrap installs packages at startup"
 spec:
   ttlSecondsAfterFinished: 86400
   backoffLimit: 10
   template:
     spec:
       restartPolicy: OnFailure
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        runAsGroup: 65534
       containers:
         - name: bootstrap
-          image: alpine:3.25
+          image: ghcr.io/lucid-void/backup-tools:v1.3.0
           command: ["/bin/sh", "-c"]
           args:
             - |
               set -eu
-              if ! timeout 300 apk add --no-cache curl jq; then
-                echo "FATAL: apk add failed or exceeded 300s" >&2
-                exit 1
-              fi
               BASE="http://kavita:5000"
 
               echo "Waiting for Kavita to be ready..."
@@ -85,9 +82,20 @@ spec:
             - secretRef:
                 name: kavita-oidc-secret
                 optional: true
+          securityContext:
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
           resources:
             requests:
               memory: 32Mi
               cpu: 25m
             limits:
               memory: 96Mi
+      volumes:
+        - name: tmp
+          emptyDir: {}

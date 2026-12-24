@@ -71,11 +71,10 @@ spec:
               fields: [k8s.ns.name, container.image.repository, container.name, proc.pname, proc.exepath]
               values:
                 - [media, ghcr.io/haveagitgat/tdarr, app, Tdarr_Server_Ru, /usr/lib/jellyfin-ffmpeg/ffmpeg]
-            - name: kavita_bootstrap_alpine
+            - name: etcd_snapshot_talosctl
               fields: [k8s.ns.name, container.image.repository, container.name, proc.exe, proc.exepath]
               values:
-                - [media, docker.io/library/alpine, bootstrap, curl, /usr/bin/curl]
-                - [media, docker.io/library/alpine, bootstrap, jq, /usr/bin/jq]
+                - [kube-system, ghcr.io/lucid-void/backup-tools, backup, /tmp/talosctl, /tmp/talosctl]
           override:
             exceptions: append
 

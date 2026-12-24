@@ -30,17 +30,19 @@ spec:
         initContainers:
           oidc-config:
             image:
-              repository: alpine
-              tag: "3.25"
+              repository: ghcr.io/lucid-void/backup-tools
+              tag: v1.3.0
+            securityContext:
+              runAsUser: 0
+              runAsGroup: 0
+              runAsNonRoot: false
+              readOnlyRootFilesystem: true
+              allowPrivilegeEscalation: false
             command:
               - /bin/sh
               - -c
               - |
                 set -eu
-                if ! timeout 300 apk add --no-cache jq; then
-                  echo "FATAL: apk add failed or exceeded 300s" >&2
-                  exit 1
-                fi
                 F=/config/appsettings.json
                 [ -f "$F" ] || echo '{}' > "$F"
                 if [ -n "$${OIDC_CLIENT_ID:-}" ] && [ -n "$${OIDC_CLIENT_SECRET:-}" ]; then
@@ -102,3 +104,9 @@ spec:
           - path: /data
             subPath: Manga
             readOnly: true
+      tmp:
+        type: emptyDir
+        advancedMounts:
+          app:
+            oidc-config:
+              - path: /tmp

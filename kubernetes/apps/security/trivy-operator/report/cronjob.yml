@@ -7,8 +7,6 @@ metadata:
   annotations:
     # deliberate: the TTL clears a failed Job so KubeJobFailed does not re-fire. See design/decisions/backups.md.
     ignore-check.kube-linter.io/job-ttl-seconds-after-finished: "deliberate - see comment"
-    ignore-check.kube-linter.io/no-read-only-root-fs: "alpine bootstrap installs packages at startup"
-    ignore-check.kube-linter.io/run-as-non-root: "alpine bootstrap installs packages at startup"
 spec:
   schedule: "0 8 * * 1"
   concurrencyPolicy: Forbid
@@ -24,18 +22,28 @@ spec:
           serviceAccountName: security-reporter
           restartPolicy: Never
           securityContext:
-            runAsNonRoot: false
+            runAsNonRoot: true
+            runAsUser: 65534
+            runAsGroup: 65534
           volumes:
+            - name: tmp
+              emptyDir: {}
             - name: script
               configMap:
                 name: security-report-script
                 defaultMode: 0755
           containers:
             - name: reporter
-              image: alpine:3.25
-              command: ["/bin/sh", "-c"]
-              args:
-                - timeout 300 apk add --no-cache bash curl jq kubectl && exec /bin/bash /scripts/report.sh
+              image: ghcr.io/lucid-void/backup-tools:v1.3.0
+              command: ["/bin/bash", "/scripts/report.sh"]
+              env:
+                - name: HOME
+                  value: /tmp
+              securityContext:
+                readOnlyRootFilesystem: true
+                allowPrivilegeEscalation: false
+                capabilities:
+                  drop: ["ALL"]
               envFrom:
                 - secretRef:
                     name: gotify-secret
@@ -43,6 +51,8 @@ spec:
               volumeMounts:
                 - name: script
                   mountPath: /scripts
+                - name: tmp
+                  mountPath: /tmp
               resources:
                 requests:
                   memory: 128Mi

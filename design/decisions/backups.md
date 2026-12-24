@@ -300,8 +300,8 @@ rebuild path, or an in-place restore into production.
 - **Prefer `backup-tools` plus a ConfigMap-mounted script over `apk add curl jq kubectl`
   at container start**, and move all consumers to a new image tag together — leaving some
   behind keeps two copies of a ~200MB layer on every node's `/var`, the partition that
-  trips `NodeFilesystemAlmostFull`. Only `gitea-db-bootstrap` and `kavita-bootstrap`
-  still do a start-time `apk add`.
+  trips `NodeFilesystemAlmostFull`. No workload does a start-time
+  `apk add` any more.
 
 ## Verify
 

@@ -40,10 +40,6 @@ spec:
               - -c
               - |
                 set -e
-                if ! timeout 300 apk add --no-cache unzip wget; then
-                  echo "FATAL: apk add failed or exceeded 300s" >&2
-                  exit 1
-                fi
                 cd /var/www/FreshRSS/extensions
 
                 wget -q -O youlag.zip \
@@ -56,6 +52,7 @@ spec:
                 unzip -qo aisummary.zip
                 mv xExtension-AiSummary-1.1.0 xExtension-AiSummary
                 rm aisummary.zip
+                chmod -R go-w xExtension-*
 
         containers:
           app:
