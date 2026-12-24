@@ -155,6 +155,9 @@ spec:
             app:
               - path: /scripts
                 readOnly: true
+              - path: /custom-services.d/swap-log
+                subPath: swap-log-service.sh
+                readOnly: true
       cache:
         type: emptyDir
         advancedMounts:

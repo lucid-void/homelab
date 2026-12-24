@@ -13,3 +13,4 @@ configMapGenerator:
   - name: tdarr-scripts
     files:
       - ./scripts/tdarr-swap.sh
+      - ./scripts/swap-log-service.sh

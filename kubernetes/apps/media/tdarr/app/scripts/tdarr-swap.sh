@@ -11,10 +11,15 @@ SYNC_TOLERANCE="$${SYNC_TOLERANCE:-0.1}"
 SSIM_MIN="$${SSIM_MIN:-0.95}"
 SSIM_POINTS="$${SSIM_POINTS:-5}"
 SSIM_SECONDS="$${SSIM_SECONDS:-10}"
+SWAP_LOG="$${SWAP_LOG:-/app/logs/tdarr-swap.log}"
 
 say() { printf 'swap: %s\n' "$*"; }
-verify_fail() { say "VERIFY FAILED: $*" >&2; exit 10; }
-swap_fail() { say "SWAP REFUSED: $*" >&2; exit 20; }
+log_fail() {
+  line=$(printf '%s | file: %s' "$*" "$orig" | tr '\n' ' ')
+  { say "$line" >> "$SWAP_LOG"; } 2>/dev/null || :
+}
+verify_fail() { say "VERIFY FAILED: $*" >&2; log_fail "VERIFY FAILED: $*"; exit 10; }
+swap_fail() { say "SWAP REFUSED: $*" >&2; log_fail "SWAP REFUSED: $*"; exit 20; }
 
 [ $# -eq 2 ] || { echo "usage: $0 <original> <output>" >&2; exit 2; }
 orig=$1

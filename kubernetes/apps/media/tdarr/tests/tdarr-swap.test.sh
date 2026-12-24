@@ -5,6 +5,7 @@ FFMPEG="${FFMPEG:-ffmpeg}"
 FFPROBE="${FFPROBE:-ffprobe}"
 export MEDIA_ROOT="${MEDIA_ROOT:-/Media/.tdarr-test}"
 export TRASH_DIR="$MEDIA_ROOT/.trash"
+export SWAP_LOG="$MEDIA_ROOT/swap-$$.log"
 T="$MEDIA_ROOT/run-$$"
 mkdir -p "$T" "$TRASH_DIR"
 fail=0
@@ -139,7 +140,25 @@ exit_is "HEVC source refused (20)" 20 sh "$SWAP" "$T/w.hevc.mkv" "$T/w.out.mkv"
 mkout "$T/r.mkv" "$T/r.out.mp4" -crf 24 -tag:v hvc1
 exit_is "timestamp rounding is not a wrong picture" 0 env VERIFY_ONLY=1 sh "$SWAP" "$T/r.mkv" "$T/r.out.mp4"
 
+logged() { [ "$(wc -l < "$SWAP_LOG")" -eq 1 ] && grep -qF -- "$1" "$SWAP_LOG" && grep -qF -- "| file: $2" "$SWAP_LOG"; }
+mksrc "$T/s.mkv"; mkout "$T/s.mkv" "$T/s.out.mkv"; mkout "$T/s.mkv" "$T/s.short.mkv" -t 3
+: > "$SWAP_LOG"
+exit_is "log: verify failure exits 10" 10 sh "$SWAP" "$T/s.mkv" "$T/s.short.mkv"
+check "log: verify failure has one line with reason and file" logged "VERIFY FAILED: duration 3" "$T/s.mkv"
+: > "$SWAP_LOG"
+exit_is "log: refusal exits 20" 20 sh "$SWAP" "$T/s.out.mkv" "$T/s.short.mkv"
+check "log: refusal has one line with reason and file" logged "SWAP REFUSED: source codec is 'hevc'" "$T/s.out.mkv"
+exit_is "log: unwritable log keeps exit 10" 10 env SWAP_LOG=/nonexistent/x sh "$SWAP" "$T/s.mkv" "$T/s.short.mkv"
+exit_is "log: unwritable log keeps exit 20" 20 env SWAP_LOG=/nonexistent/x sh "$SWAP" "$T/s.out.mkv" "$T/s.short.mkv"
+m=$(SWAP_LOG=/nonexistent/x sh "$SWAP" "$T/s.mkv" "$T/s.short.mkv" 2>&1)
+check "log: unwritable log adds nothing to stderr" test "$(printf '%s\n' "$m" | wc -l)" -eq 1
+: > "$SWAP_LOG"
+exit_is "log: unwritable log does not stop a swap" 0 env SWAP_LOG=/nonexistent/x sh "$SWAP" "$T/s.mkv" "$T/s.out.mkv"
+mksrc "$T/t.mkv"; mkout "$T/t.mkv" "$T/t.out.mkv"
+exit_is "log: success exits 0" 0 sh "$SWAP" "$T/t.mkv" "$T/t.out.mkv"
+check "log: success writes nothing" test ! -s "$SWAP_LOG"
+
 exit_is "no args exits 2" 2 sh "$SWAP"
 
-rm -rf "$T" "$TRASH_DIR/run-$$"
+rm -rf "$T" "$TRASH_DIR/run-$$" "$SWAP_LOG"
 if [ "$fail" -eq 0 ]; then echo "ALL PASSED"; else echo "SOME FAILED"; exit 1; fi

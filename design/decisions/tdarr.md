@@ -33,6 +33,12 @@ the flow, the test encode and the pilot are runtime work still to do (Gitea issu
   swapped file against its trashed original. The original is renamed into
   `/Media/.tdarr-trash/<relative path>` and touched; the output takes its path. A source that is not H.264, is over 1088 lines, HDR (PQ/HLG)
   or Dolby Vision is refused (exit 20) before anything else, whatever the flow filters let through.
+- **A failed check or refused swap is also written to the node's container log**, one line with the
+  reason, the measured value and the file, so VictoriaLogs keeps it (Tdarr stores the script's
+  stderr only in the job report). The script appends to `/app/logs/tdarr-swap.log` (`SWAP_LOG`), and
+  a root service mounted at `/custom-services.d/swap-log` tails that file to the container's stdout.
+  The script runs as uid 2202 and cannot open `/proc/1/fd/*`: PID 1 is root and its pipes are
+  root-only. A log that cannot be written is ignored and never changes the exit code.
 - **`tdarr-trash-purge`** CronJob (daily 04:23) deletes trash files older than 14 days by mtime, and
   stale files (older than a day) in `/Media/.tdarr-staging`, where a flow puts a finished encode
   before the swap. A crash or power cut can leave a half-written file there.
@@ -115,4 +121,5 @@ mise exec -- kubectl get deploy -n media tdarr-server tdarr-node
 mise exec -- kubectl get deploy -n media tdarr-node -o jsonpath='{.spec.template.spec.nodeName}{" "}{.spec.template.spec.containers[0].resources}{"\n"}'
 mise exec -- kubectl exec -n media deploy/tdarr-node -- ls /Media/.tdarr-trash
 mise exec -- kubectl get cronjob -n media tdarr-trash-purge
+mise exec -- kubectl logs -n media deploy/tdarr-node | grep 'swap:'
 ```
