@@ -1,5 +1,7 @@
 # Cilium and Gateway API
 
+**Contents:** Current state · Rules · Verify
+
 **Read before editing:** `kubernetes/apps/kube-system/cilium/`, `kubernetes/apps/gateway/`, `kubernetes/talos/talconfig.yaml`
 
 ## Current state
