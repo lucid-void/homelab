@@ -5,5 +5,5 @@ resources:
   - ./helmrelease.yml
   - ./route.yml
   - ./tcproute.yml
-  - ./values-sealed.yml
+  - ./admin-sealed.yml
   - ./oidc-sealed.yml

@@ -1,0 +1,17 @@
+---
+# PLACEHOLDER: do not merge until kubernetes/apps/gitea/seal-admin-secret.sh has
+# replaced this file. These values do not decrypt, so the Secret would never exist.
+apiVersion: bitnami.com/v1alpha1
+kind: SealedSecret
+metadata:
+  name: gitea-admin-secret
+  namespace: gitea
+spec:
+  encryptedData:
+    username: PLACEHOLDER
+    password: PLACEHOLDER
+  template:
+    metadata:
+      name: gitea-admin-secret
+      namespace: gitea
+    type: Opaque

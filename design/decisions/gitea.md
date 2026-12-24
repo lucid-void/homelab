@@ -59,8 +59,7 @@ The chart fails to render with both `valkey` and `valkey-cluster` enabled, and
 provider name segment is case-sensitive and must match `gitea.oauth[].name` exactly.
 The sealed `gitea-oidc-secret` carries a `values.yaml` key containing the full
 `gitea.oauth` list (`key`, `secret`, `autoDiscoverUrl`, `groupClaimName`, `adminGroup`).
-The HelmRelease uses two `valuesFrom` entries: the static sealed secret (admin password)
-and the OIDC secret. `groupClaimName: gitea_roles` and `adminGroup: admin` make an SSO
+The HelmRelease reads it through `valuesFrom`. `groupClaimName: gitea_roles` and `adminGroup: admin` make an SSO
 account's admin flag follow its Keycloak role at each login. The local admin account from
 the chart is not an SSO account and keeps its flag.
 
@@ -71,9 +70,17 @@ unlinks every account that was linked through it, so delete it only after a succ
 login through the new one. Flux's helm-controller also does **not** watch `valuesFrom`
 Secrets: after changing one, `flux reconcile helmrelease gitea -n gitea --force`, or the
 pod restarts with the old values. `DISABLE_REGISTRATION: false` +
-`ALLOW_ONLY_EXTERNAL_REGISTRATION: true` allows OIDC self-register. Admin account uses
-`passwordMode: initialOnlyNoReset` (`initialSetup` is invalid from chart v10 onward;
-valid values are `keepUpdated`, `initialOnlyNoReset`, `initialOnlyRequireReset`).
+`ALLOW_ONLY_EXTERNAL_REGISTRATION: true` allows OIDC self-register.
+
+**Local admin account.** `void`, a break-glass login beside SSO; nothing in the repo
+logs in with it. The chart reads the keys `username` and `password` from the sealed
+`gitea-admin-secret` (`gitea.admin.existingSecret`), so the Deployment holds only a
+reference. `passwordMode: keepUpdated` sets the password from that Secret at every pod
+start: the sealed value always wins and a password changed in the web UI lasts until the
+next restart. The `initialOnly*` modes never touch an existing account, so a re-sealed
+password would do nothing. To rotate: run `kubernetes/apps/gitea/seal-admin-secret.sh`,
+and in the same PR change a `gitea.podAnnotations` value, because a changed Secret alone
+does not restart the pod.
 
 **Primary repo for this homelab.** `lucid-void/homelab` on Gitea is where every branch,
 PR and merge happens (the owner, agent sessions, Renovate). It was a pull mirror of GitHub
@@ -117,6 +124,12 @@ PRs are reviewed on request. Its trigger is an Orca automation outside this repo
 
 ## Rules
 
+- **Never set `gitea.admin.password` in values, sealed or not** — the chart renders it as
+  a literal env value on the Deployment, readable by anyone who can list Deployments or
+  ReplicaSets, which includes the Flux web viewer role.
+- **Never raise `revisionHistoryLimit` back from `0` by dropping the `postRenderers`
+  patch while a ReplicaSet with a literal password exists** — `0` is what deletes them.
+  `kubectl rollout undo` has nothing to return to; roll back through git.
 - **Flux dials port 2222, not 22** — `gitea-ssh` is headless, so there is no Service
   port mapping; the `known_hosts` entry is `[gitea-ssh.gitea.svc.cluster.local]:2222`.
   Rotating Gitea's SSH host key breaks the fetch until the seal script is re-run.

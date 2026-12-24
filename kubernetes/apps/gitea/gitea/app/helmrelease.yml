@@ -23,11 +23,21 @@ spec:
       retries: 3
   valuesFrom:
     - kind: Secret
-      name: gitea-helm-values
-      valuesKey: values.yaml
-    - kind: Secret
       name: gitea-oidc-secret
       valuesKey: values.yaml
+  # The chart has no value for this. 0 deletes every old ReplicaSet once a rollout
+  # completes: those made before gitea-admin-secret carry the old admin password as
+  # a literal env value. Roll back through git, not `kubectl rollout undo`.
+  postRenderers:
+    - kustomize:
+        patches:
+          - target:
+              kind: Deployment
+              name: gitea
+            patch: |
+              - op: add
+                path: /spec/revisionHistoryLimit
+                value: 0
   values:
     # The chart defaults the image tag to its own appVersion, so the Gitea
     # version only moves when a chart release happens to move it. Pin the tag
@@ -137,9 +147,13 @@ spec:
 
     gitea:
       admin:
-        username: void
+        # Keys `username` and `password`. Never set `password` here: the chart
+        # renders it as a literal env value on the Deployment.
+        existingSecret: gitea-admin-secret
         email: mxmclaeys@gmail.com
-        passwordMode: initialOnlyNoReset
+        # Sync the password from the Secret at every pod start. With the
+        # initialOnly modes a changed Secret never reaches an existing account.
+        passwordMode: keepUpdated
 
       config:
         database:
