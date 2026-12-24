@@ -111,7 +111,8 @@ See `design/docs/networking.md` for the full reference. Summary:
   full kube-proxy replacement
 - **Ingress:** Cilium Gateway API — single `shared` Gateway at `172.16.20.50` (L2
   announcement)
-- **TLS:** cert-manager, wildcard `*.<domain>` via Let's Encrypt DNS-01/Cloudflare
+- **TLS:** cert-manager, wildcard `*.<domain>` via Let's Encrypt DNS-01/Cloudflare, issued
+  by the `letsencrypt-production` `ClusterIssuer`
 - **DNS:** external-dns publishes to Cloudflare, opt-in annotation per HTTPRoute/GRPCRoute;
   the LAN resolves through Blocky (`design/decisions/dns.md`)
 - **Netbird VPN** runs as a Talos extension on every node, adding a `wt0` interface at
@@ -161,7 +162,9 @@ namespace backed by CNPG Postgres, deployed by the official Keycloak Operator.
 
 See `design/docs/gitops.md` for the full reference. Summary:
 
-- **Git source:** `github.com/lucid-void/Homelab`, branch `main`, path `kubernetes/`
+- **Git source:** Gitea `lucid-void/homelab` (the `home-kubernetes` `GitRepository`,
+  branch `main`), path `kubernetes/`; GitHub holds the public copy of `main` and is the
+  documented fallback source if Gitea is down (`design/decisions/gitea.md`)
 - FluxCD with single root Kustomization pointing to `kubernetes/apps/`
 - No `infrastructure/` split — operators (Cilium, Sealed Secrets, CNPG,
   democratic-csi) live in `kubernetes/apps/kube-system/` and
