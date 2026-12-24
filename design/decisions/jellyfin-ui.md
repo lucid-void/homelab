@@ -120,7 +120,7 @@ it turns cosmetic breakage into a lockout.
 
 `9p4/jellyfin-plugin-sso`, which every guide still points at, **is archived and does not
 load on 10.11 or newer**. The `Flowfin` revival is gone too: its repo and manifest both
-return 404 (checked 2026-12-23). The source is now
+return 404. The source is
 `K0lin/jellyfin-plugin-sso`.
 
 **If a "Community SSO for Jellyfin" (Flowfin) build is ever found installed, uninstall it
@@ -331,7 +331,7 @@ curl -s "http://gotify.monitoring.svc.cluster.local/message?limit=5" \
 **Abyss** (`AumGupta/abyss-jellyfin`).
 
 Jellyfin 12's React/MUI migration broke essentially the whole community theme scene: the
-curated `awesome-jellyfin` list now hides every theme it used to carry — Ultrachromic,
+curated `awesome-jellyfin` list marks almost all of its themes — Ultrachromic,
 Zesty, Finity, Flow, scyfin, Catppuccin, NetFin, Jamfin — as "may not work anymore",
 leaving Abyss, Jellyfish and ElegantFin.
 

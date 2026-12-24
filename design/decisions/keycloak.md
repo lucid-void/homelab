@@ -23,7 +23,7 @@ Deployed by the **official Keycloak Operator**, installed from
 `/kubernetes` — the same GitRepository pattern as the Gateway API CRD bundle.
 
 Considered and rejected: the Bitnami chart (images moved to `bitnamilegacy` and
-Keycloak was dropped from Bitnami Secure, so it no longer resolves); a community chart
+the hardened Bitnami catalogue does not publish Keycloak, so it does not resolve); a community chart
 such as codecentric keycloakx (a third-party dependency for the component that gates
 all authentication — the same bet that just failed with Bitnami); `bjw-s/app-template`
 with the upstream image (cheaper, but hands every Keycloak sharp edge to us by hand:
@@ -111,7 +111,7 @@ above). It authenticates as the
 realm → Clients → `keycloak-operator` → Service accounts roles → Assign role → filter by
 clients. Until then those parts log `blocked` and are skipped without failing the Job, and
 a new gate is never bound if its groups could not be created first. Nothing in-cluster can
-make this grant: `keycloak-initial-admin` holds `temp-admin`, which no longer exists.
+make this grant: `keycloak-initial-admin` holds `temp-admin`, which does not exist.
 
 ## Per-service entitlement
 

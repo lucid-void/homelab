@@ -281,7 +281,7 @@ a single file to stdout — handy for piping a `.pgdump` straight into `pg_resto
 
 ## OpenBao: openbao-0 lost its disk
 
-> Tested 2026-12-16 on a throwaway cluster with the same chart and config.
+> Tested on a throwaway cluster with the same chart and config.
 
 Use this when all three pods were stopped and `openbao-0` came back without its data: it
 stays in `Init:0/1`, logs `REFUSING to initialize`, and the other two don't start. Leave
@@ -301,7 +301,7 @@ the other disks survived, there is no quorum: restore the snapshot with the wipe
 
 ## Restore OpenBao from a snapshot
 
-> Steps 2 to 4 tested 2026-12-16 on a throwaway cluster, step 1 not. Not yet run on the real
+> Steps 2 to 4 tested on a throwaway cluster, step 1 not. Not yet run on the real
 > one (Gitea issue #199).
 
 A restore replaces everything in OpenBao: secrets, policies, logins, recovery keys. It needs
@@ -354,7 +354,7 @@ the unseal key the snapshot was made with. Apps keep running on the Secrets they
 
 ## Disaster recovery: rebuild application data from Filen
 
-> **Untested.** Written 2026-12-10 from the repo state. It strings existing procedures
+> **Untested.** Written from the repo state. It strings existing procedures
 > together and none of it has been run end to end. Correct it on first use.
 
 Use this when the app data is gone everywhere except the restic repositories on Filen:
@@ -436,7 +436,7 @@ Also not covered: anything on `openebs-hostpath` that has no backup job.
 
 ## The Synology is lost
 
-> **Untested.** Written 2026-12-10 from the repo state. Never performed here. Correct it
+> **Untested.** Written from the repo state. Never performed here. Correct it
 > on first use. Where the repo doesn't say, it says "unknown — owner to fill in".
 
 **What lives on it** (`design/docs/storage.md`, "Synology Share Layout"):
@@ -538,7 +538,7 @@ Common causes that are **not** a broken backup:
 
 ## Keycloak break-glass: locked out of the admin console
 
-> **Untested.** Written 2026-12-10 from the repo state and Keycloak's `kc.sh
+> **Untested.** Written from the repo state and Keycloak's `kc.sh
 > bootstrap-admin` command. Never performed here. Correct it on first use.
 
 Use this when nobody can log in to the **master** realm console
@@ -547,7 +547,7 @@ Use this when nobody can log in to the **master** realm console
 admin straight in the database. Every app gated on Keycloak keeps working throughout, apart
 from the minutes Keycloak is down in step 2. Jellyfin's local admin is the only other
 local login and doesn't help here. `keycloak-initial-admin` is no help either: its
-`temp-admin` no longer exists (`design/decisions/keycloak.md`, "Other gotchas").
+`temp-admin` does not exist (`design/decisions/keycloak.md`, "Other gotchas").
 
 1. **Note the production image**, so the one-off pod runs the same Keycloak version:
    ```bash

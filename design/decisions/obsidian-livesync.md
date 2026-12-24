@@ -41,7 +41,7 @@ capture a torn `.couch` header. Deliberately **no `podAffinity`**, unlike
 `homebox-backup` — `couchdb-data` is `openebs-hostpath`, so its PV already carries
 nodeAffinity from first bind; adding podAffinity on the app pod would
 make the job unschedulable whenever couchdb is already at 0 replicas, exactly the state
-a previously failed run leaves behind.
+a failed run leaves behind.
 
 The vault is stored as CouchDB documents, not plain markdown — a restic snapshot of
 this PVC is not a directly-usable vault; restoring means standing CouchDB back up and

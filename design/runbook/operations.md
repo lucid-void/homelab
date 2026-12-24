@@ -204,7 +204,7 @@ Any CRD listed here blocks the upgrade, and the failure is a dry-run error on th
 ```
 CustomResourceDefinition/imagepolicies.image.toolkit.fluxcd.io dry-run failed (Invalid):
   status.storedVersions[0]: Invalid value: "v1beta2": missing from spec.versions;
-  v1beta2 was previously a storage version, and must remain in spec.versions until a
+  objects still report stored version v1beta2, and must remain in spec.versions until a
   storage migration ensures no data remains persisted in v1beta2
 ```
 

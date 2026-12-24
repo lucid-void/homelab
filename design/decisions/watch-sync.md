@@ -104,10 +104,10 @@ Trakt is not connected to CrossWatch, Plex, Jellyfin, or anything else in this c
 on an ongoing basis — the watch-history import was a one-time backfill, not a sync leg
 (see "One-time Trakt import").
 
-**Durable constraint:** as of 2026-07-30, creating a Trakt API app requires a paid VIP
+**Durable constraint:** creating a Trakt API app requires a paid VIP
 account, and Trakt deleted existing free-account apps. This is why there is no ongoing
 Trakt sync in this design — CrossWatch, like any Trakt integration, needs a Trakt API
-app (`client_id`/`client_secret`) to talk to Trakt at all, and that path is no longer
+app (`client_id`/`client_secret`) to talk to Trakt at all, and that path is not
 available on a free account.
 
 ### Watchlist → request automation

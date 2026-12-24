@@ -37,6 +37,10 @@ the HTTP endpoints carry no `alerts:`.
 Resource requests are sized from a 30-day VictoriaMetrics window — request ≈ p90,
 limit ≈ 2x peak — queried as
 `quantile_over_time(0.90, container_memory_working_set_bytes{metrics_path="/metrics/cadvisor",container!=""}[30d])`.
+CPU is sized the same way from `container_cpu_usage_seconds_total` p95 over 7d, and memory
+also against the working-set peak over that window. Every `container_*` selector needs
+`metrics_path="/metrics/cadvisor"`. Both series come from the kubelet's cAdvisor endpoint;
+there is no metrics-server.
 Deliberately no memory limit on cilium-agent, cilium-envoy and the two democratic-csi
 `driver` containers — OOMKilling the CNI or a CSI driver mid-mount is worse than the
 overrun it would prevent.
@@ -59,7 +63,7 @@ whichever is reached first; the cap drops whole days, oldest first. Data is on a
 `nfs-client` PVC, not backed up. Query it in Grafana (Explore, datasource
 `VictoriaLogs`); it has no route and no login of its own, so never give it one.
 
-- **Keep the data on NFS** — the owner chose it over a local node disk on 2026-12-23
+- **Keep the data on NFS** — owner choice over a local node disk
   (Gitea issue #210).
 - **Never collect logs from an app that prints credentials** — the collector's
   `excludeFilter` skips the pods `protonmail-bridge-*` (a failed IMAP LOGIN is logged
@@ -226,8 +230,8 @@ whichever is reached first; the cap drops whole days, oldest first. Data is on a
     `[BODY].success`. It sets `client.insecure` because DSM's certificate is expired.
 - **Never reinstall Goldilocks/VPA without metrics-server** — the recommender ingests
   nothing without it and emits only its configured floors, so every recommendation is
-  fabricated. There is no metrics-server here, so size workloads from VictoriaMetrics
-  container history instead (Current state).
+  fabricated. There is no metrics-server here; size workloads from the cAdvisor history
+  described under **Current state** (*Resource requests are sized from…*).
 - **Treat `kubelet_volume_stats_*` as reporting the backing filesystem, never the
   PVC, for both storage classes** — `openebs-hostpath` claims all report the node's
   `/var` (a plain directory, no quota; PSA `baseline` forbids `hostPath` on most

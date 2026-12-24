@@ -35,7 +35,7 @@ separate Secret consumed through `extraEnvFrom`.
 a new `major` in the `ClusterImageCatalog` plus `imageCatalogRef.major`. Every database
 and every app on Postgres is down for its duration. The procedure is in
 `design/runbook/operations.md`, "Upgrade Postgres to a new major version". The 17 → 19
-upgrade has run on the cluster: `blocky-logs` moved in place on 2026-12-20 (PR 233),
+upgrade has run on the cluster (`blocky-logs`, in place),
 and both clusters now run 19, so the 17 catalog entry is removed. An upgrade moves more
 than the catalog: every `pg_dump` client (`backup-tools`) has to be the new major too,
 because `pg_dump` refuses to dump a newer server. `blocky-logs` uses the same catalog

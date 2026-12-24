@@ -155,7 +155,7 @@ rebuild path, or an in-place restore into production.
   `reflection-allowed-namespaces: "restore-drill"` on their SealedSecret templates.
 - **A mirror created before its source allows it stays empty until Reflector's hourly
   resync** — Reflector logs `Source … does not permit it` once and does not retry when
-  the source's annotation arrives later. Seen on first rollout (2026-11-15); expect it
+  the source's annotation arrives later; expect it
   again on a cluster rebuild, where the drill namespace and the backup namespaces
   reconcile in no fixed order.
 - **Run the drill's tests in the image, not only locally** — busybox differs from GNU
@@ -167,8 +167,8 @@ rebuild path, or an in-place restore into production.
 
 - **busybox awk does not double a backslash in `gsub(/\\/, "\\\\")`** — the failure
   handler every backup script copies therefore emits invalid JSON whenever the last ten
-  log lines contain a backslash, and Gotify drops the ✗ message silently. Verified in
-  the image 2026-11-15. The drill's `fail_body` escapes with `jq -Rs` instead; the
+  log lines contain a backslash, and Gotify drops the ✗ message silently. Verified in the image.
+  The drill's `fail_body` escapes with `jq -Rs` instead; the
   backup scripts still use the awk form.
 
 - **The five generic jobs share the `media` namespace's `restic-secret` and
@@ -193,16 +193,15 @@ rebuild path, or an in-place restore into production.
   an RWO claim is not held to one node. The uid matches the media apps' `PUID`/`PGID`,
   so files they write `0600` stay readable.
 - **`gitea-backup` mounts `gitea-shared-storage`, Gitea's only data claim** — the old
-  `gitea-data` claim was never mounted by Gitea (its `existingClaim` value was a silent
-  no-op) and has been removed, but the job backed up that unused volume until
-  2026-11-14. Snapshots in the Gitea repo older than that hold a database
-  dump but no repositories.
+  The `gitea-data` claim was never mounted by Gitea (its `existingClaim` value was a
+  silent no-op) and is gone from the job. Snapshots in the Gitea repo older than
+  2026-11-14 hold a database dump but no repositories — a boundary, not a story.
 - **`reactive-resume-backup` runs as `1000:1000`, the app's own uid** — the app writes private
   uploads with mode `0600`, which uid 65534 cannot read. An empty volume is a valid backup.
 - **`gitea-backup` runs as `1000:1000`, Gitea's own uid** — `/data/gitea` is mode `0700`,
   so as 65534 every snapshot lacked the config tree, including `app.ini` and the keys
-  Gitea encrypts its secrets with, and restic exited 3 (first real run, 2026-11-15).
-  Snapshots before the fix hold repositories at best, never `app.ini`.
+  Gitea encrypts its secrets with, and restic exits 3. Snapshots taken before the uid
+  fix hold repositories at best, never `app.ini`.
 - **Keep `--group-by ''` on every `forget`** — restic defaults to `--group-by host,paths`
   and every Job pod has a unique hostname, so each nightly snapshot forms a *group of
   one* that `--keep-daily 30` trivially keeps: retention deletes nothing and `--prune`
@@ -214,7 +213,7 @@ rebuild path, or an in-place restore into production.
   auto-expires a lock it can prove is dead, which requires the lock's hostname to match
   the current host, and every Job pod has a unique hostname — so plain `restic unlock`
   does not clear it and `--remove-all` is the only thing that does. Any restic command
-  blocked on a held lock exits **11** in ~2s. Observed 2026-08-05 on `immich-backup`
+  blocked on a held lock exits **11** in ~2s — seen on `immich-backup`
   (`Exit 11`: the snapshot was written, only `forget --prune` and `check` were skipped,
   so Gotify reported a failure against an otherwise intact repo). `--remove-all` is safe
   **here only** because each repo has exactly one job and every CronJob is
@@ -277,12 +276,12 @@ rebuild path, or an in-place restore into production.
   in the job log and the backup fails silently.
 - **Keep `gsub(/[[:cntrl:]]/, " ")` in that awk** — a raw control character is invalid
   JSON, so Gotify rejects the whole message and `|| true` hides it. `minecraft-backup`'s
-  `du -sh` inventory puts tabs in the log tail, so every early failure there lost its ✗
-  (observed 2026-11-04: the only trace was `KubeJobFailed`).
+  `du -sh` inventory puts tabs in the log tail, so every failure there lost its ✗
+  (the only trace was `KubeJobFailed`).
 - **Only init a repo on `restic cat config` rc=10** — that is the "does not exist" code
   (restic 0.17+); 12 is a wrong password and 1 is anything else, including a Filen blip.
   The old `&>/dev/null` plus init on any failure hid the real error and reported
-  `config file already exists` instead (obsidian 2026-09-27, minecraft 2026-11-04).
+  `config file already exists` instead (seen on obsidian and minecraft).
 - **Leave `backoffLimit: 0` / `restartPolicy: Never` alone** — Job backoff is
   ~10s/20s/40s while the real-world failure (a node reboot) lasts minutes, so retries
   would not help and would only re-enter the scale-down/scale-up cycle. The daily cadence

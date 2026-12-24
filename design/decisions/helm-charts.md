@@ -13,9 +13,9 @@ for all of them. The same rule applies to Deployments: a single controller named
 gives `{release-name}` (e.g. `homebox`, `gitea`), multiple controllers give
 `{release-name}-{controller}` (e.g. `paperless-app`).
 
-**Reloader image tag.** Chart `v1.0.112` ships `appVersion: vv1.0.112` (double-v), which
-causes `ImagePullBackOff`. The HelmRelease overrides it:
-`reloader.deployment.image.tag: "v1.0.112"`.
+**Reloader image tag.** The chart's `appVersion` carries a doubled `v`, which renders an
+unpullable image tag and causes `ImagePullBackOff`. The HelmRelease must set
+`reloader.deployment.image.tag` explicitly, to the chart version with a single `v`.
 
 ## Rules
 

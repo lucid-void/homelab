@@ -162,18 +162,18 @@ is provisioned with 250 GB. Current consumers:
 | Node | `/var/lib/containerd` | `/var/openebs` |
 |---|---|---|
 | cp-1 | ~14 GB | ~15 GB (Plex config) + 164 KB (CouchDB / Obsidian vault) |
-| cp-2 | ~30 GB | ~1.4 GB → ~2.5 GB (matcha world, pregenerated) |
-| cp-3 | ~28 GB | ~1.4 GB → ~2.5 GB (vanilla world, pregenerated) |
+| cp-2 | ~30 GB | ~2.5 GB (matcha world, pregenerated) |
+| cp-3 | ~28 GB | ~2.5 GB (vanilla world, pregenerated) |
 
-`obsidian/couchdb-data` is pinned to **cp-1**, sharing the node with Plex's config. The
-full hostpath set, read from PV node affinity: cp-1 — `plex-config-local`,
-`couchdb-data`, `vmsingle-…`, `protonmail-bridge-config`, `data-openbao-0`; cp-2 —
-`jellyfin-config-local`, `matcha-data`, `data-openbao-2`; cp-3 — `vanilla-data`,
-`data-trivy-server-0`, `data-openbao-1`; `llm-1` — `clef-data`. It
-is negligible in size — an Obsidian vault is text plus one header per chunk — so it
-does not change the capacity picture, but it is a fourth hostpath consumer and it means
-cp-1 now carries both a media-server config DB and the notes sync backend. Re-check
-node placement after any rebuild with:
+The full hostpath set, read from PV node affinity: cp-1 — `plex-config-local`,
+`couchdb-data`, `vmsingle-vm-stack-victoria-metrics-k8s-stack`,
+`protonmail-bridge-config`, `data-openbao-0`; cp-2 — `jellyfin-config-local`,
+`matcha-data`, `data-openbao-2`; cp-3 — `vanilla-data`, `data-trivy-server-0`,
+`data-openbao-1`; `llm-1` — `clef-data`.
+
+`obsidian/couchdb-data` is pinned to **cp-1**, sharing the node with Plex's config. It is
+negligible in size — an Obsidian vault is text plus one header per chunk — so it does not
+change the capacity picture. Re-check node placement after any rebuild with:
 
 ```bash
 kubectl get pv -o custom-columns=PVC:.spec.claimRef.name,\

@@ -44,7 +44,7 @@ no matching role. `permission_group_id` is still managed in RomM.
 - **Pin `FORWARDED_ALLOW_IPS="*"` in the HelmRelease `env`** (5.4+) — upstream narrowed the default to loopback, which no longer trusts the Cilium Gateway's `X-Forwarded-*` headers (http:// redirects behind the https hostname, proxy IP in the audit log). Safe because the pod is reachable only through the Gateway. `ROMM_CORS_ALLOWED_ORIGINS` now defaults to deny; the web UI is same-origin, so leave it unset.
 - **Never assume a squashed-migration DB can be upgraded across the boundary** — v5
   squashed migrations 0002–0008 into `0001_initial_models`, so a DB whose
-  `alembic_version` sits in that squashed range can no longer be upgraded from there.
+  `alembic_version` sits in that squashed range cannot be upgraded from there.
 
 ## Switch title ids and Tinfoil
 
@@ -61,7 +61,7 @@ in `config.yml` (the `romm-configfile` ConfigMap) renames the file to add
 - **Only a scan that rebuilds a ROM's files embeds the id:** a new file, a Complete scan,
   or a rescan of selected ROMs. A Quick scan skips ROMs that already exist. There is no
   dry-run.
-- **`config.yml` is read-only** (ConfigMap). RomM's UI can no longer save exclusions or
+- **`config.yml` is read-only** (ConfigMap). RomM's UI cannot save exclusions or
   platform bindings; put them in the ConfigMap.
 - **Keep the Switch titledb import off** (`ENABLE_SCHEDULED_UPDATE_SWITCH_TITLEDB: "false"`,
   no manual "Update Switch TitleDB" task). While its store

@@ -21,7 +21,7 @@ openbao-unseal (SealedSecret) ──unseals──> OpenBao ──ESO──> Secr
   already wrote stays.
 - **ESO** uses its HashiCorp Vault provider, which ESO documents for OpenBao. Its native
   OpenBao provider is still alpha.
-- **Why OpenBao**: chosen as the ESO store on 2026-12-16. Infisical was rejected because its
+- **Why OpenBao**: the ESO store. Infisical was rejected because its
   SSO needs a paid licence.
 - **Login**: Keycloak client `openbao`, admin only. Break-glass is the local user
   `breakglass`, accepted only from inside an OpenBao pod.
@@ -42,11 +42,11 @@ OpenBao configures itself once, on empty storage, from the `initialize` blocks i
   from an admin session, and keep the file equal, because a rebuild starts from it.
 - **Never put `initialize` blocks in the main config.** Raft joining runs in the background
   while self-initialization runs at once, so every replica with the blocks and an empty disk
-  starts its own one-node cluster (reproduced 2026-12-16). `select.sh` gives them to
+  starts its own one-node cluster (reproduced here). `select.sh` gives them to
   `openbao-0` only, and only when `allow-init` is `"true"`, its disk is empty and no other
   replica is in DNS.
 - **`allow-init` in the same file is `"true"` only for the first start and a deliberate wipe
-  or rebuild.** It is `"false"` since the first start on 2026-12-16. Turn it off in git right
+  or rebuild.** It is `"false"`. Turn it off in git right
   after each use. Pods start in order, so after a full stop
   `openbao-0` never sees its peers; with the flag on and its disk gone, it would start an
   empty cluster next to the real data, and the nightly backup would report success for it.
@@ -198,7 +198,7 @@ Only after the restore test has passed, and only for a secret that is not in the
   must not write to a name a SealedSecret manages.
 - **Always `creationPolicy: Orphan`, never `Owner` (the default).** `Owner` ties the Secret to
   the ExternalSecret: a revert, a prune or an ESO uninstall deletes the Secret the app runs
-  on, and `deletionPolicy: Retain` does not stop that (checked 2026-12-16). The price: a
+  on, and `deletionPolicy: Retain` does not stop that. The price: a
   Secret deleted by hand returns at the next refresh, not at once, and an unused one has to
   be cleaned up by hand.
 - **A new client of OpenBao needs a rule in `networkpolicy.yml`**, or it times out. That

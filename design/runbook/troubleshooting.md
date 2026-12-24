@@ -40,7 +40,7 @@ kubectl get endpointslices -n default   # all endpoints must be 172.16.20.x
 The agent on one node logs `iptables ... table filter is incompatible, use 'nft' tool`
 and stops reconciling its rules. Cause: `ext-netbird` restarted mid-uptime, after Cilium
 had created the `filter` table, and wrote nft-only rules into it that Cilium's iptables
-cannot read. Seen 2026-12-20 (#207).
+cannot read (Gitea #207).
 
 Fix: reboot that node, which rebuilds the table with Cilium first (procedure:
 [operations.md](operations.md) → "Reboot a node safely"). Confirm with
@@ -93,7 +93,7 @@ kubectl patch pvc <name> -n <namespace> -p '{"metadata":{"finalizers":null}}'
 
 ## Gotify-bootstrap Job immutable field error
 
-Should no longer happen — the Kustomization sets `force: true`, so Flux deletes
+Should not happen — the Kustomization sets `force: true`, so Flux deletes
 and recreates the Job when its spec changes. If a Job in another namespace hits
 `field is immutable`, the manual escape is the same shape:
 ```bash

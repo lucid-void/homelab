@@ -317,10 +317,9 @@ data:
 
 Use the Helm-valuesFrom style when credentials need to populate a chart values list.
 
-Because git owns the value on both sides, rebuilding the realm does **not** rotate
-anything: a realm reset leaves every client secret exactly as committed, so an app keeps
-authenticating. Rotation means changing the sealed value and the Keycloak client in the
-same commit.
+A `KeycloakOIDCClient` carries no secret value: `spec.client.auth.secretRef` names a
+Secret and a key (for example `immich-client-secret`, key `secret`). Rotation and realm
+rebuild behaviour: `design/decisions/keycloak.md`.
 
 **Generate these with `openssl rand -hex 32`, never `openssl rand -base64`.** Base64
 emits `+`, which decodes as a SPACE in a form-encoded client-credentials body: Keycloak
