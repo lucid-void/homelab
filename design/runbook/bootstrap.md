@@ -184,6 +184,10 @@ git commit -m "feat(k8s): sealed-secrets public cert"
 git push
 ```
 
+> During a rebuild `git push` reaches GitHub, which the Gitea push mirror later
+> overwrites. Push these commits to Gitea as soon as it exists, or the sealed files and
+> the cert exist only on the workstation.
+
 ## Phase 11 — Install Flux
 
 ### Seal the Flux bootstrap secrets (fresh cluster only)

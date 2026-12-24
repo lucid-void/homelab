@@ -7,9 +7,7 @@
 Proxmox VE is bare metal (`172.16.20.3`), not a k8s workload. Its OIDC client is a
 `KeycloakOIDCClient` CR like every other app, and its secret is the ordinary sealed
 `keycloak/proxmox-client-secret` — nothing in-cluster consumes it, so retrieving it by
-hand is the whole point. Until 2026-09-21 a second copy lived in `auth` as a
-three-key `proxmox-oidc-secret` bundle; it was dropped with Zitadel rather than moved,
-because it duplicated a credential that already sits beside every other client. The
+hand is the whole point. The
 other two keys are fixed facts, not secrets: the issuer is
 `https://sso.<domain>/realms/homelab` and the client id is `proxmox` (the CRD takes
 it from `metadata.name`).

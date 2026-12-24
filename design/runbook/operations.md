@@ -48,8 +48,8 @@ reboot. If it needs a reboot, use "Reboot a node safely" below rather than letti
 ## Reboot a node safely
 
 Drain first. Without it the scheduler keeps placing pods on the node while it shuts
-down, and they fail: a plain `talosctl reboot` on 2026-12-20 left 188 pods in
-`NodeShutdown`.
+down: they land on a node that is going away and end up failed in `NodeShutdown` by the
+hundred.
 
 ```bash
 kubectl drain <node> --ignore-daemonsets --delete-emptydir-data --timeout=5m
@@ -239,10 +239,10 @@ kubectl get pods -n flux-system
 
 ## Upgrade Postgres to a new major version (CNPG)
 
-> **Run on the cluster.** Written 2026-12-10 from CloudNativePG's "Postgres major
-> version upgrades" page and rehearsed locally in Docker on 2026-12-19 (`v1.1.0` →
-> `v2.0.0`). On 2026-12-20, `blocky-logs` went 17 → 19 in place through this procedure
-> (PR 233): CNPG's major-upgrade Job completed and the cluster came back healthy on 19.
+> **Run on the cluster.** Written from CloudNativePG's "Postgres major
+> version upgrades" page, rehearsed locally in Docker, and run once here on
+> `blocky-logs` (17 → 19 in place): CNPG's major-upgrade Job completed and the cluster
+> came back healthy.
 
 The shared `postgres` cluster serves every app database at once (the `Database` CRs
 under `kubernetes/apps/*/database/`), so a major upgrade moves all of them together.
@@ -410,10 +410,6 @@ secret out:
 mise exec -- kubectl get secret proxmox-client-secret -n keycloak \
   -o jsonpath='{.data.secret}' | base64 -d; echo
 ```
-
-Until 2026-09-21 this was a separate three-key `proxmox-oidc-secret` bundle in the
-`auth` namespace; it was dropped with Zitadel because it duplicated a credential that
-already lives beside every other Keycloak client.
 
 On the Proxmox host, create the OpenID Connect realm (or use Datacenter → Realms → Add):
 
