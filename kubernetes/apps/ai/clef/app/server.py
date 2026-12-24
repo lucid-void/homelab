@@ -21,7 +21,7 @@ class Service:
         self._load, self._on_fail = load, on_fail
         self._answer = None
         self.ready = False
-        self._lock = threading.Lock()  # one forward pass at a time; it is CPU-bound anyway
+        self._lock = threading.Lock()
 
     def start(self):
         threading.Thread(target=self._boot, daemon=True).start()
@@ -29,7 +29,7 @@ class Service:
     def _boot(self):
         try:
             self._answer = self._load()
-        except Exception as e:  # a pod that cannot load the model must restart, not sit Ready-less
+        except Exception as e:
             log(f"model load failed: {type(e).__name__}: {e}")
             self._on_fail(e)
             return

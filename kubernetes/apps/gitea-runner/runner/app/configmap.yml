@@ -9,19 +9,11 @@ data:
     log:
       level: info
     runner:
-      # The registration (runner id + its token); on the PVC so a restart
-      # does not register a second runner.
       file: /data/.runner
       capacity: 2
       timeout: 1h
-      # Host mode only: jobs run as processes in this pod. Never a docker://
-      # label: there is no daemon, and adding one means a privileged pod.
       labels:
         - "ubuntu-latest:host"
-    # Cache server for actions/cache, inside this pod (jobs share its network
-    # namespace, so 127.0.0.1 reaches it). Any PR's job can write entries, so
-    # nothing restored is trusted: the workflows verify every cached file
-    # against upstream checksums. emptyDir: a restart wipes it.
     cache:
       enabled: true
       dir: /cache

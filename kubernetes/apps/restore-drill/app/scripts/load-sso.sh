@@ -1,8 +1,4 @@
 #!/usr/bin/env bash
-# drill-sso, init step: load the restored Keycloak and Gitea dumps into the
-# pod's own throwaway Postgres (127.0.0.1, trust auth, never reachable from
-# outside the pod). Refuses to run unless drill-restore finished today, so the
-# boot stage can never test last week's data.
 set -euo pipefail
 
 # shellcheck source=lib.sh
@@ -19,8 +15,6 @@ on_exit() {
   local rc=$? ip=""
   [[ $rc -eq 0 ]] && return
   echo "[drill] load FAILED with exit $rc"
-  # Even a stale marker carries Gotify's IP; with no marker at all there is
-  # nothing to post to (the pod has no DNS) and drill-restore already reported.
   [[ -f "$SCRATCH/READY" ]] && ip=$(sed -n 's/^GOTIFY_IP=//p' "$SCRATCH/READY")
   if [[ -n "$ip" ]]; then
     notify_gotify "$ip" "Restore drill: sso ✗" \
@@ -47,8 +41,6 @@ for db in keycloak gitea; do
   pg_restore "$${PG[@]}" --no-owner --no-acl -d "$db" "$SCRATCH/$db/db/$db.pgdump"
 done
 
-# Keycloak records its server version; an image older than the data cannot be
-# trusted to boot on it. That is "bump the drill image", not "the backup is bad".
 data_version=$(psql "$${PG[@]}" -Atc "SELECT version FROM migration_model ORDER BY update_time DESC LIMIT 1" keycloak)
 echo "[drill] keycloak data version: $${data_version:-unknown}, image: $${KEYCLOAK_IMAGE_VERSION}"
 if version_older "$KEYCLOAK_IMAGE_VERSION" "$data_version"; then

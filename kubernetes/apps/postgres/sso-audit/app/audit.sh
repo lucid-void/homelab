@@ -1,10 +1,4 @@
 #!/usr/bin/env bash
-# Compares Keycloak with what each app actually does, and reports any difference to
-# Gotify. Read-only: it connects to the replica and changes nothing.
-#
-# It reads Keycloak's tables directly because they answer without an admin credential.
-# They are not a stable interface, so a schema change after an upgrade makes a query
-# fail, and the ERR trap below reports that rather than passing silently.
 set -euo pipefail
 
 GOTIFY_URL="http://gotify.monitoring.svc.cluster.local/message"
@@ -31,7 +25,6 @@ q() {
 
 ISSUES=()
 
-# NULL is coalesced to '-' because bash collapses consecutive tabs when splitting.
 gates=$(q keycloak "
   WITH realm_id AS (SELECT id FROM realm WHERE name = 'homelab')
   SELECT c.client_id,
@@ -109,7 +102,6 @@ compare_app() {
   local app="$1" rows="$2" email is_admin expected
   while IFS=$'\t' read -r email is_admin; do
     [ -n "$email" ] || continue
-    # A local account, such as a break-glass admin, is not Keycloak's to manage.
     grep -qxF "$email" <<<"$realm_users" || continue
     expected=f
     grep -qxF "${app}"$'\t'"${email}" <<<"$keycloak_admins" && expected=t

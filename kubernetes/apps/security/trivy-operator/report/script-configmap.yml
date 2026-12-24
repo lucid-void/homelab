@@ -11,7 +11,6 @@ data:
 
     GOTIFY_URL="http://gotify.monitoring.svc.cluster.local"
 
-    # ── Collect vulnerability findings ──────────────────────────────────────
     vuln_findings=$(kubectl get vulnerabilityreports --all-namespaces -o json 2>/dev/null | jq -r '
       .items[]
       | select(
@@ -27,7 +26,6 @@ data:
       | @tsv
     ' 2>/dev/null || true)
 
-    # ── Collect config audit findings ────────────────────────────────────────
     audit_findings=$(kubectl get configauditreports --all-namespaces -o json 2>/dev/null | jq -r '
       .items[]
       | select(
@@ -43,7 +41,6 @@ data:
       | @tsv
     ' 2>/dev/null || true)
 
-    # ── Collect exposed secret findings ──────────────────────────────────────
     secret_findings=$(kubectl get exposedsecretreports --all-namespaces -o json 2>/dev/null | jq -r '
       .items[]
       | select((.report.summary.criticalCount // 0) > 0 or (.report.summary.highCount // 0) > 0)
@@ -56,9 +53,6 @@ data:
       | @tsv
     ' 2>/dev/null || true)
 
-    # ── Count totals ─────────────────────────────────────────────────────────
-    # grep -c exits 1 on no matches; use || true so $() captures only grep's
-    # own "0" output and doesn't double-print via a second echo.
     vuln_count=$(echo "$vuln_findings" | grep -c . || true)
     audit_count=$(echo "$audit_findings" | grep -c . || true)
     secret_count=$(echo "$secret_findings" | grep -c . || true)
@@ -69,13 +63,11 @@ data:
     echo "Secret findings: $secret_count"
     echo "Total:           $total"
 
-    # ── Silent on pass ───────────────────────────────────────────────────────
     if [ "$total" -eq 0 ]; then
       echo "No Critical/High findings — skipping Gotify notification."
       exit 0
     fi
 
-    # ── Determine priority ────────────────────────────────────────────────────
     has_critical=false
     for findings in "$vuln_findings" "$audit_findings" "$secret_findings"; do
       while IFS=$'\t' read -r ns name crit high; do
@@ -85,7 +77,6 @@ data:
     priority=5
     $has_critical && priority=7
 
-    # ── Build message body (capped at 20 rows) ────────────────────────────────
     body=""
     row=0
 
@@ -121,7 +112,6 @@ data:
       done <<< "$secret_findings"
     fi
 
-    # ── Post to Gotify ────────────────────────────────────────────────────────
     payload=$(jq -n \
       --arg title "Security: ${total} workloads with Critical/High findings" \
       --arg message "$(printf '%b' "$body")" \

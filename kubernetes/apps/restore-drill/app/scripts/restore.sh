@@ -1,14 +1,4 @@
 #!/usr/bin/env bash
-# drill-restore: pull the latest Keycloak dump, Gitea snapshot and an Immich
-# sample from Filen onto the scratch PVC, then write the READY marker the boot
-# jobs wait for. This is the only drill pod with internet access, and it runs no
-# restored app.
-#
-# READ-ONLY BY BEHAVIOUR. Filen has no read-only login, so the guarantee lives
-# here: every restic call goes through r(), which adds --no-lock, and this file
-# must never call a restic subcommand that writes to a repo. A repo that cannot
-# be opened is a failure, never something to create. tests/test_restore.sh pins
-# all of this. See design/decisions/backups.md.
 set -euo pipefail
 
 # shellcheck source=lib.sh
@@ -37,7 +27,6 @@ on_exit() {
 }
 trap on_exit EXIT
 
-# r <secrets-dir-name> <restic args...>
 r() {
   local repo=$1; shift
   RESTIC_REPOSITORY_FILE="$SECRETS/$repo/RESTIC_REPOSITORY" \
@@ -45,16 +34,12 @@ r() {
     restic --no-lock "$@"
 }
 
-# latest <secrets-dir-name> -> "<id> <time>" of the newest snapshot. Not
-# `--latest 1`: restic groups by host, and every backup pod has its own hostname.
 latest() {
   r "$1" snapshots --json | jq -r 'max_by(.time) | "\(.short_id // .id) \(.time)"'
 }
 
 echo "[drill] Starting at $(date -u +%Y-%m-%dT%H:%M:%SZ)"
 
-# First, so that every later failure can be reported. The boot pods have no DNS
-# and read this IP from the marker.
 GOTIFY_IP=$(getent hosts "$GOTIFY_HOST" | awk '{print $1; exit}')
 [[ -n "$GOTIFY_IP" ]] || { echo "[drill] cannot resolve $GOTIFY_HOST"; exit 1; }
 
@@ -63,7 +48,6 @@ find "$SCRATCH" -mindepth 1 -delete
 
 now=$(date +%s)
 declare -A SNAP SNAPTIME
-# drill name -> secrets dir (Keycloak's dump lives in the postgres-backup repo)
 declare -A REPO=([keycloak]=postgres [gitea]=gitea [immich]=immich)
 for app in keycloak gitea immich; do
   read -r id taken < <(latest "$${REPO[$app]}")
@@ -97,7 +81,6 @@ echo "[drill] immich: sampled $(wc -l < "$SCRATCH/immich/sample.txt") files"
 echo "[drill] Restoring the Immich database dump and sample"
 r immich restore "$${SNAP[immich]}" --target "$SCRATCH/immich" --include-file "$SCRATCH/immich/include.txt"
 
-# A rotating slice per week reads each whole repo once a year.
 subset=$(check_subset "$(date +%V)")
 for repo in postgres gitea immich; do
   echo "[drill] Checking repo $repo, data subset $subset"

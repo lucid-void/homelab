@@ -15,18 +15,18 @@ from freshrss import FreshRSSError
 UTC = timezone.utc
 POLL_SECONDS = 1800
 LOOP_SECONDS = 30
-TOPICS_PER_CALL = 3     # topics scored per Clef call: about 7 s per call on CPU
-MAX_PER_POLL = 40       # every article costs a headline call (about 8 s), so a full poll is 6 to 9 minutes
-MAX_AGE_DAYS = 3        # default; an article published longer ago than this is never scored
+TOPICS_PER_CALL = 3
+MAX_PER_POLL = 40
+MAX_AGE_DAYS = 3
 MAX_TOPICS = 10
 MAX_TOPIC_LEN = 80
 MAX_SEEN = 5000
 MAX_PENDING = 200
 DIGEST_MAX_CHARS = 3500
-TIER_QUOTA = {1: 10, 2: 8, 3: 4}   # items per digest; each tier cycles through its groups
+TIER_QUOTA = {1: 10, 2: 8, 3: 4}
 MAX_ALERTS = 50
-CUSTOM_SCORE = 0.8      # an extra /topics match counts as a Tier 2 article that passed the threshold
-HEADLINES = 0           # section and tier number of big news; an item with tier 0 matched no profile group
+CUSTOM_SCORE = 0.8
+HEADLINES = 0
 TIER_TITLES = {HEADLINES: "🚨 Headlines", 1: "🔥 Core", 2: "📰 Regular", 3: "🧭 Situational"}
 THRESHOLD = 0.5
 USAGE = "Usage: /topics [add <topic> | rm <topic or number>]"
@@ -43,7 +43,7 @@ class News:
     def __init__(self, ctx, chat_id, source, clef, now=lambda: datetime.now(UTC), tz=UTC,
                  digest_hours=(8, 18), profile=None, max_age_days=MAX_AGE_DAYS):
         self.ctx, self.chat, self.source, self.clef = ctx, str(chat_id), source, clef
-        self.profile = profile  # compiled interest profile (interests.py); None = custom topics only
+        self.profile = profile
         self.now, self.tz, self.hours = now, tz, tuple(sorted(digest_hours))
         self.max_age = timedelta(days=max_age_days)
         self.lock = threading.RLock()
@@ -51,8 +51,6 @@ class News:
         self.commands = {"topics": self._command}
         self.callbacks = {}
         self.state = self._load()
-
-    # -- persistence --
 
     def _load(self):
         default = {"topics": {}, "seen": None, "pending": [], "last_slot": None, "since": None,
@@ -88,8 +86,6 @@ class News:
         with open(tmp, "w") as f:
             json.dump(self.state, f)
         os.replace(tmp, self.ctx.state_path)
-
-    # -- topics --
 
     def _topics(self):
         return self.state["topics"].setdefault(self.chat, [])
@@ -138,13 +134,10 @@ class News:
             else:
                 self.ctx.send(USAGE)
 
-    # -- polling --
-
     def poll_once(self):
         with self.lock:
             reseed = self.profile is not None and self.state["profile_version"] != self.profile["version"]
             if self.state["since"] is None or reseed:
-                # first run, or a new profile: articles stored before now are never fetched or scored
                 self.state["since"] = int(self.now().timestamp())
                 self.state["seen"] = None
                 if self.profile is not None:
@@ -158,7 +151,7 @@ class News:
             return False
         with self.lock:
             topics = list(self._topics())
-            if self.state["seen"] is None:  # first run: seed what is already there, do not replay it
+            if self.state["seen"] is None:
                 self.state["seen"] = [a["id"] for a in articles]
                 self._save()
                 self.failing = False
@@ -166,11 +159,11 @@ class News:
             seen = set(self.state["seen"])
             queued = list(self.state["pending"])
         fresh = [a for a in articles if a["id"] not in seen]
-        if not topics and self.profile is None:  # nothing to match against; do not hold these back
+        if not topics and self.profile is None:
             self._finish(fresh, [])
             return True
         stale = [a for a in fresh if self._is_stale(a)]
-        if stale:  # marked seen now, so they neither use up this poll nor come back in the next one
+        if stale:
             log(f"skipped {len(stale)} article(s) published more than {self.max_age.days} days ago")
             self._finish(stale, [])
             fresh = [a for a in fresh if not self._is_stale(a)]
@@ -209,7 +202,7 @@ class News:
         base = {"id": article["id"], "title": article["title"], "url": article["url"]}
         if verdict is not None:
             rank = {"importance": verdict["importance"], "headline": verdict["headline"]}
-            if verdict["group"] is None:  # big news outside every profile group
+            if verdict["group"] is None:
                 return ({**base, **rank, "topics": hit, "tier": 2 if hit else HEADLINES,
                          "score": CUSTOM_SCORE if hit else 0.0, "group": None, "custom": hit}, False)
             return ({**base, **rank, "topics": [verdict["group"]] + hit, "tier": verdict["tier"],
@@ -242,7 +235,7 @@ class News:
                 break
         if not picks:
             return article["id"]
-        probs = self.clef.noul({"title": article["title"], "summary": ""},  # titles on both sides: a fast call
+        probs = self.clef.noul({"title": article["title"], "summary": ""},
                                {f"same{n}": same["question"].replace(interests.TITLE_SLOT, title)
                                 for n, (title, _) in enumerate(picks)})
         best = max(range(len(picks)), key=lambda n: probs[f"same{n}"])
@@ -274,8 +267,6 @@ class News:
                 self.state["alerts"] = [a for a in self.state["alerts"] if a["id"] != item["id"]]
                 self._save()
 
-    # -- digest --
-
     def _slot(self):
         """The most recent scheduled digest time at or before now, as 'YYYY-MM-DDTHH' in local time."""
         local = self.now().astimezone(self.tz)
@@ -290,17 +281,16 @@ class News:
             if last is not None and slot <= last:
                 return False
             self.state["last_slot"] = slot
-            if last is None:  # first ever check: start the schedule, do not send on install
+            if last is None:
                 self._save()
                 return False
-            followed = {t.lower() for t in self._topics()}  # drop matches for topics unfollowed since
+            followed = {t.lower() for t in self._topics()}
             pending = []
             for item in self.state["pending"]:
                 if (self.profile is not None and self.profile["skip_release_feeds"]
                         and self.profile["pure_rx"].search(item.get("url") or "")):
-                    continue  # queued before release feeds were skipped
+                    continue
                 if "tier" in item and (item.get("group") is not None or item.get("headline")):
-                    # a profile match or a headline: nothing to unfollow
                     pending.append(item)
                     continue
                 names = item.get("custom", item["topics"]) if "tier" in item else item["topics"]
@@ -377,7 +367,7 @@ class News:
         picked, total = self._pick(pending)
         lines, size, current, shown = [], 0, None, 0
         for section, story in picked:
-            more = f" (+{story['count'] - 1})" if story["count"] > 1 else ""  # other articles on the same story
+            more = f" (+{story['count'] - 1})" if story["count"] > 1 else ""
             line = f"• {self._link(pending[story['lead']])}{more}"
             if shown and size + len(line) > DIGEST_MAX_CHARS:
                 break
@@ -387,7 +377,7 @@ class News:
             lines.append(line)
             size += len(line) + 1
             shown += 1
-        if total > shown:  # a digest is the news since the last one: what did not fit is dropped, not carried
+        if total > shown:
             lines.append(f"\n{total - shown} more skipped")
         return f"📰 <b>News digest</b> · {shown} item{'s' if shown != 1 else ''}\n\n" + "\n".join(lines), []
 
@@ -405,8 +395,6 @@ class News:
             lines.append(f"+{len(pending) - used} more in the next digest")
         return head + "\n\n" + "\n".join(lines), pending[used:]
 
-    # -- loop --
-
     def start(self):
         threading.Thread(target=self._loop, daemon=True).start()
 
@@ -419,6 +407,6 @@ class News:
                     next_poll = time.monotonic() + POLL_SECONDS
                 self.send_alerts()
                 self.maybe_digest()
-            except Exception as e:  # keep the module alive
+            except Exception as e:
                 log(f"news loop failed: {type(e).__name__}")
             time.sleep(LOOP_SECONDS)

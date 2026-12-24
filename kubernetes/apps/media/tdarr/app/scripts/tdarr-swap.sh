@@ -1,14 +1,4 @@
 #!/bin/sh
-# Verify a Tdarr encode, then swap it in and park the original in the trash.
-#
-#   tdarr-swap.sh <original> <output>
-#   VERIFY_ONLY=1 tdarr-swap.sh <original> <output>   check only, move nothing
-#
-# Exit: 0 swapped | 10 verify failed, nothing changed | 20 swap refused or
-#       failed (including a 4K, HDR or Dolby Vision source), original
-#       untouched or restored | 2 usage.
-# See design/decisions/tdarr.md. Every path is quoted: library names contain
-# spaces and quotes.
 set -u
 
 FFMPEG="$${FFMPEG:-ffmpeg}"
@@ -16,11 +6,8 @@ FFPROBE="$${FFPROBE:-ffprobe}"
 MEDIA_ROOT="$${MEDIA_ROOT:-/Media}"
 TRASH_DIR="$${TRASH_DIR:-$MEDIA_ROOT/.tdarr-trash}"
 DURATION_TOLERANCE="$${DURATION_TOLERANCE:-1}"
-# Packet counts per stream may differ by this fraction (a dropped frame is a skip).
 PACKET_TOLERANCE="$${PACKET_TOLERANCE:-0.001}"
-# Audio and video must start within this many seconds of each other, as in the source.
 SYNC_TOLERANCE="$${SYNC_TOLERANCE:-0.1}"
-# Measured on real encodes: 0.98-0.99. This floor catches broken output, not taste.
 SSIM_MIN="$${SSIM_MIN:-0.95}"
 SSIM_POINTS="$${SSIM_POINTS:-5}"
 SSIM_SECONDS="$${SSIM_SECONDS:-10}"
@@ -37,13 +24,10 @@ out=$2
 [ -f "$out" ] || verify_fail "output missing: $out"
 [ -s "$out" ] || verify_fail "output is empty"
 
-probe() { # probe <file> <select> <entries>
+probe() {
   "$FFPROBE" -v error -select_streams "$2" -show_entries "$3" -of csv=p=0 -- "$1"
 }
 
-# --- source guard -----------------------------------------------------------
-# Never touch 4K, HDR or Dolby Vision, whatever the flow filters let through:
-# those direct-play to the TV and are already HEVC. Only H.264 SDR up to 1080p.
 src=$(probe "$orig" v:0 stream=codec_name,height,color_transfer | tr ',' ' ') \
   || swap_fail "ffprobe failed on original"
 set -- $src
@@ -57,7 +41,6 @@ if "$FFPROBE" -v error -select_streams v -show_entries stream_side_data=side_dat
   swap_fail "source has Dolby Vision, never re-encoded"
 fi
 
-# --- verify ---------------------------------------------------------------
 codec=$(probe "$out" v:0 stream=codec_name) || verify_fail "ffprobe failed on output"
 [ "$codec" = "hevc" ] || verify_fail "video codec is '$codec', want hevc"
 
@@ -67,7 +50,6 @@ awk -v a="$dur_o" -v b="$dur_n" -v t="$DURATION_TOLERANCE" \
   'BEGIN { d = a - b; if (d < 0) d = -d; exit !(d <= t) }' \
   || verify_fail "duration $dur_n s vs original $dur_o s (tolerance $DURATION_TOLERANCE s)"
 
-# mp4 tags untagged audio 'und'; the mkv output carries no tag. Same thing.
 for kind in a s; do
   n_o=$(probe "$orig" "$kind" stream=index | wc -l)
   n_n=$(probe "$out" "$kind" stream=index | wc -l)
@@ -80,8 +62,6 @@ done
 errs=$("$FFMPEG" -v error -xerror -i "$out" -f null - 2>&1 </dev/null)
 [ -z "$errs" ] || verify_fail "decode errors: $(printf '%s' "$errs" | head -3 | tr '\n' ' ')"
 
-# --- playability: skips, drift, client compatibility ------------------------
-# pktstat <file> <stream>: "<packets> <first pts> <largest gap> <gaps over 0.5 s>"
 pktstat() {
   "$FFPROBE" -v error -select_streams "$2" -show_entries packet=pts_time -of csv=p=0 -- "$1" \
     | sort -g | awk 'BEGIN { m = 0; big = 0; first = 0; seen = 0 }
@@ -89,7 +69,7 @@ pktstat() {
         $1 ~ /^-?[0-9.]+$/ { if (seen) { g = $1 - p; if (g > m) m = g; if (g > 0.5) big++ } else first = $1; seen = 1; p = $1 }
         END { printf "%d %s %s %d\n", n, first, m, big }'
 }
-close_enough() { # close_enough <a> <b> <tolerance fraction>: a within b*tol (min 2)
+close_enough() {
   awk -v a="$1" -v b="$2" -v t="$3" 'BEGIN { d = a - b; if (d < 0) d = -d; l = b * t; if (l < 2) l = 2; exit !(d <= l) }'
 }
 n_a=$(probe "$orig" a stream=index | wc -l)
@@ -108,7 +88,6 @@ for st in v:0 $(i=0; while [ "$i" -lt "$n_a" ]; do echo "a:$i"; i=$((i + 1)); do
   fi
 done
 
-# Direct play on the TV and iPad needs HEVC Main or Main 10, 4:2:0, level 5.1 or lower.
 set -- $(probe "$out" v:0 stream=profile,pix_fmt,level | tr ',' ' ')
 case "$*" in
   "Main yuv420p "* | "Main 10 yuv420p10le "* | "Main 10 yuv420p "*) ;;
@@ -117,15 +96,6 @@ esac
 lvl=$(probe "$out" v:0 stream=level)
 [ "$lvl" -le 153 ] 2>/dev/null || verify_fail "HEVC level $lvl is above 5.1"
 
-# Compare short segments spread across the file, seeking into both. This also
-# proves the output can be seeked, and catches wrong picture, drift and damage.
-# Frames are paired by number, not timestamp: the frame counts already match,
-# and timestamp pairing matches a frame with its neighbour whenever the two
-# files round timestamps differently (Mario, 2026-11-15: 0.94 by timestamp,
-# 0.98 by number). The two seeks can still land one frame apart (an mp4 output
-# can start its video a frame later), so a low score is retried with the
-# output one frame later, then earlier. A real defect fails all three.
-# ssim_at <start> <length> <output start>: SSIM Y of the segment.
 ssim_at() {
   "$FFMPEG" -nostdin -v info -ss "$1" -t "$2" -i "$orig" -ss "$3" -t "$2" -i "$out" \
     -lavfi '[0:v:0]setpts=N/(1000*TB),format=yuv420p10le[a];[1:v:0]setpts=N/(1000*TB),format=yuv420p10le[b];[a][b]ssim' \
@@ -157,13 +127,10 @@ sz_n=$(stat -c %s "$out")
 say "verified: $sz_o -> $sz_n bytes, no drops or gaps, ssim ok at $SSIM_POINTS points"
 [ "$${VERIFY_ONLY:-}" = 1 ] && exit 0
 
-# --- swap -----------------------------------------------------------------
 case "$orig" in
   "$MEDIA_ROOT"/*) rel=$${orig#"$MEDIA_ROOT"/} ;;
   *) swap_fail "original is not under $MEDIA_ROOT" ;;
 esac
-# The output keeps the source container in the flow, so dest is normally the
-# original path. A different extension still swaps, as long as nothing is there.
 dest="$${orig%.*}.$${out##*.}"
 if [ "$dest" != "$orig" ] && [ -e "$dest" ]; then
   swap_fail "$dest already exists"
@@ -173,8 +140,6 @@ trash="$TRASH_DIR/$rel"
 [ -e "$trash" ] && trash="$trash.$(date +%s)"
 mkdir -p -- "$(dirname -- "$trash")" || swap_fail "cannot create trash directory"
 
-# Same filesystem for all three, or mv becomes a long copy with a window where
-# the file is half-written.
 dev_o=$(stat -c %d -- "$(dirname -- "$orig")")
 dev_n=$(stat -c %d -- "$(dirname -- "$out")")
 dev_t=$(stat -c %d -- "$(dirname -- "$trash")")
@@ -183,7 +148,6 @@ if [ "$dev_o" != "$dev_n" ] || [ "$dev_o" != "$dev_t" ]; then
 fi
 
 mv -- "$orig" "$trash" || swap_fail "could not move original to trash"
-# mv keeps the original's mtime; the purge job ages trash by mtime.
 touch -- "$trash"
 if ! mv -- "$out" "$dest"; then
   mv -- "$trash" "$orig"

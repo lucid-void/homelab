@@ -26,7 +26,6 @@ def kube_get(path):
         token = f.read().strip()
     ctx = ssl.create_default_context(cafile=f"{SA_DIR}/ca.crt")
     req = urllib.request.Request(KUBE_URL + path, headers={"Authorization": f"Bearer {token}"})
-    # urlopen raises HTTPError on any non-2xx, so a 403 never reads as an empty list.
     with urllib.request.urlopen(req, timeout=30, context=ctx) as resp:
         return json.load(resp)
 
@@ -54,13 +53,8 @@ def collect(get=kube_get, exemptions_path=EXEMPTIONS_PATH):
     hosts = audit.route_hosts(get(ROUTES)["items"])
     pvcs = audit.pvc_ids(get(PVCS)["items"])
     backed_up = audit.backed_up_claims(get(CRONJOBS)["items"])
-    # A missing key raises KeyError: an unreadable config must fail the run, not make
-    # every service look uncovered.
     gatus = audit.config_hosts(get(GATUS_CM)["data"]["config.yaml"], "url")
     homepage = audit.config_hosts(get(HOMEPAGE_CM)["data"]["services.yaml"], "href")
-    # Same reasoning for a config the regex no longer recognises (a chart that renders
-    # the file differently): zero hosts means the read is broken, not that nothing is
-    # covered.
     if hosts and not gatus:
         raise ValueError("no `url:` hosts found in gatus-config; its format may have changed")
     if hosts and not homepage:
@@ -85,8 +79,6 @@ def main(get=kube_get, send=notify, exemptions_path=EXEMPTIONS_PATH):
         print(f"  {line}")
     delivered = send(f"Coverage audit: {len(findings)} gap(s)",
                      "\n".join(f"• {line}" for line in findings), 5)
-    # Gaps nobody was told about must not end as a green Job: the logs expire with the
-    # Job, and KubeJobFailed is the only other path to a human.
     return 0 if delivered else 1
 
 

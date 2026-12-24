@@ -12,9 +12,7 @@ spec:
   secretRef:
     name: gitea-deploy-key
   ignore: |
-    # exclude all
     /*
-    # include kubernetes directory
     !/kubernetes
 ---
 apiVersion: kustomize.toolkit.fluxcd.io/v1

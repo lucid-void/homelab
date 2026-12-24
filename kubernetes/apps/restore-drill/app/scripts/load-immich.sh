@@ -1,9 +1,4 @@
 #!/usr/bin/env bash
-# drill-immich, init step: load the restored Immich dump into the pod's own
-# throwaway Postgres (127.0.0.1, trust auth). Refuses to run unless
-# drill-restore finished today. drill-immich is the last stage of the drill, so
-# a failure here also empties the scratch volume — the driver, which normally
-# does that, never starts when an init container fails.
 set -euo pipefail
 
 # shellcheck source=lib.sh
@@ -43,8 +38,6 @@ pg_isready "$${PG[@]}"
 
 echo "[drill] Loading immich"
 createdb "$${PG[@]}" immich
-# The dump creates its own extensions (vector, vchord, ...); the drill's
-# Postgres is the production image, so they are all available.
 pg_restore "$${PG[@]}" --no-owner --no-acl -d immich "$SCRATCH/immich/db/immich.pgdump"
 
 data_version=$(psql "$${PG[@]}" -Atc 'SELECT version FROM version_history ORDER BY "createdAt" DESC LIMIT 1' immich)

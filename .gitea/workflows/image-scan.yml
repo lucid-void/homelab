@@ -115,7 +115,6 @@ jobs:
 
       - name: Scan new image
         run: |
-          # grype exits non-zero only on error; no --fail-on, the gate is ours.
           grype "$NEW_IMAGE" -o json > "scan-${SAFE}/grype.json"
           crane pull --platform linux/amd64 "$NEW_IMAGE" "$RUNNER_TEMP/new.tar"
           rc=0
@@ -133,7 +132,7 @@ jobs:
             echo "::warning::grype could not scan baseline $OLD_IMAGE — all its findings count as new"
             rm -f "scan-${SAFE}/grype-old.json"
           fi
-          rc=255  # stays 255 if the pull fails
+          rc=255
           if crane pull --platform linux/amd64 "$OLD_IMAGE" "$RUNNER_TEMP/old.tar"; then
             rc=0
             osv-scanner scan image --archive "$RUNNER_TEMP/old.tar" --format gh-annotations \
@@ -149,8 +148,6 @@ jobs:
       - name: Analyze delta
         id: analyze
         run: |
-          # The runner's shell is `bash -e` without pipefail: the step would take
-          # tee's exit code and a Critical/High regression would pass green.
           set -o pipefail
           python3 .github/scripts/scan-report.py analyze \
             --dir "scan-${SAFE}" \

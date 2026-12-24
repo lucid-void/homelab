@@ -7,8 +7,4 @@ metadata:
 data:
   config.yml: |
     filesystem:
-      # On scan, rename each Switch file to add " [TITLEID][vVERSION]" before the
-      # extension, so Tinfoil and the feed's titledb can identify it. Needs the
-      # title id read out of the file: ROM_CONVERTO_ENABLED plus prod.keys in
-      # the switch firmware folder. Renames happen on the media share.
       embed_switch_title_ids: true

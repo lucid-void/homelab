@@ -80,15 +80,13 @@ class Bot:
         self._legacy_state = legacy_state
         self.offset = self._load_offset()
 
-    # -- offset --
-
     def _load_offset(self):
         try:
             with open(self._core_path) as f:
                 return int(json.load(f)["offset"])
         except FileNotFoundError:
             pass
-        except (ValueError, KeyError, TypeError):  # JSONDecodeError is a ValueError
+        except (ValueError, KeyError, TypeError):
             log("core state unreadable, seeding offset from legacy state")
         return self._legacy_offset()
 
@@ -107,8 +105,6 @@ class Bot:
         with open(tmp, "w") as f:
             json.dump({"offset": self.offset}, f)
         os.replace(tmp, self._core_path)
-
-    # -- registry --
 
     def register(self, module):
         for name in module.commands:
@@ -132,8 +128,6 @@ class Bot:
             start = getattr(m, "start", None)
             if start:
                 start()
-
-    # -- routing --
 
     def handle_message(self, text):
         cmd = parse_command(text)
@@ -168,10 +162,8 @@ class Bot:
         self._save_offset()
         try:
             self.dispatch(update)
-        except Exception as e:  # a bad update must not kill the bot
+        except Exception as e:
             log(f"update failed: {type(e).__name__}")
-
-    # -- loop --
 
     def poll_once(self):
         try:

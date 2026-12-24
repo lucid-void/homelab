@@ -1,11 +1,4 @@
 #!/usr/bin/env bash
-# drill-immich, main container: wait for Immich to boot on the restored
-# database, check it, report, and — pass or fail — empty the scratch volume.
-# This is the last stage of the weekly drill.
-#
-# The check that matters: every sampled original file's SHA-1 equals the
-# checksum the restored database holds for it. That ties the file backup and
-# the database backup to each other. Tests: tests/test_immich.sh
 set -euo pipefail
 
 # shellcheck source=lib.sh
@@ -17,7 +10,6 @@ LOG=$${LOG:-/tmp/drive-immich.log}
 BOOT_TIMEOUT=$${BOOT_TIMEOUT:-900}
 MIN_IMMICH_ASSETS=$${MIN_IMMICH_ASSETS:-1}
 MIN_SAMPLE_MATCHED=$${MIN_SAMPLE_MATCHED:-150}
-# snapshot path /library/<x>  <->  asset."originalPath" /usr/src/app/upload/<x>
 SNAPSHOT_PREFIX=/library
 DB_PREFIX=/usr/src/app/upload
 PG=(-h 127.0.0.1 -U postgres)
@@ -36,12 +28,10 @@ on_exit() {
     notify_gotify "$GOTIFY_IP" "Restore drill: immich ✗" \
       "Exit $${rc} at $(date -u +%Y-%m-%dT%H:%M:%SZ)\n\n$(fail_body "$LOG")" 8
   fi
-  # Leave nothing behind, whatever happened.
   find "$SCRATCH" -mindepth 1 -delete 2>/dev/null || true
 }
 trap on_exit EXIT
 
-# --- 0. An image older than the data proves nothing about the backup ----------
 if [[ -s "$RUN_DIR/STALE" ]]; then
   reason=$(head -1 "$RUN_DIR/STALE")
   echo "[drill] STALE: $reason"
@@ -51,7 +41,6 @@ if [[ -s "$RUN_DIR/STALE" ]]; then
   exit 3
 fi
 
-# --- 0b. This pod runs a restored production app: prove it is sealed ---------
 open=$(egress_open)
 if [[ -n "$open" ]]; then
   echo "[drill] ISOLATION BROKEN — this pod can reach: $(tr '\n' ';' <<<"$open")"
@@ -59,12 +48,10 @@ if [[ -n "$open" ]]; then
 fi
 echo "[drill] isolation OK: no internet, no Kubernetes API, no cluster DNS"
 
-# --- 1. The restored database is not empty ------------------------------------
 assets=$(psql "$${PG[@]}" -Atc "SELECT count(*) FROM asset" immich)
 floor "Immich assets" "$assets" "$MIN_IMMICH_ASSETS"
 echo "[drill] $assets assets in the restored database"
 
-# --- 2. Immich itself boots on it ---------------------------------------------
 echo "[drill] Waiting for Immich"
 deadline=$(( $(date +%s) + BOOT_TIMEOUT ))
 until [[ "$(curl -fsS -m 10 http://127.0.0.1:2283/api/server/ping 2>/dev/null | jq -r '.res' 2>/dev/null)" == "pong" ]]; do
@@ -76,7 +63,6 @@ until [[ "$(curl -fsS -m 10 http://127.0.0.1:2283/api/server/ping 2>/dev/null | 
 done
 echo "[drill] Immich is up"
 
-# --- 3. Sampled files match the checksums in the database ---------------------
 sampled=0 matched=0 skipped=0
 while IFS= read -r path; do
   [[ -n "$path" ]] || continue
@@ -89,7 +75,6 @@ while IFS= read -r path; do
   want=$(psql "$${PG[@]}" -At -v p="$${DB_PREFIX}$${path#"$SNAPSHOT_PREFIX"}" immich \
     <<<"SELECT encode(checksum, 'hex') FROM asset WHERE \"originalPath\" = :'p' LIMIT 1")
   if [[ -z "$want" ]]; then
-    # on disk but not an asset (a sidecar, an orphan): not evidence either way
     skipped=$((skipped + 1))
     continue
   fi

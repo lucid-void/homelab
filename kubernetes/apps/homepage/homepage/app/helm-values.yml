@@ -25,8 +25,6 @@ config:
       Infrastructure:
         columns: 3
         style: row
-      # Endpoints that are reachable but not opened day to day. Folded by
-      # default so they stay out of sight; one click expands the group.
       Admin:
         columns: 2
         style: row
@@ -95,17 +93,11 @@ config:
             description: Photos
             icon: immich.png
     - AI:
-        # LiteLLM's own UI is at /ui and needs the master key, not SSO. Linked
-        # because it is where virtual keys, budgets and spend live, and
-        # where models are added.
         - LiteLLM:
             href: https://llm.${CLUSTER_DOMAIN}/ui
             description: LLM gateway — keys & spend
             icon: litellm.png
     - Games:
-        # The Minecraft servers themselves are raw TCP on 172.16.20.52:25565 via
-        # the Velocity proxy, so they have no web UI — connect in-game to
-        # matcha.${CLUSTER_DOMAIN} / vanilla.${CLUSTER_DOMAIN}. These are the companions.
         - Matcha map:
             href: https://matcha-map.${CLUSTER_DOMAIN}
             description: Live world map — matcha
@@ -182,16 +174,10 @@ config:
             description: Status monitoring
             icon: gatus.png
     - Admin:
-        # flux-operator's Web UI, Keycloak SSO (client `flux`).
         - Flux:
             href: https://flux.${CLUSTER_DOMAIN}
             description: Flux Web UI
             icon: flux-cd.png
-        # The API VIP's DNS name (Terraform k8s_vip record + Blocky), held by the
-        # leading control plane. Not an HTTPRoute, so coverage-audit ignores it.
-        # The cert is from the cluster CA and does not carry this name, so the
-        # browser warns, and an anonymous request gets a 401/403 JSON body: a
-        # reference link, not a UI.
         - Kubernetes API:
             href: https://k8s.${CLUSTER_DOMAIN}:6443
             description: API server (VIP)

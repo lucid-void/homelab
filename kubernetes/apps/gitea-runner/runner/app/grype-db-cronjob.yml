@@ -38,8 +38,6 @@ spec:
               args:
                 - |
                   set -euo pipefail
-                  # Keep in step with GRYPE_VERSION in .gitea/workflows/image-scan.yml
-                  # (Renovate moves both): the DB schema follows the grype version.
                   v="$GRYPE_VERSION"
                   base="https://github.com/anchore/grype/releases/download/v${v}"
                   cd /tmp
@@ -50,7 +48,6 @@ spec:
                   rm -rf /grype-db/.staging && mkdir -p /grype-db/.staging
                   GRYPE_DB_CACHE_DIR=/grype-db/.staging ./grype db update
                   GRYPE_DB_CACHE_DIR=/grype-db/.staging GRYPE_DB_AUTO_UPDATE=false ./grype db status | tee status.txt
-                  # `db status` exits 0 even for an invalid DB; read its verdict.
                   grep -Eq '^Status:[[:space:]]+valid' status.txt
                   for d in /grype-db/.staging/*/; do
                     s=$(basename "$d")

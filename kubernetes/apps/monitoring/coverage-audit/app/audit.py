@@ -13,7 +13,6 @@ def route_hosts(routes):
     for r in routes:
         ns = r["metadata"]["namespace"]
         parents = r.get("spec", {}).get("parentRefs") or []
-        # A parentRef without a namespace means the route's own namespace.
         if not any((p.get("namespace", ns), p.get("name")) == GATEWAY for p in parents):
             continue
         for host in r["spec"].get("hostnames") or []:

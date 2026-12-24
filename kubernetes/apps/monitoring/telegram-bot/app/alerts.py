@@ -15,7 +15,7 @@ UTC = timezone.utc
 POLL_SECONDS = 10
 MAX_MUTE = timedelta(days=7)
 MAX_DROPS = 20
-JUDGE_BUDGET = 20.0   # seconds of judging per poll; the rest is forwarded unjudged
+JUDGE_BUDGET = 20.0
 USAGE = "Usage: /alerts [on | off [1h|4h|24h] | dropped]"
 DURATION_RE = re.compile(r"^(\d{1,4})([hm])$")
 
@@ -75,8 +75,6 @@ class Alerts:
         self.callbacks = {}
         self.state = self._load()
 
-    # -- persistence --
-
     def _load(self):
         default = {"last_id": None, "muted": False, "until": None, "dropped": []}
         try:
@@ -105,8 +103,6 @@ class Alerts:
         with open(tmp, "w") as f:
             json.dump(self.state, f)
         os.replace(tmp, self.ctx.state_path)
-
-    # -- mute --
 
     def _is_muted(self, now):
         s = self.state
@@ -153,8 +149,6 @@ class Alerts:
             else:
                 self.ctx.send(USAGE)
 
-    # -- triage drops --
-
     def _record_drop(self, msg):
         with self.lock:
             entry = {"id": msg["id"], "title": msg.get("title") or "", "priority": msg.get("priority"),
@@ -170,8 +164,6 @@ class Alerts:
             return "Triage has dropped nothing yet."
         lines = [f"- {str(d.get('at') or '')[5:16].replace('T', ' ')} {str(d.get('title') or '(no title)')}" for d in drops]
         return f"Last {len(drops)} messages kept out of Telegram (still in Gotify) (times UTC):\n" + "\n".join(lines)
-
-    # -- forwarder --
 
     def poll_once(self):
         try:
@@ -197,26 +189,26 @@ class Alerts:
             new = [x for x in valid if x["id"] > last]
             muted = self._is_muted(self.now())
         if not muted:
-            self._deliver(new)  # outside the lock: judging is slow and /alerts must stay responsive
+            self._deliver(new)
         with self.lock:
             self.state["last_id"] = max(last, top)
             self._save()
         return True
 
     def _deliver(self, new):
-        if self.triage is not None:  # critical messages first, so a slow burst never delays them
+        if self.triage is not None:
             new = sorted(new, key=lambda x: (not triage_mod.is_critical(x), x["id"]))
         start = self.clock()
         for msg in new:
             with self.lock:
-                if self._is_muted(self.now()):  # muted since the last message: stop judging too
+                if self._is_muted(self.now()):
                     return
             if (self.triage is not None and self.clock() - start <= JUDGE_BUDGET
-                    and not self.triage.judge(msg)):  # over budget: forward unjudged (fail open)
+                    and not self.triage.judge(msg)):
                 self._record_drop(msg)
                 continue
             with self.lock:
-                if self._is_muted(self.now()):  # muted while we were judging
+                if self._is_muted(self.now()):
                     return
             self.ctx.send(format_message(msg))
 
@@ -227,6 +219,6 @@ class Alerts:
         while True:
             try:
                 self.poll_once()
-            except Exception as e:  # keep the forwarder alive
+            except Exception as e:
                 log(f"alerts loop failed: {type(e).__name__}")
             time.sleep(POLL_SECONDS)

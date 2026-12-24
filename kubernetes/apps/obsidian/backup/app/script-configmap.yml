@@ -39,18 +39,11 @@ data:
 
     echo "[backup] Starting at $(date -u +%Y-%m-%dT%H:%M:%SZ)"
 
-    # 1. Quiesce. CouchDB .couch files are append-only, but a snapshot taken
-    #    mid-write can still capture a torn header and a compaction rewrites
-    #    shards wholesale. The vault is small (text + a header per chunk), so
-    #    the copy takes seconds and stopping is cheaper than reasoning about
-    #    crash consistency. LiveSync clients reconnect on their own.
     echo "[backup] Scaling down ${DEPLOYMENT}..."
     kubectl scale deployment/${DEPLOYMENT} -n ${NAMESPACE} --replicas=0
     kubectl rollout status deployment/${DEPLOYMENT} -n ${NAMESPACE} --timeout=120s
     echo "[backup] ${DEPLOYMENT} is down"
 
-    # 2. Init restic repo on Filen if this is the first run
-    # rc=10 is the only "repo is missing" answer; a Filen blip must not read as one.
     repo_rc=0
     restic cat config >/dev/null || repo_rc=$?
     if [[ ${repo_rc} -eq 10 ]]; then
@@ -60,32 +53,18 @@ data:
       exit "${repo_rc}"
     fi
 
-    # Clear a stale lock left by a job killed mid-run (OOM, node reboot, deadline).
-    # restic only auto-expires a lock it can prove is dead, which needs the lock's
-    # hostname to match this host — every Job pod is a new hostname, so a dead lock
-    # never self-heals and blocks every following night at rc=11. Plain `unlock` will
-    # not clear it; --remove-all will. Safe only because this repo has exactly one job
-    # and the CronJob is concurrencyPolicy: Forbid — see design/decisions/backups.md.
     restic unlock --remove-all
 
-    # 3. Snapshot the CouchDB data directory (shards + _users + .erlang.cookie)
     echo "[backup] Running restic backup..."
     restic backup /data \
       --tag "$(date +%Y-%m-%d)" \
       --tag obsidian \
       --verbose
 
-    # 4. Forget old snapshots (30 daily, then 12 monthly) and prune from Filen.
-    #    --group-by '' is load-bearing: restic defaults to --group-by host,paths
-    #    and every Job pod has a unique hostname, so each snapshot forms a group
-    #    of one that --keep-daily 30 then trivially keeps and nothing is ever
-    #    pruned. One repo per job here, so there is nothing to group by.
     echo "[backup] Pruning old snapshots..."
     restic forget --group-by '' --keep-daily 30 --keep-monthly 12 --prune
 
-    # 5. Spot-check: verify 1/10th of the repository data
     echo "[backup] Checking repository integrity..."
     restic check --read-data-subset=1/10
 
     echo "[backup] Done at $(date -u +%Y-%m-%dT%H:%M:%SZ)"
-    # trap fires here → scale back up

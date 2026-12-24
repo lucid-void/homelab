@@ -1,10 +1,6 @@
 ---
-# Shared by the HelmRelease and kubernetes/bootstrap/helmfile.yml.
 web:
-  # Off until the Keycloak-backed Web UI lands (its own PR).
   enabled: false
-# The chart's 64Mi request is under half the 30-day median (149 MiB to 2026-12-23).
-# The other resources stay at the chart defaults.
 resources:
   requests:
     memory: 256Mi

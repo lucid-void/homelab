@@ -98,7 +98,6 @@ class Report:
 
 @dataclass
 class Node:
-    # A step's name is its providerId; a sub-flow's name is its alias.
     name: str
     requirement: str
     children: list = None
@@ -203,9 +202,6 @@ def converge_level(kc, report, label, alias, nodes):
         report.change(f"{label}: added {node.name} to {alias}")
 
     executions = direct_children(kc, alias)
-    # Keycloak orders equal priorities arbitrarily, and a PUT that omits priority resets
-    # it to 0. Assigning from the last sibling back keeps the order right at every
-    # intermediate state, so a login mid-run can never reach the gate before authenticating.
     for index, node in reversed(list(enumerate(nodes))):
         execution = find_execution(executions, node)
         priority = (index + 1) * 10
@@ -237,8 +233,6 @@ def ensure_mapper(kc, report, client_id, cid, claim):
         "userinfo.token.claim": "true",
         "introspection.token.claim": "true",
         "lightweight.claim": "false",
-        # Unset, this would emit every client's roles into one flat list, so `admin` on
-        # one app would read as `admin` on all of them.
         "usermodel.clientRoleMapping.clientId": client_id,
     }
     mappers = kc.request("GET", f"clients/{cid}/protocol-mappers/models") or []
@@ -277,7 +271,6 @@ def ensure_group(kc, report, parent_id, path, name):
 
 
 def wait_for_role(kc, cid, name, timeout, interval):
-    # The operator creates client roles asynchronously, and this Job can run first.
     deadline = time.monotonic() + timeout
     while True:
         role = kc.request("GET", f"clients/{cid}/roles/{quote(name)}")
@@ -449,7 +442,6 @@ def main():
             "for the keycloak-operator service account: see design/decisions/keycloak.md.",
             flush=True,
         )
-    # ttlSecondsAfterFinished deletes this pod's logs, so Gotify is the durable record.
     if report.changes:
         notify("Keycloak entitlements changed", report.changes, 4)
     if report.problems:

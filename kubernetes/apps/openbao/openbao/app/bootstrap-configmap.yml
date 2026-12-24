@@ -8,8 +8,6 @@ data:
   allow-init: "false"
   select.sh: |
     #!/bin/sh
-    # Copies init.hcl into the config directory only for the very first node, and only with
-    # `allow-init`. Otherwise an openbao-0 with an empty disk waits for another replica.
     set -eu
     out=/bootstrap-out
     domain="openbao-internal.$POD_NAMESPACE.svc.cluster.local"
@@ -26,8 +24,6 @@ data:
 
     said=""
     while :; do
-      # Our own record proves that DNS answers and that the headless Service is filled.
-      # Without it, a DNS outage would look like "no other replica". Ask before the peers.
       dns=no
       nslookup "$POD_NAME.$domain" >/dev/null 2>&1 && dns=yes
 
@@ -106,7 +102,6 @@ data:
         path      = "sys/auth/kubernetes"
         data      = { type = "kubernetes" }
       }
-      # No reviewer token: OpenBao re-reads its own pod's service account token.
       request "configure-kubernetes" {
         operation = "update"
         path      = "auth/kubernetes/config"
@@ -138,9 +133,7 @@ data:
       }
     }
 
-    # Break-glass. Only accepted from inside an OpenBao pod (kubectl exec or port-forward),
-    # so the password alone is useless from the LAN or through the Gateway. Lockout is off:
-    # otherwise anyone who can reach the login page could keep this account locked.
+    # Lockout stays off: otherwise anyone who reaches the login page can keep this account locked.
     initialize "breakglass" {
       request "enable-userpass" {
         operation = "update"
@@ -169,9 +162,6 @@ data:
       }
     }
 
-    # Keycloak login, last. Writing the config contacts Keycloak, and a failed request
-    # aborts self-initialization for good, so this one may fail: the owner then repeats it
-    # from a break-glass session (design/decisions/openbao.md).
     initialize "keycloak" {
       request "enable-oidc" {
         operation = "update"

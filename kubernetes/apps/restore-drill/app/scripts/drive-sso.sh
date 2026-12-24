@@ -1,11 +1,4 @@
 #!/usr/bin/env bash
-# drill-sso, main container: wait for the restored Keycloak and Gitea to come
-# up inside this pod, check them, and report. Its exit code is the Job's result.
-#
-# Checks, in order: image-older-than-data short-circuit, both apps answer on
-# their real hostnames, the restored data is not empty, a real SSO login to
-# Gitea through Keycloak as the drill user, and Gitea's repositories are on
-# disk and pass git fsck. Tests: tests/test_drive_sso.sh
 set -euo pipefail
 
 # shellcheck source=lib.sh
@@ -41,7 +34,6 @@ on_exit() {
 }
 trap on_exit EXIT
 
-# --- 0. An image older than the data proves nothing about the backup ----------
 if [[ -s "$RUN_DIR/STALE" ]]; then
   reason=$(head -1 "$RUN_DIR/STALE")
   echo "[drill] STALE: $reason"
@@ -51,8 +43,6 @@ if [[ -s "$RUN_DIR/STALE" ]]; then
   exit 3
 fi
 
-# --- 0b. This pod runs restored production apps: prove it is sealed ----------
-# Before any login, so a broken policy never sees the drill password used.
 open=$(egress_open)
 if [[ -n "$open" ]]; then
   echo "[drill] ISOLATION BROKEN — this pod can reach: $(tr '\n' ';' <<<"$open")"
@@ -60,12 +50,9 @@ if [[ -n "$open" ]]; then
 fi
 echo "[drill] isolation OK: no internet, no Kubernetes API, no cluster DNS"
 
-# Both apps serve their own throwaway certificate; trust exactly those two.
 cat "$TLS_DIR/sso.crt" "$TLS_DIR/gitea.crt" > "$CA"
 c() { curl -sS -m 30 --cacert "$CA" "$@"; }
 
-# --- 1. Both apps boot on the restored data -----------------------------------
-# wait_for <label> <url> <jq filter that must be true>
 wait_for() {
   local label=$1 url=$2 filter=$3 deadline=$(( $(date +%s) + BOOT_TIMEOUT ))
   echo "[drill] Waiting for $label"
@@ -83,16 +70,12 @@ wait_for "Keycloak" "$SSO/realms/homelab/.well-known/openid-configuration" \
   ".issuer == \"$SSO/realms/homelab\""
 wait_for "Gitea" "$GITEA/api/healthz" '.status == "pass"'
 
-# --- 2. The restored data is not empty ----------------------------------------
-# People only: every client with a service account has a service-account-*
-# user, and those survive a backup that lost every real user.
 users=$(psql "$${PG[@]}" -Atc "SELECT count(*) FROM user_entity u JOIN realm r ON r.id = u.realm_id WHERE r.name = 'homelab' AND u.service_account_client_link IS NULL" keycloak)
 repos=$(psql "$${PG[@]}" -Atc "SELECT count(*) FROM repository" gitea)
 floor "Keycloak users" "$users" "$MIN_KEYCLOAK_USERS"
 floor "Gitea repositories" "$repos" "$MIN_GITEA_REPOS"
 echo "[drill] $users Keycloak users, $repos Gitea repositories"
 
-# --- 3. A real login to Gitea through Keycloak --------------------------------
 title_of() { tr '\n' ' ' < "$1" | sed -n 's/.*<title>\([^<]*\)<\/title>.*/\1/p' | head -c 120; }
 
 if [[ ! -s "$USER_DIR/username" || ! -s "$USER_DIR/password" ]]; then
@@ -113,15 +96,11 @@ at=$(c -L -c "$JAR" -b "$JAR" -o "$TMP_DIR/after.html" -w '%{url_effective}' \
   "$action")
 code=$(c -b "$JAR" -o /dev/null -w '%{http_code}' "$GITEA/user/settings")
 if [[ "$at" != "$GITEA"/* || "$code" != "200" ]]; then
-  # Name the page, so a rotated password or a new required action is not
-  # mistaken for a broken backup.
   echo "[drill] login stopped at: $at — $(title_of "$TMP_DIR/after.html") (Gitea settings page answered $code)"
   exit 1
 fi
 echo "[drill] SSO login OK"
 
-# --- 4. Gitea's repositories are really there ---------------------------------
-# Written by the `fsck` init container, which has git; this image does not.
 REPOS_ON_DISK="" FSCK_REPO="" FSCK_RC="" FSCK_COMMITS=""
 # shellcheck disable=SC1091
 source "$RUN_DIR/fsck.env"

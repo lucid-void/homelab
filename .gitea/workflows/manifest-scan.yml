@@ -62,17 +62,6 @@ jobs:
         if: steps.changes.outputs.relevant == 'true'
         run: |
           set +e
-          # Skip non-manifest YAML that lives under kubernetes/ but has no
-          # 'kind' key (Helm values, kustomize transformer configs, helmfile,
-          # popeye config, app data files mounted through a configMapGenerator,
-          # and the Talos machine-config tree). kubeconform treats these as
-          # parse errors ("missing 'kind' key"), which -ignore-missing-schemas
-          # does NOT suppress.
-          #
-          # Manifests write the domain as ${CLUSTER_DOMAIN}, which Flux fills
-          # in from the sealed cluster-secrets. Raw, it fails schema patterns
-          # such as the HTTPRoute hostname regex, so scan a copy with a
-          # stand-in domain. The workspace stays untouched for kube-linter.
           scan="$RUNNER_TEMP/kubeconform-scan"
           mkdir -p "$scan" && cp -r kubernetes "$scan/"
           grep -rlZ --fixed-strings '${CLUSTER_DOMAIN}' "$scan/kubernetes" \
@@ -97,8 +86,6 @@ jobs:
 
           echo "$output" > $RUNNER_TEMP/kubeconform-output.json
 
-          # With -summary the JSON is {"resources": [...], "summary": {...}},
-          # not a bare list; reading it as a list made jq fail and every count 0.
           errors=$(echo "$output" | jq -r '[.resources[] | select(.status == "statusError")] | length' 2>/dev/null || echo "0")
           invalid=$(echo "$output" | jq -r '[.resources[] | select(.status == "statusInvalid")] | length' 2>/dev/null || echo "0")
           total_errors=$(( errors + invalid ))
@@ -111,7 +98,6 @@ jobs:
             echo "errors=${total_errors}" >> "$GITHUB_OUTPUT"
           fi
 
-          # Always save detailed errors for the comment
           echo "$output" | jq -r \
             '.resources[] | select(.status == "statusError" or .status == "statusInvalid") | "\(.filename):\(.status): \(.msg // .err)"' \
             > $RUNNER_TEMP/kubeconform-errors.txt 2>/dev/null || true
@@ -128,7 +114,6 @@ jobs:
           count=$(jq '.Reports | length' $RUNNER_TEMP/linter-base.json)
           echo "count=${count}" >> "$GITHUB_OUTPUT"
 
-          # Restore PR state
           git checkout HEAD -- kubernetes/ 2>/dev/null || true
           git stash pop 2>/dev/null || true
 
@@ -140,7 +125,6 @@ jobs:
           count=$(jq '.Reports | length' $RUNNER_TEMP/linter-pr.json)
           echo "count=${count}" >> "$GITHUB_OUTPUT"
 
-          # Extract list of new issues (in PR but not in base, by check+object key)
           jq -r '.Reports[] | "\(.Object.Metadata.Namespace)/\(.Object.GroupVersionKind.Kind)/\(.Object.Metadata.Name): \(.Diagnostic.Message) [\(.Check)]"' \
             $RUNNER_TEMP/linter-pr.json 2>/dev/null | sort > $RUNNER_TEMP/linter-pr-issues.txt || true
 
@@ -159,7 +143,6 @@ jobs:
           echo "delta=${delta}" >> "$GITHUB_OUTPUT"
 
           new_issues=$(cat $RUNNER_TEMP/linter-new-issues.txt 2>/dev/null || echo "")
-          # Encode for multiline output
           {
             echo 'new_issues<<EOF'
             echo "$new_issues"

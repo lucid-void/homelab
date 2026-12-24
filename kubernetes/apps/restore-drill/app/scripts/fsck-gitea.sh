@@ -1,9 +1,4 @@
 #!/bin/sh
-# drill-sso, init step run in the Gitea image (the only drill image with git):
-# count the restored repositories and run git fsck on the one with the newest
-# commit. Needs no database. Writes its findings to fsck.env for the driver,
-# which decides pass or fail — this script only fails if it cannot write.
-# Tests: tests/test_fsck_gitea.sh
 set -eu
 
 REPO_ROOT=$${REPO_ROOT:-/data/git/gitea-repositories}
@@ -14,7 +9,6 @@ has_refs() {
 }
 
 count=0 newest="" newest_time=0 broken=""
-# <owner>/<repo>.git, two levels down; *.wiki.git has no row in `repository`
 for repo in "$REPO_ROOT"/*/*.git; do
   [ -d "$repo" ] || continue
   case "$repo" in *.wiki.git) continue ;; esac
@@ -23,8 +17,6 @@ for repo in "$REPO_ROOT"/*/*.git; do
   if [ -n "$when" ] && [ "$when" -gt "$newest_time" ]; then
     newest_time=$when newest=$repo
   elif [ -z "$when" ] && has_refs "$repo"; then
-    # It has branches but git cannot read them: that is damage, not an empty
-    # repository. Never skip it in favour of a healthy older one.
     broken=$repo
   fi
 done

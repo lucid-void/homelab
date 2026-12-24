@@ -20,10 +20,6 @@ spec:
           args:
             - |
               set -eu
-              # Bounded and unsilenced. An unbounded, output-silenced `apk add` hung
-              # for ~40h on 2026-08-15 in gotify-bootstrap and gitea db-bootstrap:
-              # pod Running and Ready, zero logs, `set -e` blocking the rest.
-              # A hang here leaves Kavita with no admin and no OIDC provisioning.
               if ! timeout 300 apk add --no-cache curl jq; then
                 echo "FATAL: apk add failed or exceeded 300s" >&2
                 exit 1
@@ -50,10 +46,6 @@ spec:
                 *)       echo "Unexpected register response ($code): $(echo "$resp" | sed '$d')"; exit 1 ;;
               esac
 
-              # --- OIDC account provisioning -------------------------------------
-              # Kavita keeps these toggles in its DB (not appsettings.json), so they
-              # can't be set via env — configure them through the admin API. Skips
-              # cleanly if kavita-oidc-secret isn't present yet (pre sealed-secrets).
               if [ -z "$${OIDC_CLIENT_SECRET:-}" ]; then
                 echo "kavita-oidc-secret absent; skipping OIDC provisioning config."
               else
@@ -66,8 +58,6 @@ spec:
                 else
                   LIBS=$(curl -s "$BASE/api/library/libraries" -H "Authorization: Bearer $TOKEN" \
                          | jq -c '[.[].id]' 2>/dev/null || echo '[]')
-                  # UpdateSettings writes Authority/ClientId/Secret back to appsettings.json,
-                  # and GET masks the secret — so re-inject the real one from the k8s secret.
                   curl -s "$BASE/api/settings" -H "Authorization: Bearer $TOKEN" \
                     | jq --arg s "$OIDC_CLIENT_SECRET" --argjson libs "$LIBS" '
                         .oidcConfig.provisionAccounts=true

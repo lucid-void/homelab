@@ -13,9 +13,6 @@ data:
     GOTIFY_URL = os.environ.get("GOTIFY_URL", "http://gotify.monitoring.svc.cluster.local")
     GOTIFY_TOKEN = os.environ["GOTIFY_TOKEN"]
 
-    # Map Alertmanager severity label -> Gotify priority (8+ = high / plays a
-    # sound on the client). Unlabelled firing alerts fall back to 8; resolved
-    # notices are low priority.
     SEVERITY_PRIORITY = {"critical": 9, "warning": 6, "info": 4}
 
     def post_gotify(title, message, priority):

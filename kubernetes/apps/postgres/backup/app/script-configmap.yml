@@ -37,9 +37,6 @@ data:
 
     mkdir -p /db
 
-    # Dump each database to a separate file.
-    # pg_dump from the read replica uses a consistent transaction snapshot
-    # (PostgreSQL MVCC) — no service quiescing needed.
     while IFS= read -r dbname; do
       [[ -z "${dbname}" ]] && continue
       echo "[postgres-backup] Dumping ${dbname}..."
@@ -47,8 +44,6 @@ data:
       echo "[postgres-backup] ${dbname}: $(du -sh /db/${dbname}.pgdump | cut -f1)"
     done < /config/databases
 
-    # Init restic repo on Filen if this is the first run
-    # rc=10 is the only "repo is missing" answer; a Filen blip must not read as one.
     repo_rc=0
     restic cat config >/dev/null || repo_rc=$?
     if [[ ${repo_rc} -eq 10 ]]; then
@@ -58,30 +53,15 @@ data:
       exit "${repo_rc}"
     fi
 
-    # Clear a stale lock left by a job killed mid-run (OOM, node reboot, deadline).
-    # restic only auto-expires a lock it can prove is dead, which needs the lock's
-    # hostname to match this host — every Job pod is a new hostname, so a dead lock
-    # never self-heals and blocks every following night at rc=11. Plain `unlock` will
-    # not clear it; --remove-all will. Safe only because this repo has exactly one job
-    # and the CronJob is concurrencyPolicy: Forbid — see design/decisions/backups.md.
     restic unlock --remove-all
 
-    # All database dumps in a single restic snapshot.
-    # Restic deduplicates — only new or changed chunks are uploaded.
     restic backup /db/ \
       --tag "$(date +%Y-%m-%d)" \
       --tag postgres \
       --verbose
 
-    # Keep 30 daily then 12 monthly snapshots; prune orphaned pack files from Filen
-    #    --group-by '' is load-bearing: restic defaults to --group-by host,paths,
-    #    and every Job pod has a unique hostname, so each snapshot formed a group
-    #    of one that --keep-daily 30 then trivially kept. Nothing was ever pruned
-    #    (73 snapshots survived in a 30-day repo). One restic repo per job here,
-    #    so there is nothing to group by at all.
     restic forget --group-by '' --keep-daily 30 --keep-monthly 12 --prune
 
-    # Spot-check: verify 1/10th of repository data
     restic check --read-data-subset=1/10
 
     echo "[postgres-backup] Done at $(date -u +%Y-%m-%dT%H:%M:%SZ)"

@@ -98,7 +98,7 @@ def check_pods(get):
 
 
 def check_backups(get):
-    _pod_phases(get)  # kube-state-metrics down would make every series below vanish
+    _pod_phases(get)
     ages = _rows(get("ages"), "cronjob")
     never = sorted({name for name, _ in _rows(get("never"), "cronjob")})
     if not ages and not never:
@@ -130,7 +130,7 @@ class Status:
     def _check(self, label, fn, get):
         try:
             ok, text = fn(get)
-        except Exception as e:  # one broken check must not hide the others
+        except Exception as e:
             log(f"status {label} failed: {type(e).__name__}")
             ok, text = False, "unavailable"
         return ok, f"{GREEN if ok else RED} {label}: {text}"

@@ -63,9 +63,6 @@ spec:
               fields: [container.id, proc.pname, proc.exepath]
               values:
                 - [runtime, containerd, /opt/cni/bin/cilium-cni]
-            # Keyed on proc.exe (argv[0]), not proc.pname: Tdarr Node copies
-            # jellyfin-ffmpeg to tdarr-ffmpeg in the upper layer at startup, and
-            # its parent comm changes between releases (Tdarr_Node_Runt at 3.12.00).
             - name: tdarr_node_ffmpeg
               fields: [k8s.ns.name, container.image.repository, container.name, proc.exe, proc.exepath]
               values:
@@ -74,7 +71,6 @@ spec:
               fields: [k8s.ns.name, container.image.repository, container.name, proc.pname, proc.exepath]
               values:
                 - [media, ghcr.io/haveagitgat/tdarr, app, Tdarr_Server_Ru, /usr/lib/jellyfin-ffmpeg/ffmpeg]
-            # Falco reports the normalized repository for `image: alpine:3.25`.
             - name: kavita_bootstrap_alpine
               fields: [k8s.ns.name, container.image.repository, container.name, proc.exe, proc.exepath]
               values:

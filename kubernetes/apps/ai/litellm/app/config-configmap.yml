@@ -6,28 +6,11 @@ metadata:
   namespace: ai
 data:
   config.yaml: |
-    # Empty on purpose: every model is added in the admin UI and lives only in
-    # Postgres (STORE_MODEL_IN_DB in the HelmRelease). An entry added here would
-    # load next to those, but the UI could not edit it.
     model_list: []
 
     general_settings:
       master_key: os.environ/LITELLM_MASTER_KEY
-      # NO database_url key here, deliberately. Virtual keys, budgets, spend logs
-      # and UI-added models live in Postgres, but the connection is assembled by LiteLLM from
-      # the split DATABASE_HOST / DATABASE_USERNAME / DATABASE_PASSWORD /
-      # DATABASE_NAME env vars (see the HelmRelease). That path exists precisely
-      # so the CNPG-managed password can arrive by secretKeyRef instead of being
-      # baked into a URL string, and it URL-encodes the credentials for us.
-      # Setting `database_url: os.environ/DATABASE_URL` as well would point at an
-      # env var that is never defined.
-      #
-      # Issue one virtual key per consumer (opencode, DeepSeek
-      # Harness) so usage is attributable and individually revocable.
 
     litellm_settings:
       drop_params: true
-      # Self-hosted backends do not implement every OpenAI parameter, and clients
-      # send them anyway. Without drop_params an unsupported field is a hard 400
-      # rather than a silently ignored hint.
       set_verbose: false

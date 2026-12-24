@@ -59,9 +59,6 @@ data:
             entries = []
             errors += 1
         for entry in entries:
-            # itzg lays worlds out as <LEVEL>, <LEVEL>_nether, <LEVEL>_the_end.
-            # Anything else under /data (plugins, jars, logs) rolls into the
-            # total but is not broken out as a world.
             try:
                 if not entry.is_dir(follow_symlinks=False):
                     continue
@@ -140,8 +137,6 @@ data:
             if self.path.split("?")[0] not in ("/metrics", "/"):
                 self.send_error(404)
                 return
-            # Serve the cached result even before the first scan finishes, so
-            # readiness does not depend on walking a multi-GB world.
             body = render()
             self.send_response(200)
             self.send_header("Content-Type", "text/plain; version=0.0.4")

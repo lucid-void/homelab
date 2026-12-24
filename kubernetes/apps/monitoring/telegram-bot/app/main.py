@@ -83,18 +83,18 @@ def main():
 
     bot = core.Bot(core.Telegram(token, chat_id), chat_id, data_dir, legacy_state=state_path)
     clef_url = os.environ.get("CLEF_URL", DEFAULT_CLEF_URL)
-    clef_client = clef.Clef(clef_url)  # triage: fail fast, 15 s
+    clef_client = clef.Clef(clef_url)
     bot.register(alerts.Alerts(
         bot.ctx("alerts"), lambda: alerts.fetch_messages(gotify_host, gotify_token),
         triage=triage.Triage(clef_client)))
     fr_user = os.environ.get("FRESHRSS_USER")
     fr_password = os.environ.get("FRESHRSS_API_PASSWORD")
-    if fr_user and fr_password:  # the news module needs the sealed freshrss-api-secret
+    if fr_user and fr_password:
         source = freshrss.FreshRSS(os.environ.get("FRESHRSS_URL", DEFAULT_FRESHRSS_URL),
                                    fr_user, fr_password)
         hours = parse_digest_hours(os.environ.get("DIGEST_HOURS", "8,18"))
         max_age = parse_max_age_days(os.environ.get("NEWS_MAX_AGE_DAYS", str(news.MAX_AGE_DAYS)))
-        news_clef = clef.Clef(clef_url, timeout=60)  # news scores on CPU: allow longer than triage
+        news_clef = clef.Clef(clef_url, timeout=60)
         profile = load_news_profile(os.environ.get("NEWS_PROFILE", DEFAULT_PROFILE_PATH))
         if profile is not None:
             warn_unused_categories(profile, source)

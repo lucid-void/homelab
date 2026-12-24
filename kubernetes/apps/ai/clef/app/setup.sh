@@ -1,6 +1,4 @@
 #!/bin/sh
-# Installs the pinned Python dependencies and the pinned Clef-flash weights onto the PVC.
-# Idempotent: a re-run with nothing changed does no network work.
 set -eu
 
 VENV=/data/venv
@@ -11,8 +9,6 @@ if [ "$HAVE" != "$WANT" ]; then
   echo "== installing python dependencies"
   rm -rf "$VENV"
   python -m venv "$VENV"
-  # timeout on every network step: an unbounded install wedges the pod Running with empty logs.
-  # torch and torchvision come from the CPU wheel index (the PyPI build is the CUDA one, ~2 GB larger).
   timeout 1800 "$VENV/bin/pip" install --no-cache-dir --timeout 30 \
     --index-url https://download.pytorch.org/whl/cpu -r /scripts/requirements-torch.txt
   timeout 900 "$VENV/bin/pip" install --no-cache-dir --timeout 30 -r /scripts/requirements.txt

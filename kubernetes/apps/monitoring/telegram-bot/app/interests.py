@@ -12,11 +12,10 @@ from urllib.parse import urlsplit
 TIER_KEYS = ("1", "2", "3")
 ADJUST_KEYS = ("marketing", "substantive", "major", "paywalled", "build_noise")
 QUESTION_KEYS = ("marketing", "substantive", "major", "time_sensitive", "spoiler")
-HEADLINE_PREFIX = "h_"  # keeps headline question ids apart from QUESTION_KEYS in a shared Clef call
+HEADLINE_PREFIX = "h_"
 TITLE_SLOT = "{title}"
 FEED_TAG_RX = re.compile(r"^\s*\[[^\]]{1,30}\]\s*")
 WORD_RX = re.compile(r"[^\W_](?:[\w.+#-]*[^\W_])?")
-# Words that say nothing about which story a title is on (English and Dutch); a pre-filter only, Clef decides.
 STOP_WORDS = frozenset("""
 a about after all also and another any are been before being but can for from had has have having here how into its
 just more most new not now our out over says than that the their them then there these they this those through was
@@ -278,14 +277,14 @@ def assess(profile, article, clef):
     headlines = profile["headlines"]
     is_release = bool(profile["pure_rx"].search(article.get("site") or ""))
     if profile["skip_release_feeds"] and is_release:
-        return _verdict(None, reason="release feed")  # tags are not news
+        return _verdict(None, reason="release feed")
     state = {"title": article["title"], "summary": article["summary"]}
     match = match_group(profile, article)
     if match is None:
         if headlines is None or is_release or set(article.get("categories") or []) & headlines["skip"]:
             return _verdict(None, reason="no match")
         importance = _importance(headlines, article, clef)
-        if importance + 1e-9 >= headlines["at"]:  # big news outside every group still reaches the digest
+        if importance + 1e-9 >= headlines["at"]:
             return _verdict(None, deliver=True, reason="headline", importance=importance, headline=True)
         return _verdict(None, reason="no match", importance=importance)
     group, pure = match
@@ -293,13 +292,12 @@ def assess(profile, article, clef):
         return _verdict(group, reason="ruled out")
     routine = profile["routine_updates"]
     if routine is not None and not pure and routine["rx"].search(article["title"]):
-        # e.g. a driver download post: a keyword match alone would deliver every one of them
         if clef.noul(state, {"serious": routine["question"]})["serious"] + 1e-9 < routine["at"]:
             return _verdict(group, reason="routine update")
     tier, adjust, yes_at, q = group["tier"], profile["adjust"], profile["yes_at"], profile["questions"]
     score = profile["tiers"][tier]
     text = _text(article)
-    if pure and tier == 2:  # a release feed is substantive by nature
+    if pure and tier == 2:
         score += adjust["substantive"]
     if profile["noise_rx"].search(article["title"]) and not (
             profile["noise_unless_rx"] is not None and profile["noise_unless_rx"].search(text)):
@@ -330,7 +328,7 @@ def assess(profile, article, clef):
         score *= adjust["paywalled"]
     passed = score + 1e-9 >= profile["deliver_min"]
     headline = headlines is not None and not pure and importance + 1e-9 >= headlines["at"]
-    deliver = passed or headline  # a headline is delivered whatever its tier score; alerts keep the tier rule
+    deliver = passed or headline
     return _verdict(group, score, deliver=deliver, alert=passed and time_sensitive,
                     reason="delivered" if passed else "headline" if headline else "below threshold",
                     importance=importance, headline=headline)

@@ -6,8 +6,6 @@ metadata:
   namespace: openbao
 data:
   agent.hcl: |
-    # Logs in once with the pod's service account token, writes the OpenBao token where
-    # the CLI looks for it ($HOME/.vault-token), and exits.
     exit_after_auth = true
     auto_auth {
       method "kubernetes" {
@@ -23,8 +21,6 @@ data:
     }
   backup.sh: |
     #!/bin/sh
-    # Ships the Raft snapshot taken by the init containers to Filen with restic.
-    # See design/decisions/openbao.md.
     set -u
     set -o pipefail
 
@@ -44,8 +40,6 @@ data:
       set -e
       echo "[backup] Starting openbao-backup at $(date -u +%Y-%m-%dT%H:%M:%SZ)"
 
-      # restic-secret is shared and carries the Minecraft repo path. If the CronJob's
-      # override is ever lost, stop rather than prune another job's repository.
       if [ "${RESTIC_REPOSITORY:-}" != "rclone:filen:backups/restic/openbao-backup" ]; then
         echo "[backup] RESTIC_REPOSITORY is not the openbao-backup repo; refusing to run"
         exit 1
@@ -53,7 +47,6 @@ data:
       [ -s "$SNAPSHOT" ] || { echo "[backup] $SNAPSHOT is missing or empty"; exit 1; }
       echo "[backup] Snapshot size: $(wc -c < "$SNAPSHOT") bytes"
 
-      # rc=10 is the only "repo is missing" answer; a Filen blip must not read as one.
       repo_rc=0
       restic cat config >/dev/null || repo_rc=$?
       if [ "$repo_rc" -eq 10 ]; then
@@ -63,13 +56,10 @@ data:
         exit "$repo_rc"
       fi
 
-      # Safe only because this repo has exactly one job and the CronJob is
-      # concurrencyPolicy: Forbid — see design/decisions/backups.md.
       restic unlock --remove-all
 
       restic backup "$SNAPSHOT" \
         --tag "$(date +%Y-%m-%d)" --tag openbao-backup --verbose
-      # --group-by '' is load-bearing: see design/decisions/backups.md.
       restic forget --group-by '' --keep-daily 30 --keep-monthly 12 --prune
       restic check --read-data-subset=1/10
       echo "[backup] Done at $(date -u +%Y-%m-%dT%H:%M:%SZ)"

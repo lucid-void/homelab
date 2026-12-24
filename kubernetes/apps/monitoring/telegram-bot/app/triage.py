@@ -7,9 +7,9 @@ from core import log
 
 CRITICAL = 8
 THRESHOLD = 0.5
-COOLDOWN = 300      # seconds without asking Clef after it failed, so a dead Clef costs one timeout
+COOLDOWN = 300
 MAX_TITLE = 200
-MAX_MESSAGE = 2000   # the Clef service refuses bodies over 64 KiB, which would silently fail open
+MAX_MESSAGE = 2000
 QUESTION = ("Does this notification need the owner's attention? Yes for failures, outages, "
             "security findings or anything that needs action. No for routine success reports, "
             "tests and informational events.")

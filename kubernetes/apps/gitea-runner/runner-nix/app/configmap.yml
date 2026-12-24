@@ -9,24 +9,12 @@ data:
     log:
       level: info
     runner:
-      # The registration (runner id + its token); on the PVC so a restart
-      # does not register a second runner.
       file: /data/.runner
-      # One job at a time: a NixOS evaluation alone can take most of the
-      # pod's 2Gi.
       capacity: 1
       timeout: 1h
-      # JavaScript actions run on the image's Node (nixpkgs). The Node the
-      # runner would download needs a distro glibc loader, which this
-      # from-scratch image does not have.
       node_download: false
-      # Host mode only, and only `nix`: workflows opt in with `runs-on: nix`.
-      # Never a docker:// label: there is no daemon, and adding one means a
-      # privileged pod.
       labels:
         - "nix:host"
-    # Cache server for actions/cache, inside this pod (127.0.0.1). Any job can
-    # write entries, so nothing restored is trusted. emptyDir: a restart wipes it.
     cache:
       enabled: true
       dir: /cache

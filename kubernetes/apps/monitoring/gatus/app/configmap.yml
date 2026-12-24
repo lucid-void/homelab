@@ -26,12 +26,6 @@ data:
           failure-threshold: 2
           success-threshold: 2
 
-    # Every [CERTIFICATE_EXPIRATION] endpoint sends `Connection: close`. Without
-    # it gatus pools the TLS connection across checks and keeps reporting the
-    # certificate from the first handshake, so a shared-tls renewal never shows
-    # up and the countdown runs on against a certificate nobody serves any more.
-    # 360h sits well under cert-manager's 720h renewal point: red means the
-    # renewal has been failing for 15 days, not that it is merely due.
     endpoints:
       - name: Homepage
         group: infrastructure
@@ -53,10 +47,6 @@ data:
         headers:
           Connection: close
 
-      # Keycloak's own /health lives on the management port 9000, which the
-      # Gateway does not route — so probe the realm's discovery document instead.
-      # It is the exact endpoint every OIDC app fetches, so a 200 here means SSO
-      # actually works, not merely that the pod answers.
       - name: Keycloak
         group: infrastructure
         url: https://sso.${CLUSTER_DOMAIN}/realms/homelab/.well-known/openid-configuration
@@ -67,8 +57,6 @@ data:
         headers:
           Connection: close
 
-      # Answered by the active node: 200 only when OpenBao is initialised, unsealed
-      # and leading. Sealed is 503, uninitialised 501.
       - name: OpenBao
         group: infrastructure
         url: https://openbao.${CLUSTER_DOMAIN}/v1/sys/health
@@ -89,9 +77,6 @@ data:
         headers:
           Connection: close
 
-      # flux-operator's Web UI. Behind Keycloak, so `/` answers with the login
-      # page or a redirect to SSO; either proves the operator's web server and
-      # the route are up.
       - name: Flux Web UI
         group: infrastructure
         url: https://flux.${CLUSTER_DOMAIN}
@@ -102,9 +87,6 @@ data:
         headers:
           Connection: close
 
-      # git-over-SSH rides a separate Gateway listener (TCP:22 -> TCPRoute) from
-      # the HTTPS check above, so a healthy web UI says nothing about whether
-      # `git clone git@gitea.${CLUSTER_DOMAIN}:...` works. Probe the public path.
       - name: Gitea SSH
         group: infrastructure
         url: "tcp://gitea.${CLUSTER_DOMAIN}:22"
@@ -112,8 +94,6 @@ data:
         conditions:
           - "[CONNECTED] == true"
 
-      # Both resolvers, asked directly. Clients fall back silently when one dies,
-      # so nothing else would notice the Pi being down until the cluster was too.
       - name: DNS (Pi)
         group: infrastructure
         url: "172.16.20.7"
@@ -140,8 +120,6 @@ data:
         alerts:
           - type: gotify
 
-      # The two hosts outside the cluster. pve serves its own Let's Encrypt
-      # certificate, not shared-tls, so no other endpoint here covers its renewal.
       - name: Proxmox
         group: infrastructure
         url: https://pve.${CLUSTER_DOMAIN}:8006
@@ -152,8 +130,6 @@ data:
         headers:
           Connection: close
 
-      # NFS is what the cluster depends on: every nfs-client PVC and the media
-      # share. Separate from DSM below, which can be down while NFS still serves.
       - name: Synology NFS
         group: infrastructure
         url: "tcp://synology.${CLUSTER_DOMAIN}:2049"
@@ -161,12 +137,6 @@ data:
         conditions:
           - "[CONNECTED] == true"
 
-      # DSM picks the site by hostname: `nas.` is DSM, `synology.` is a 404 page.
-      # SYNO.API.Info answers without a login; a failed API call is also a 200,
-      # so the body is what proves DSM works.
-      # `insecure` because DSM's certificate expired 2025-03-16. For the same reason
-      # there is no [CERTIFICATE_EXPIRATION], which could not share an endpoint with
-      # [BODY] anyway.
       - name: Synology DSM
         group: infrastructure
         url: https://nas.${CLUSTER_DOMAIN}:5001/webapi/query.cgi?api=SYNO.API.Info&version=1&method=query&query=SYNO.API.Auth
@@ -177,7 +147,6 @@ data:
           - "[STATUS] == 200"
           - "[BODY].success == true"
 
-      # /api/health answers without a login and reports Grafana's own database state.
       - name: Grafana
         group: infrastructure
         url: https://grafana.${CLUSTER_DOMAIN}/api/health
@@ -188,12 +157,6 @@ data:
         headers:
           Connection: close
 
-      # No [CERTIFICATE_EXPIRATION] here on purpose: this is the only shared-tls
-      # endpoint with a [BODY] condition, so gatus drains the response and keeps the
-      # connection pooled, then reports the cert from the FIRST handshake
-      # forever. After a shared-tls renewal it reads the old expiry and goes
-      # red while immich is healthy. The wildcard is covered by every other
-      # endpoint below, so dropping it here loses no coverage.
       - name: Immich
         group: apps
         url: https://immich.${CLUSTER_DOMAIN}/api/server/ping
@@ -202,7 +165,6 @@ data:
           - "[STATUS] == 200"
           - "[BODY].res == pong"
 
-      # Static nginx page; / is the only path it serves.
       - name: OpenSpeedTest
         group: apps
         url: https://speed.${CLUSTER_DOMAIN}
@@ -233,7 +195,6 @@ data:
         headers:
           Connection: close
 
-      # Answers 503 when Postgres or the upload volume is unreachable.
       - name: Reactive Resume
         group: apps
         url: https://cv.${CLUSTER_DOMAIN}/api/health
@@ -264,9 +225,6 @@ data:
         headers:
           Connection: close
 
-      # `/` answers 200 with no password set and 302 once one is, so this
-      # asserts < 400 rather than == 200 -- otherwise enabling the built-in
-      # password would silently turn this check red.
       - name: Changedetection
         group: apps
         url: https://changedetection.${CLUSTER_DOMAIN}
@@ -277,11 +235,6 @@ data:
         headers:
           Connection: close
 
-      # CouchDB is Obsidian LiveSync's backend, not a UI -- `/` is the server
-      # welcome document and answers 401 because config-configmap.yml sets
-      # require_valid_user = true under both [chttpd] and [chttpd_auth]. A 401
-      # therefore proves CouchDB is up and enforcing auth; a 200 would mean the
-      # database had been thrown open.
       - name: Obsidian LiveSync
         group: apps
         url: https://obsidian.${CLUSTER_DOMAIN}
@@ -292,9 +245,6 @@ data:
         headers:
           Connection: close
 
-      # /health needs the master key; /health/liveliness is the unauthenticated
-      # one. It only proves the LiteLLM process is up -- it does NOT reach
-      # the model backends, so a dead one still shows green here.
       - name: LiteLLM
         group: apps
         url: https://llm.${CLUSTER_DOMAIN}/health/liveliness
@@ -315,10 +265,6 @@ data:
         headers:
           Connection: close
 
-      # Jellyfin's /health returns non-200 while startup migrations run, which is
-      # exactly the window its startup probe is built to tolerate. The 2-failure
-      # default threshold plus a 1m interval means a long migration can page --
-      # that is intentional: a 12.x library conversion is worth knowing about.
       - name: Jellyfin
         group: media
         url: https://jellyfin.${CLUSTER_DOMAIN}/health
@@ -329,27 +275,6 @@ data:
         headers:
           Connection: close
 
-      # Jellyfin's /health stays 200 through a completely broken login, so it says
-      # nothing about SSO -- and SSO is the part that fails silently here: a
-      # third-party fork mediates every login, and Jellyfin's Update Plugins task
-      # carries a startup trigger, so every pod restart upgrades that plugin
-      # unattended. Probing the login path covers the whole chain instead: reaching a
-      # 302 means the plugin read Keycloak's discovery document and successfully
-      # pushed the authorization request, which it can only do with a valid client
-      # secret.
-      #
-      # Two caveats. `ignore-redirect` is required -- without it Gatus follows the
-      # redirect to Keycloak and reports Keycloak's status, so the check would pass
-      # while Jellyfin's end is broken. And Gatus cannot assert on response headers,
-      # so this catches "SSO is broken", not "the 302 carried a usable PAR
-      # request_uri".
-      #
-      # 5m, not the 1m used elsewhere, because this probe is NOT read-only: each run
-      # pushes an authorization request that Keycloak stores until it expires.
-      #
-      # No [CERTIFICATE_EXPIRATION] condition on purpose. This is the same host and
-      # the same shared-tls certificate the Jellyfin endpoint above already checks
-      # every minute, so asserting it again would alert twice for one condition.
       - name: Jellyfin SSO
         group: media
         url: https://jellyfin.${CLUSTER_DOMAIN}/sso/OID/start/keycloak
@@ -399,7 +324,6 @@ data:
         headers:
           Connection: close
 
-      # /status answers without Tautulli's login; / is a 303 to it.
       - name: Tautulli
         group: media
         url: https://tautulli.${CLUSTER_DOMAIN}/status
@@ -450,8 +374,6 @@ data:
         headers:
           Connection: close
 
-      # The server's own status endpoint; `/` is a static page that loads with the
-      # backend down.
       - name: Tdarr
         group: media
         url: https://tdarr.${CLUSTER_DOMAIN}/api/v2/status
@@ -462,7 +384,6 @@ data:
         headers:
           Connection: close
 
-      # `/` is a 302 to the SSO login; /api/health is the unauthenticated probe.
       - name: CrossWatch
         group: media
         url: https://crosswatch.${CLUSTER_DOMAIN}/api/health
@@ -473,11 +394,6 @@ data:
         headers:
           Connection: close
 
-      # Minecraft is raw TCP through the Velocity proxy, not HTTP through the
-      # Gateway — hence tcp:// and no certificate condition. Using the public
-      # hostname on purpose: this exercises the whole path a player takes
-      # (Cloudflare DNS → 172.16.20.52 → Velocity → backend), which the
-      # in-cluster mc-monitor scrape deliberately bypasses.
       - name: Minecraft (matcha)
         group: media
         url: "tcp://matcha.${CLUSTER_DOMAIN}:25565"
@@ -492,15 +408,6 @@ data:
         conditions:
           - "[CONNECTED] == true"
 
-      # The Minecraft web companions, checked over HTTPS through the Gateway —
-      # a different path entirely from the tcp:// checks above, which go via
-      # the Velocity proxy on 172.16.20.52. Both can fail independently. squaremap runs
-      # inside the server JVM, so it dies with the server. 5m interval — these
-      # are conveniences, not the game itself.
-      #
-      # Both are `enabled: false` while both servers sit at replicas: 0
-      # (see helmrelease-matcha.yml); no pod means no map.
-      # Re-enable with the server.
       - name: Minecraft map (matcha)
         enabled: false
         group: media

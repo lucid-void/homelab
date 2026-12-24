@@ -25,9 +25,6 @@ spec:
     - kind: Secret
       name: gitea-oidc-secret
       valuesKey: values.yaml
-  # The chart has no value for this. 0 deletes every old ReplicaSet once a rollout
-  # completes: those made before gitea-admin-secret carry the old admin password as
-  # a literal env value. Roll back through git, not `kubectl rollout undo`.
   postRenderers:
     - kustomize:
         patches:
@@ -39,55 +36,27 @@ spec:
                 path: /spec/revisionHistoryLimit
                 value: 0
   values:
-    # The chart defaults the image tag to its own appVersion, so the Gitea
-    # version only moves when a chart release happens to move it. Pin the tag
-    # explicitly so production runs the same docker.gitea.com/gitea image the
-    # restore drill boots on the restored data, at the same version: an image
-    # older than production cannot read the restored database, and a newer one
-    # does not verify what production actually runs. Renovate tracks this tag
-    # as that image (custom manager in .github/renovate.json) and groups it
-    # with the drill's pin, so both move in one PR. `rootless` keeps the chart
-    # default of true — the chart appends the -rootless suffix to this tag, so
-    # do not add it here.
     image:
       tag: "28.5.0"
 
-    # Disable bundled databases
     postgresql:
       enabled: false
     postgresql-ha:
       enabled: false
 
-    # Bundled cache: ONE standalone valkey pod on emptyDir (issue #216). Gitea
-    # runs a single pod, so a 6-pod valkey cluster bought little HA, sat on NFS
-    # (fsync trap) and kept its replica pairing as imperative runtime state. The
-    # cost: a valkey restart or reschedule drops sessions (users log in again)
-    # and anything still queued. See design/decisions/gitea.md.
-    #
-    # The chart refuses to render with both subcharts enabled. Keep the
-    # cluster key explicitly false: it defaults to enabled.
     valkey-cluster:
       enabled: false
     valkey:
       enabled: true
       architecture: standalone
-      # No auth, as the cluster before it: valkey is reachable only inside the
-      # cluster, and a password would be one more secret. The gitea chart builds
-      # its connection string from `global.valkey.password` (default `changeme`),
-      # so blank it too or gitea sends a password the server never set.
       auth:
         enabled: false
       global:
         valkey:
           password: ""
       primary:
-        # emptyDir data dir: cache/session/queue are disposable.
         persistence:
           enabled: false
-        # Sized from a 30d VictoriaMetrics peak of 32Mi per cluster node; setting
-        # `resources` makes the Bitnami subchart ignore `resourcesPreset`. The
-        # path is `valkey.primary.resources`: a wrong path renders no error and
-        # leaves the preset in effect. Verify with `helm template`.
         resources:
           requests:
             cpu: 25m
@@ -96,10 +65,6 @@ spec:
             cpu: 150m
             memory: 128Mi
 
-    # Gitea uses the chart's default claim, `gitea-shared-storage`: the repositories,
-    # app.ini and keys live there, and gitea-backup backs it up. Never set
-    # `persistence.claimName` (the chart's real key) to another claim: that would
-    # start Gitea on an empty volume. See design/decisions/gitea.md.
     persistence:
       enabled: true
 
@@ -114,26 +79,6 @@ spec:
         type: ClusterIP
         port: 22
 
-    # Sized from VictoriaMetrics, NOT from Goldilocks. The previous 1Gi was set
-    # against a "Goldilocks/VPA steady-state target ~422Mi" that was never a
-    # measurement: there is no metrics-server in this cluster, so the VPA
-    # recommender ingests nothing (`Cannot get ContainerMetricsSnapshot ... get
-    # pods.metrics.k8s.io`) and emits its configured floors. gitea has a
-    # non-floor number only because VPA bumps memory targets on OOM *events*,
-    # which it reads from container status rather than the metrics API.
-    #
-    # That makes sizing against it circular — the recommendation is derived from
-    # the OOM, so it always trails reality: 512Mi limit -> OOMKilled -> VPA said
-    # 422Mi -> set 1Gi -> OOMKilled again 2026-08-28 18:51 -> VPA now says
-    # ~729Mi. Each kill just re-anchors the "recommendation" below the limit
-    # that caused it. Do not re-size this from goldilocks.${CLUSTER_DOMAIN}.
-    #
-    # Real usage, 30d to 2026-12-23 (metrics_path pinned to /metrics/cadvisor — the
-    # kubelet exports container_* twice and an unfiltered selector doubles
-    # everything): median 129 MiB, peak 1990 MiB. That peak is *censored by the old
-    # 2Gi limit* — working set cannot exceed it — so the limit is peak x 1.3. The
-    # startup catch-up burst (queue drain + cron + indexer at once) is exactly when
-    # it must not die.
     resources:
       requests:
         cpu: 50m
@@ -147,12 +92,8 @@ spec:
 
     gitea:
       admin:
-        # Keys `username` and `password`. Never set `password` here: the chart
-        # renders it as a literal env value on the Deployment.
         existingSecret: gitea-admin-secret
         email: mxmclaeys@gmail.com
-        # Sync the password from the Secret at every pod start. With the
-        # initialOnly modes a changed Secret never reaches an existing account.
         passwordMode: keepUpdated
 
       config:
@@ -168,12 +109,6 @@ spec:
           SSH_DOMAIN: gitea.${CLUSTER_DOMAIN}
           LFS_START_SERVER: true
 
-        # NOTE: do not set cache / session / queue here. While valkey is
-        # enabled the chart unconditionally overwrites ADAPTER, PROVIDER, TYPE
-        # and the CONN_STR/HOST/PROVIDER_CONFIG values (`_helpers.tpl`, "valkey
-        # queue" block) — anything declared here is silently discarded, so git
-        # would claim `memory` while the pod actually runs against valkey.
-
         service:
           DISABLE_REGISTRATION: false
           ALLOW_ONLY_EXTERNAL_REGISTRATION: true
@@ -182,9 +117,5 @@ spec:
         log:
           LEVEL: warn
 
-        # Gitea Actions, for the PR checks in lucid-void/homelab's
-        # .gitea/workflows/, run by the in-cluster gitea-runner
-        # (design/decisions/gitea-actions.md). `uses:` actions resolve from
-        # github.com (DEFAULT_ACTIONS_URL keeps its default).
         actions:
           ENABLED: true

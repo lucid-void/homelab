@@ -2,26 +2,17 @@
 crds:
   enabled: true
 
-# The cluster's resolvers answer *.${CLUSTER_DOMAIN} locally and return nothing for TXT
-# under it, so the DNS-01 self-check has to ask public DNS directly.
-# See design/decisions/dns.md.
 extraArgs:
   - --dns01-recursive-nameservers-only
   - --dns01-recursive-nameservers=8.8.8.8:53,9.9.9.9:53
 
-# Lets monitoring/cert-manager-monitoring's VMServiceScrape find the controller's
-# metrics Service (port 9402, http-metrics). The chart renders that Service only
-# while prometheus.enabled (default true) and the PodMonitor is off (default).
 serviceLabels:
   monitoring.${CLUSTER_DOMAIN}/scrape: cert-manager
 
-# Resource requests. Sized from a 30d VictoriaMetrics window (p90 / peak MiB).
-# All three cert-manager containers previously ran with no requests at all,
-# leaving them BestEffort and first to be evicted under node pressure.
 resources:
   requests:
     cpu: 10m
-    memory: 128Mi   # p90 105, peak 107
+    memory: 128Mi
   limits:
     memory: 256Mi
 
@@ -29,7 +20,7 @@ cainjector:
   resources:
     requests:
       cpu: 10m
-      memory: 128Mi  # p90 92, peak 93
+      memory: 128Mi
     limits:
       memory: 256Mi
 
@@ -37,6 +28,6 @@ webhook:
   resources:
     requests:
       cpu: 10m
-      memory: 96Mi   # p90 74, peak 75
+      memory: 96Mi
     limits:
       memory: 192Mi

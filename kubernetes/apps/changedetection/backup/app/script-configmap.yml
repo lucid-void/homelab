@@ -39,19 +39,11 @@ data:
 
     echo "[backup] Starting at $(date -u +%Y-%m-%dT%H:%M:%SZ)"
 
-    # Quiesce before snapshotting. Not for SQLite reasons -- there is no SQLite
-    # here -- but because the datastore is a multi-file set: a JSON index plus
-    # per-watch brotli snapshots and screenshots. Each individual file is
-    # written atomically, but restic walking the tree during a check can capture
-    # the index and the files it references at different moments. Scaling to 0
-    # removes the question. A missed poll window costs nothing for this app.
     echo "[backup] Scaling down ${DEPLOYMENT}..."
     kubectl scale deployment/${DEPLOYMENT} -n ${NAMESPACE} --replicas=0
     kubectl rollout status deployment/${DEPLOYMENT} -n ${NAMESPACE} --timeout=120s
     echo "[backup] ${DEPLOYMENT} is down"
 
-    # Init restic repo on Filen if this is the first run
-    # rc=10 is the only "repo is missing" answer; a Filen blip must not read as one.
     repo_rc=0
     restic cat config >/dev/null || repo_rc=$?
     if [[ ${repo_rc} -eq 10 ]]; then
@@ -61,12 +53,6 @@ data:
       exit "${repo_rc}"
     fi
 
-    # Clear a stale lock left by a job killed mid-run (OOM, node reboot, deadline).
-    # restic only auto-expires a lock it can prove is dead, which needs the lock's
-    # hostname to match this host — every Job pod is a new hostname, so a dead lock
-    # never self-heals and blocks every following night at rc=11. Plain `unlock` will
-    # not clear it; --remove-all will. Safe only because this repo has exactly one job
-    # and the CronJob is concurrencyPolicy: Forbid — see design/decisions/backups.md.
     restic unlock --remove-all
 
     echo "[backup] Running restic backup..."
@@ -75,10 +61,6 @@ data:
       --tag changedetection \
       --verbose
 
-    #    --group-by '' is load-bearing: restic defaults to --group-by host,paths,
-    #    and every Job pod has a unique hostname, so each snapshot formed a group
-    #    of one that --keep-daily 30 then trivially kept. Nothing was ever pruned.
-    #    One restic repo per job here, so there is nothing to group by at all.
     echo "[backup] Pruning old snapshots..."
     restic forget --group-by '' --keep-daily 30 --keep-monthly 12 --prune
 
@@ -86,4 +68,3 @@ data:
     restic check --read-data-subset=1/10
 
     echo "[backup] Done at $(date -u +%Y-%m-%dT%H:%M:%SZ)"
-    # trap fires here → scale back up
