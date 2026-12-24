@@ -68,7 +68,7 @@ the POST.
 
 ## Rules
 
-- **Do not deploy Tranga, Kaizoku or mangal** — Tranga was tried and removed: its
+- **Do not deploy Tranga, Kaizoku or mangal** — Tranga's
   4-connector set (WeebCentral/MangaDex/AsuraComic/Mangaworld) cannot reliably source
   licensed English titles (e.g. MangaDex is licensed-empty for some, WeebCentral's
   image-URL extraction breaks upstream). Kaizoku and mangal are archived upstream.

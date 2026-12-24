@@ -29,12 +29,11 @@ chat/`/msg`/staffchat/join-leave through `minecraft-valkey` (`emptyDir`, `--save
 Each server exposes three Services: `{name}-app` 25565, `{name}-map` 8080 (squaremap,
 which binds `0.0.0.0:8080` from inside the JVM), `{name}-metrics` 9109.
 
-There is no web file manager: `filebrowser` was removed in December 2026 because its
-upstream is archived. One-off file work (world imports, plugin configs) goes through
-`kubectl cp` while the server runs — see [Edit files](#edit-files).
+There is no web file manager (no maintained upstream). One-off file work (world imports,
+plugin configs) goes through `kubectl cp` while the server runs — see [Edit files](#edit-files).
 
-**Both servers are scaled to 0** (`replicas: 0` in each HelmRelease) since 2026-12-04,
-after 30 days with no player online. Velocity stays up. The worlds stay on
+**Both servers are scaled to 0** (`replicas: 0` in each HelmRelease): no players. Velocity
+stays up. The worlds stay on
 `matcha-data`/`vanilla-data`, which carry `kustomize.toolkit.fluxcd.io/prune: disabled`.
 To play again, set `replicas: 1` and re-enable the two `Minecraft map` Gatus
 endpoints. `MinecraftServerDown` and the `ScrapePoolHasNoTargets` exception for

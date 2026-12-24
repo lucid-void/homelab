@@ -44,7 +44,7 @@ the flow, the test encode and the pilot are runtime work still to do (Gitea issu
   either) still shows as `TargetDown`, which is a real outage. Availability alerts exist; queue and error alerts are written after the live series names
   are known.
 
-## Scope (from a 10,622-file census, 2026-11-07)
+## Scope (10,622-file census)
 
 Target: H.264, 720p/1080p, video bitrate 6 Mbps and up, over 5 minutes, in `Series/`,
 `Series_done/` and `Movies/`, over-15-Mbps files first. Skipped: HEVC/AV1/VP9, DV and HDR,
@@ -52,7 +52,7 @@ Target: H.264, 720p/1080p, video bitrate 6 Mbps and up, over 5 minutes, in `Seri
 6 TB; the savings estimate (1.8–2.4 TB at 30–40%) is an assumption until the test encode
 replaces it. Target codec is HEVC: no evidence the Living Room TV decodes AV1.
 
-## Test results (2026-11-08)
+## Measured encode results
 
 Five 5-minute clips at CRF 21, 10-bit, `slow`: 56-83% smaller, SSIM 0.97-0.99 (the 21 Mbps
 Blu-ray movie scored lowest, 0.967, so over-15 Mbps sources are the risk; consider a lower CRF

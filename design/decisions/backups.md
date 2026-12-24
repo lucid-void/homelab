@@ -68,7 +68,7 @@ Gotify notifications are priority 5 on success, 8 on failure. The token is in
 `gotify-secret`, managed by the `gotify-bootstrap` Job (not a SealedSecret), wired
 `optional: true` so jobs run before bootstrap completes.
 
-**Not backed up, by the owner's decision (2026-11-14):** anything configured from git or
+**Not backed up, by owner decision:** anything configured from git or
 quickly redone — the Plex and Jellyfin config PVCs (a lost node means a re-scan), Gotify,
 Gatus, Grafana and Degoog. Every PVC without a backup job carries its reason in
 `kubernetes/apps/monitoring/coverage-audit/app/exemptions.json`, and `coverage-audit`

@@ -10,7 +10,7 @@
 
 The two PR gates, `manifest-scan` (kubeconform + the kube-linter delta) and
 `image-scan` (the grype/osv-scanner CVE delta), run on Gitea Actions for every PR on
-`lucid-void/homelab` (since 2026-12-03). The image builds stay on GitHub Actions and
+`lucid-void/homelab`. The image builds stay on GitHub Actions and
 ghcr.io, triggered by the push mirror's `main` (`design/decisions/gitea.md`). Gitea has
 `[actions] ENABLED = true` in the HelmRelease, and Actions is ticked in the repo's
 settings; both must stay on.

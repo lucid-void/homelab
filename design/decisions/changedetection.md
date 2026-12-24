@@ -103,8 +103,8 @@ Gotify token comes from `changedetection/gotify-secret`, provisioned by the
   "diagnose from a pod at the backup's uid" rule turning up a real positive rather than
   a false one — the fix here is the uid, not an exclude, because there's no PUID/PGID
   knob to make the app cooperate. Confirmed root reads fine and NFS does not
-  root-squash it. Failed every night from the CronJob's creation (2026-09-19) until
-  fixed 2026-09-25 — `lastSuccessfulTime` was `<none>` the whole time.
+  root-squash it. A backup Job that never succeeds shows up as
+  `lastSuccessfulTime: <none>`, so check that field, not just the CronJob's existence.
 - **Treat the container resource values as estimates until re-derived from
   VictoriaMetrics** — they were set before the service had any history, which the house
   rule otherwise forbids. Re-derive with a 30d p90 and pin `metrics_path="/metrics/cadvisor"`

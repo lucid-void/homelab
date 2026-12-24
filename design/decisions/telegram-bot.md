@@ -11,9 +11,9 @@
 
 ## Current state
 
-Single-user Telegram bot `telegram-bot` in `monitoring`. It began as `flight-tracker`; the
-flight module (AeroDataBox) was removed on 2026-12-10 and the app renamed after it. Its old
-`state.json` is still on the PVC as the offset seed (below). `/alerts` mutes Gotify forwarding, `/status` summarises cluster health. `alerts.py` runs Clef triage on Gotify messages below priority 8, and `news.py` sends a twice-daily FreshRSS digest of articles scored against `news-profile.json`. Nine
+Single-user Telegram bot `telegram-bot` in `monitoring`. Its PVC still carries a
+`state.json` from the app's earlier life as a flight tracker, kept as the offset seed
+(below). `/alerts` mutes Gotify forwarding, `/status` summarises cluster health. `alerts.py` runs Clef triage on Gotify messages below priority 8, and `news.py` sends a twice-daily FreshRSS digest of articles scored against `news-profile.json`. Nine
 stdlib-only Python files (`core.py`, `alerts.py`, `status.py`, `clef.py`, `triage.py`, `freshrss.py`, `interests.py`, `news.py`, `main.py`) plus the data file `news-profile.json` (10 entries in total) are delivered by one `configMapGenerator` `files:`; state is
 JSON on an `nfs-client` PVC.
 
@@ -45,9 +45,9 @@ on the class. The core needs no change.
   deletes the PVC holding the alerts, news and offset state. When a rename is needed, keep
   a stub of the old Kustomization so the old PVC survives while a `migrate-state`
   initContainer copies it (skipped once `core.json` exists), then delete the stub and the
-  initContainer in a later PR. The backup became `telegram-bot-backup` with a new restic repo
-  (`backups/restic/telegram-bot-backup`); snapshots from before the rename stay in
-  `backups/restic/flight-tracker-backup` on Filen.
+  initContainer in a later PR. The restic repo is `backups/restic/telegram-bot-backup`;
+  snapshots taken under the old name live at `backups/restic/flight-tracker-backup` on
+  Filen, so a restore of old state needs that path.
 - **`core.json` is authoritative for the update offset; `state.json["offset"]` is only the
   first-start seed.** On the first start after the split the core reads the old offset from
   `state.json`, so Telegram does not replay old commands.

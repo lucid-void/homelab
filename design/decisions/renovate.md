@@ -5,9 +5,9 @@
 ## Current state
 
 Self-hosted Renovate, a CronJob in namespace `renovate` (`renovate/app/cronjob.yml`),
-against Gitea `lucid-void/homelab`, the primary repo. It replaced the Mend Renovate
-GitHub app on 2026-11-28 when PRs moved to Gitea; GitHub only receives `main` from
-Gitea's push mirror (`design/decisions/gitea.md`).
+against Gitea `lucid-void/homelab`, the primary repo. GitHub only receives `main` from
+Gitea's push mirror (`design/decisions/gitea.md`), so a hosted GitHub app cannot see the
+work.
 
 - **Runs hourly** (`concurrencyPolicy: Forbid`, `emptyDir` cache). The repo config's
   `schedule: every weekend` still decides when branches and PRs are created; the other

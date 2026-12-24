@@ -181,8 +181,8 @@ whichever is reached first; the cap drops whole days, oldest first. Data is on a
   re-handshake each interval — which is why only the one body-checking endpoint
   drifts.
 - **Every `[CERTIFICATE_EXPIRATION]` endpoint needs `headers: {Connection: close}`** —
-  the "endpoints without `[BODY]` re-handshake" claim above did not hold: after the
-  2026-11-16 `shared-tls` renewal all 31 cert-checking endpoints (1m and 5m
+  the "endpoints without `[BODY]` re-handshake" claim above does not hold: after a
+  `shared-tls` renewal all 31 cert-checking endpoints (1m and 5m
   intervals alike) stayed on the old certificate's countdown an hour later, while a
   fresh handshake from a pod on gatus's node got the new one. `Connection: close`
   makes Go drop the connection after each request (HTTP/1.1 and HTTP/2), so every

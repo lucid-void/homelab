@@ -51,10 +51,10 @@ already goes through WireGuard. Why not node encryption (issue #207):
   control planes in, etcd peer traffic is cut off too. KubePrism does not help: it only
   proxies to the same apiservers.
 
-**kube-proxy was removed on 2026-12-21.** Its DaemonSet had been left running on all 4 nodes
-although `talconfig.yaml` sets `cluster.proxy.disabled: true`, and it rejected Netbird
-traffic to `.50`. Its nftables rules stay on each node until that node reboots. If the
-DaemonSet comes back, check that the live Talos machine config also has the proxy disabled.
+**kube-proxy stays removed.** `talconfig.yaml` sets `cluster.proxy.disabled: true`, and a
+leftover kube-proxy DaemonSet rejects Netbird traffic to `.50`. Its nftables rules persist
+on each node until that node reboots. If a kube-proxy DaemonSet ever comes back, check that
+the live Talos machine config also has the proxy disabled.
 
 Jumbo frames run end to end: node `ens18` is pinned to `mtu: 9000` in `talconfig.yaml`,
 and the Proxmox tap is already 9000 via `infra/terraform/kubernetes.tf`, propagated into
@@ -77,21 +77,18 @@ confirm the bridge supports 9000 before changing anything here.
 - **Never turn on `bpf.masquerade` without Talos `forwardKubeDNSToHost: false`** on every
   node — Talos documents CoreDNS breaking with the two together (see `dns.md`). Turning
   the Talos setting back on needs `bpf.masquerade` off first.
-- **Keep both `ens18` and `wt0` in `devices`** — with `ens18` alone (PR 237), Netbird
-  clients lost the Gateway VIP `.50`. A capture on the entry node (2026-12-21) showed the
-  SYN arriving on `wt0` and the node answering with ICMP port unreachable, without
-  forwarding it. The leftover kube-proxy listed `.50:80` and `.50:443` under
-  `no-endpoint-services` on every node, probably because the Gateway Service has only
-  Cilium's dummy endpoint, so it did not matter which node held the VIP's L2 lease. LAN
-  clients were unaffected, because BPF on `ens18` takes the packet first.
+- **Keep both `ens18` and `wt0` in `devices`** — with `ens18` alone, Netbird clients lose
+  the Gateway VIP `.50`: the SYN arrives on `wt0` and the node answers with ICMP port
+  unreachable instead of forwarding it. LAN clients are unaffected, because BPF on `ens18`
+  takes the packet first.
 - **Over Netbird, `.51`–`.54` only work if the entry node runs a backend for that Service** —
   they are `externalTrafficPolicy: Local`, and the entry node does the service lookup
   itself, so with no local backend it rejects the packet. With `ens18` alone and no
   kube-proxy rules left, the packet would be forwarded over the LAN instead; untested. The entry
   node is whichever node the Netbird client routes through.
 - **Keep all four nodes (three control planes and llm-1) as Netbird routing peers** — owner
-  decision, 2026-12-21: remote access must survive a node going down, so never move the route to
-  a single machine. The owner confirmed that remote access to `.50` works since PR 258 added `wt0`.
+  decision: remote access must survive a node going down, so never move the route to
+  a single machine. Remote access to `.50` reaches the cluster through the entry node.
 - **`wt0` in `devices` also opens NodePorts on each node's Netbird address**; only the
   Netbird access policy limits who reaches them. Traffic to `.50` now ends on the entry
   node itself, so that policy must also allow clients to reach the node on 80, 443 and 22.

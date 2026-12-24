@@ -93,7 +93,7 @@ deliberate.
 
 Evaluated and **not installed**, on two independent grounds.
 
-**Its v12 support is incomplete by its own account.** The v0.4.10 notes (2026-09-09) put
+**Its v12 support is incomplete by its own account.** Its release notes put
 v12 support behind the older **'Desktop (legacy)' UI**; its README is staler still. Taking
 it means putting every user on the legacy UI to suit one plugin — while Media Bar handles
 the modern layout natively. The cost lands on the whole install.

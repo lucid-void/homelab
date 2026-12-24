@@ -12,8 +12,8 @@ label (cluster-default `baseline`).
 **No chat or embedding model runs in the cluster.** Every LiteLLM model is added in its
 admin UI, points at a server outside the cluster, and lives only in Postgres; `model_list`
 in Git is empty. The in-cluster server (`llama-swap`, with the model names `local-smart`,
-`local-fast` and `local-embed`) was removed on 2026-12-23. On the CPU-only `llm-1` it
-decoded at 8.4–8.9 tok/s, so weigh that before bringing one back without a GPU.
+`local-fast` and `local-embed`) was tried and deleted: on the CPU-only `llm-1` it decoded
+at 8.4–8.9 tok/s, so weigh that before bringing one back without a GPU.
 
 ## Clef (decision model)
 

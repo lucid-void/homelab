@@ -31,7 +31,7 @@ left to the image's random default, so it stays stable across pod recreates.
 The one user-facing service not behind SSO — the LiveSync plugin authenticates with
 HTTP Basic against a CouchDB admin (`couchdb-admin-secret` SealedSecret); there is no
 OIDC path. Exposure is VPN-gated like the media stack. Every device shares that one
-admin login, by owner decision (2026-12-23, Gitea #221): no per-device or non-admin
+admin login, by owner decision (Gitea #221): no per-device or non-admin
 logins. The accepted risk is in `design/TODO.md` → *Accepted gaps*.
 
 `obsidian-backup` CronJob (daily), restic → `rclone:filen:backups/restic/obsidian`,
