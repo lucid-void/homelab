@@ -1,0 +1,137 @@
+name: Rendered Diff
+
+# Renders what a PR touches before and after it, and posts the diff as one PR
+# comment. Information only: this must never become a required check.
+# What it can and cannot show, and its trust model: design/decisions/gitea-actions.md
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+concurrency:
+  group: rendered-diff-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  FLUX_VERSION: "2.10.2"
+  HELM_VERSION: "4.3.3"
+  YQ_VERSION: "4.55.1"
+  # Same as in manifest-scan.yml.
+  KUBERNETES_VERSION: "1.36.0"
+
+jobs:
+  # Runs the PR's code and renders its charts: no secrets, a read-only token.
+  render:
+    name: Render
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      relevant: ${{ steps.changes.outputs.relevant }}
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Check whether the PR touches rendered paths
+        id: changes
+        env:
+          BASE: origin/${{ github.base_ref }}
+        run: |
+          if git diff --name-only "$BASE...HEAD" \
+               | grep -qE '^(kubernetes/|\.gitea/workflows/rendered-diff\.yml$|\.github/scripts/(test_)?rendered_diff\.py$)'; then
+            echo "relevant=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "relevant=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      # Any PR can write this cache, so ci_tools.py checks every file against
+      # the upstream checksum on each run.
+      - uses: actions/cache@v4
+        if: steps.changes.outputs.relevant == 'true'
+        with:
+          path: .ci-dl
+          key: ci-dl-rendered-diff-${{ env.FLUX_VERSION }}-${{ env.HELM_VERSION }}-${{ env.YQ_VERSION }}
+
+      - name: Install flux, helm and yq
+        if: steps.changes.outputs.relevant == 'true'
+        run: |
+          bin="$RUNNER_TEMP/bin"; mkdir -p "$bin" "$RUNNER_TEMP/tmp"
+          echo "$bin" >> "$GITHUB_PATH"
+          echo "TMPDIR=$RUNNER_TEMP/tmp" >> "$GITHUB_ENV"
+          fetch() { python3 .github/scripts/ci_tools.py fetch --dir .ci-dl --url "$1" --sums-url "$2"; }
+          f="https://github.com/fluxcd/flux2/releases/download/v${FLUX_VERSION}"
+          file="$(fetch "$f/flux_${FLUX_VERSION}_linux_amd64.tar.gz" "$f/flux_${FLUX_VERSION}_checksums.txt")"
+          tar -xzf "$file" -C "$bin" flux
+          h="https://get.helm.sh/helm-v${HELM_VERSION}-linux-amd64.tar.gz"
+          file="$(fetch "$h" "$h.sha256sum")"
+          tar -xzf "$file" -C "$bin" --strip-components=1 linux-amd64/helm
+          y="https://github.com/mikefarah/yq/releases/download/v${YQ_VERSION}"
+          file="$(fetch "$y/yq_linux_amd64" "$y/checksums-bsd")"
+          install -m 0755 "$file" "$bin/yq"
+
+      - name: Test that secret values stay hidden
+        if: steps.changes.outputs.relevant == 'true'
+        run: python3 -m unittest discover -s .github/scripts -p test_rendered_diff.py
+
+      - name: Render both sides and diff them
+        if: steps.changes.outputs.relevant == 'true'
+        env:
+          BASE: origin/${{ github.base_ref }}
+          GOMEMLIMIT: 1GiB
+        run: |
+          python3 .github/scripts/rendered_diff.py --base "$BASE" --head HEAD \
+            --kube-version "$KUBERNETES_VERSION" --out "$RUNNER_TEMP/rendered-diff.md"
+
+      - name: Upload the comment text
+        if: steps.changes.outputs.relevant == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: rendered-diff
+          path: ${{ runner.temp }}/rendered-diff.md
+          retention-days: 7
+
+  # Holds the token that can comment. Runs gitea_comment.py from the base
+  # branch, not from the PR, and only passes the rendered text on.
+  comment:
+    name: Comment
+    needs: render
+    if: ${{ !cancelled() && needs.render.outputs.relevant != 'false' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: write
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          persist-credentials: false
+
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: rendered-diff
+          path: ${{ runner.temp }}/rendered
+
+      - name: Post the comment
+        env:
+          GITEA_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          RENDER_RESULT: ${{ needs.render.result }}
+        run: |
+          body="$RUNNER_TEMP/rendered/rendered-diff.md"
+          if [ "$RENDER_RESULT" != "success" ] || [ ! -f "$body" ] || [ "$(stat -c %s "$body")" -gt 300000 ]; then
+            mkdir -p "$RUNNER_TEMP/rendered"
+            printf '## Rendered diff\n\n### ❌ could not render\n\nThe Render job did not deliver a diff (%s). This says nothing about whether the output changed.\n' \
+              "$RENDER_RESULT" > "$body"
+          fi
+          python3 .github/scripts/gitea_comment.py upsert --marker '<!-- rendered-diff -->' --body-file "$body"

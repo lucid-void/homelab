@@ -1,9 +1,9 @@
 # Gitea Actions — the runner and the PR checks
 
-**Contents:** Current state (runners, Nix runner, trust model, caching, branch protection, workflows) · Rules · Verify
+**Contents:** Current state (runners, Nix runner, trust model, caching, branch protection, workflows, rendered diff) · Rules · Verify
 
 **Read before editing:** `kubernetes/apps/gitea-runner/`, `.gitea/workflows/`,
-`.github/scripts/gitea_comment.py`, `kubernetes/images/gitea-runner/`,
+`.github/scripts/gitea_comment.py`, `.github/scripts/rendered_diff.py`, `kubernetes/images/gitea-runner/`,
 `kubernetes/images/gitea-runner-nix/`
 
 ## Current state
@@ -112,6 +112,42 @@ merge its own PR.
   comment carrying the marker, posts one); tests in `test_gitea_comment.py`. The
   shared scan logic stays in `.github/scripts/` and `.github/kube-linter-*`.
 
+**Rendered diff** (`rendered-diff.yml`, `.github/scripts/rendered_diff.py`). One PR
+comment with what the touched Kustomizations and HelmReleases render to before and after
+the PR. Information only, never a required check.
+
+- *Why:* a Helm value the chart never reads passes every other check (Falco's
+  `falcosidekick.extraEnv`, Trivy's `operator.targetNamespaces`). The render is then the
+  same on both sides, so an empty diff says nothing; the comment instead says
+  **HelmRelease values changed, rendered output did not** and names the values.
+- *How:* `flux build kustomization --dry-run` per touched Kustomization, `helm template`
+  per HelmRelease, no cluster. flux-local was dropped: it is sunset upstream, renders the
+  whole repo (15 s, 0.8 GiB, against 2 s and 0.1 GiB) and ignores `postRenderers`. Its successor
+  `flate` renders this repo well from v0.8.3, but older releases never finish on a
+  FluxInstance repo; worth another look, since it would replace most of the script.
+- *Trust:* the `Render` job runs the PR's code with a `contents: read` token and no
+  secrets. The `Comment` job checks out the base branch and only passes the text on.
+  Measured: neither token can create a branch (403), but both can post a PR comment
+  (201), also the read-only one. Both jobs still come from the PR's own workflow file and
+  share the pod, so this too guards against mistakes, not malice (trust model above): a
+  same-repo PR can edit the workflow to give itself a wider token.
+- *Secrets:* values in `Secret` and `SealedSecret` objects are removed in memory before
+  anything is written; a change in them shows as "hidden values changed". Tool errors are
+  reduced to a fixed list of reasons, because stderr can quote content. Credentials a
+  chart puts in ConfigMaps, env or arguments are hidden by key name and shape, which is
+  best effort. The render never has a real secret: sealed variables and `valuesFrom`
+  Secrets are placeholders, so what could leak is only what the PR itself has in git.
+- *What stays hidden:*
+  - one effective and one ignored value changed in the same HelmRelease: the output
+    changed, so there is no notice, only the list of changed values to look for;
+  - an ignored value in a **new** HelmRelease: there is nothing to compare it with;
+  - a value that only matters on a live cluster (`lookup`, an API group missing from
+    `API_VERSIONS` in the script) can get a false notice;
+  - contents of a `valuesFrom` Secret, of CRDs, and of Kustomizations built from another
+    repo (`gateway-api`, `keycloak-operator`);
+  - values that differ on every render (generated certificates and passwords), masked as
+    `<random>`, and chart version labels.
+
 ## Rules
 
 - **Never give the runner a Docker daemon, `privileged`, or a `docker://` label** — any
@@ -139,10 +175,12 @@ merge its own PR.
   write to what jobs can write to.
 - **The CronJob's and the workflow's `GRYPE_VERSION` move together** (one Renovate
   package) — the DB schema follows the grype version.
-- **Every scanner pin in `image-scan.yml` needs a Renovate custom manager** —
-  `GRYPE_VERSION`, `OSV_SCANNER_VERSION`, `CRANE_VERSION` each have one. An old
+- **Every tool pin in `image-scan.yml` and `rendered-diff.yml` needs a Renovate custom
+  manager** — each has one. An old
   osv-scanner rejects new fields in OSV API responses (`unknown field "source"`), prints
   no JSON, and fails every scan that touches an affected advisory.
+- **Never make `Rendered Diff` a required check, and never print a tool's stderr in it** —
+  a chart download can fail, and stderr can quote a Secret.
 - **`grype db status` exits 0 for an invalid DB** — read its `Status:` line.
 - **Download Gitea release binaries from `dl.gitea.com`**, not gitea.com's release
   pages, which reset connections from GitHub's hosted runners.
@@ -166,6 +204,8 @@ mise exec -- kubectl -n gitea-runner exec sts/gitea-runner-nix -c runner -- bash
 mise exec -- kubectl -n gitea-runner get jobs -l app.kubernetes.io/name=grype-db-refresh
 mise exec -- kubectl -n gitea-runner exec sts/gitea-runner -c runner -- ls -l /grype-db/6
 gt run list -R lucid-void/homelab -L 5
+# the rendered diff, locally (flux, helm and yq on PATH through mise)
+mise exec -- python3 .github/scripts/rendered_diff.py --base gitea/main --out /tmp/rendered-diff.md
 # egress from the runner's own network identity: first two must fail, last two answer
 mise exec -- kubectl -n gitea-runner exec sts/gitea-runner -c runner -- bash -c '
   for u in https://kubernetes.default.svc http://172.16.20.2:5000 https://github.com \

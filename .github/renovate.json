@@ -120,6 +120,45 @@
     },
     {
       "customType": "regex",
+      "description": "Flux CLI in the rendered-diff workflow. Same package as the FluxInstance's distribution.version, so the CLI that renders a PR moves with the controllers.",
+      "managerFilePatterns": [
+        "/^\\.gitea/workflows/rendered-diff\\.yml$/"
+      ],
+      "matchStrings": [
+        "FLUX_VERSION: \"(?<currentValue>[0-9][^\"]*)\""
+      ],
+      "depNameTemplate": "fluxcd/flux2",
+      "datasourceTemplate": "github-releases",
+      "extractVersionTemplate": "^v(?<version>.*)$"
+    },
+    {
+      "customType": "regex",
+      "description": "Helm in the rendered-diff workflow (templates the HelmReleases a PR touches).",
+      "managerFilePatterns": [
+        "/^\\.gitea/workflows/rendered-diff\\.yml$/"
+      ],
+      "matchStrings": [
+        "HELM_VERSION: \"(?<currentValue>[0-9][^\"]*)\""
+      ],
+      "depNameTemplate": "helm/helm",
+      "datasourceTemplate": "github-releases",
+      "extractVersionTemplate": "^v(?<version>.*)$"
+    },
+    {
+      "customType": "regex",
+      "description": "yq in the rendered-diff workflow (YAML to JSON: the runner image has no Python YAML package).",
+      "managerFilePatterns": [
+        "/^\\.gitea/workflows/rendered-diff\\.yml$/"
+      ],
+      "matchStrings": [
+        "YQ_VERSION: \"(?<currentValue>[0-9][^\"]*)\""
+      ],
+      "depNameTemplate": "mikefarah/yq",
+      "datasourceTemplate": "github-releases",
+      "extractVersionTemplate": "^v(?<version>.*)$"
+    },
+    {
+      "customType": "regex",
       "description": "gitea-runner (act_runner) binary baked into the gitea-runner image. Downloaded by version in the Dockerfile, so no manager sees it. The project moved from gitea/act_runner to gitea/runner on gitea.com.",
       "managerFilePatterns": [
         "/^kubernetes/images/gitea-runner/Dockerfile$/",

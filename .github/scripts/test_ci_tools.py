@@ -12,6 +12,8 @@ SUMS = (
     "1111111111111111111111111111111111111111111111111111111111111111  other.tar.gz\n"
     "2222222222222222222222222222222222222222222222222222222222222222 *tool_linux_amd64.tar.gz\n"
     "3333333333333333333333333333333333333333333333333333333333333333  ./osv-scanner_linux_amd64\n"
+    f"SHA512 (yq_linux_amd64) = {'5' * 128}\n"
+    f"SHA256 (yq_linux_amd64) = {'4' * 64}\n"
 )
 
 
@@ -24,6 +26,9 @@ class ExpectedSha256Test(unittest.TestCase):
 
     def test_accepts_dot_slash_prefix(self):
         self.assertEqual(expected_sha256(SUMS, "osv-scanner_linux_amd64"), "3" * 64)
+
+    def test_reads_the_sha256_line_of_a_bsd_style_file(self):
+        self.assertEqual(expected_sha256(SUMS, "yq_linux_amd64"), "4" * 64)
 
     def test_missing_name_raises(self):
         with self.assertRaises(KeyError):

@@ -12,6 +12,7 @@ Standard library only: the runner image has no pip packages.
 import argparse
 import hashlib
 import os
+import re
 import sys
 import tempfile
 import urllib.request
@@ -22,6 +23,9 @@ def expected_sha256(sums_text, name):
     """The SHA-256 the checksum file lists for exactly `name`."""
     for line in sums_text.splitlines():
         parts = line.split()
+        bsd = re.fullmatch(r"SHA256 \((.+)\) = ([0-9a-fA-F]{64})", line.strip())
+        if bsd:
+            parts = [bsd.group(2), bsd.group(1)]
         if len(parts) < 2:
             continue
         listed = parts[-1].lstrip("*")

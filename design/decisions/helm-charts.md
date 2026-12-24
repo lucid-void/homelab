@@ -45,7 +45,8 @@ causes `ImagePullBackOff`. The HelmRelease overrides it:
   examples: `k8s-cleaner` declared a **top-level** `resources:` block while the chart
   reads `controller.resources`, so the container ran `resources: {}`; gitea's
   old `valkey-cluster.resources` did nothing because the real path was
-  `valkey-cluster.valkey.resources`.
+  `valkey-cluster.valkey.resources`. The `Rendered Diff` PR comment reports a change with no
+  effect, with the limits listed in `gitea-actions.md`.
 - **Check the *subchart's* `values.yaml`, not the parent's `@param` list** — the parent
   only documents keys it chose to surface, and subcharts are where the wrong-path
   failure actually bites.
