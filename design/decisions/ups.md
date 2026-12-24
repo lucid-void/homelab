@@ -6,12 +6,11 @@
 
 ## Current state
 
-An APC Smart-UPS C 1500 (pure sine wave, replaced the Eaton on 2026-12-04) is connected over USB to
+An APC Smart-UPS C 1500 (pure sine wave) is connected over USB to
 a Raspberry Pi 4 (`nut-server`, 172.16.20.7, DietPi). The Pi also runs the LAN's out-of-cluster DNS resolver, capped at 256 MB so it can't starve the shutdown (`design/decisions/dns.md`). The Pi runs NUT in `netserver` mode. The UPS powers the UniFi switch, the Synology and the Proxmox host;
 the Pi gets PoE from the switch. **The Pi config is hand-managed.** A redacted copy lives in `infra/nut-pi/` (same paths as
 on the Pi), so re-copy it there after changing it on the Pi. The passwords are only on the Pi, in
-`/root/nut-credentials.txt`. The original Debian configs are in `/etc/nut/*.orig`; the
-pre-groups state is in `/etc/nut.bak-2026-11-07/`.
+`/root/nut-credentials.txt`. The original Debian configs are in `/etc/nut/*.orig`.
 
 **Homey Pro** (172.16.11.253, on a separate subnet, routed by the UDM) shows the UPS as a device
 through the community app *Network UPS Tools (NUT)* (`se.nut`). Its NUT user is `homey`, with no
@@ -24,7 +23,7 @@ battery voltage, status, model and firmware (`UPS 10.0 / ID=1005`). It does **no
 input or output voltage, current, or temperature, so Homey and any exporter only get the basic
 values. The unit (made 2016) has no Modbus: `apc_modbus` finds the HID report IDs, then every
 register read times out, and the front panel has no Modbus option. It speaks APC **MicroLink**
-instead. On 2026-12-06 a one-off test run of `apcmicrolink`, built from NUT master, read the
+instead. A one-off test run of `apcmicrolink`, built from NUT master, read the
 full set over USB: real power, load, voltage, current, temperature and the battery part (RBC6).
 That driver has **no driver-assisted shutdown** (no killpower), and its USB mode is experimental.
 It also can't share the USB port with `usbhid-ups`, so it isn't used. Re-check is in
@@ -95,41 +94,32 @@ The Pi boots whenever it has power. Synology: "Restart automatically when power 
 fixed". Proxmox: BIOS "Restore on AC power loss = Power On", plus a start-on-boot delay so the Talos
 VMs don't start before NFS is served.
 
-**Status (2026-12-05):** the APC is in, and the plug-pull test on 2026-12-04 ran the whole
-sequence and recovered unattended. It showed the step 4 bug, now fixed by the ping wait. That fix
-passed a dry run but still needs a real plug-pull.
+**A full plug-pull test with the real load ran the whole sequence and recovered
+unattended** — etcd kept quorum, CNPG came back healthy, every Deployment and
+StatefulSet returned to ready. The step 4 ping wait came out of it; that fix has only had
+a dry run since, so it is **not yet re-verified by a real plug-pull**.
 
-### What the 2026-12-04 tests showed
+### What testing showed
 
-- **The Pi's own power matters as much as the UPS's.** On the first try the Pi halted early and was
-  re-plugged by hand. The killpower delay (then the default 20 s) expired as it came back and cut
-  Proxmox and the Synology mid-shutdown. Hence `offdelay = 240`, and **never re-plug a halted
-  Pi during a test**: let the UPS cycle the power.
-- **The second run took 26 s from forced shutdown to FSD on group 2.** The script saw 0 clients on
-  `ups-cluster` 10 s after the FSD, while the Talos VMs were still powering off, so the Synology
-  stopped NFS under them. That is why step 4 now waits on ping.
-- With the 240 s delay, Proxmox shut down cleanly before the cut, and everything came back when
-  power returned.
-
-### What the 2026-11-08 tests showed
-
-| Test | Load | Result |
-|---|---|---|
-| Mains pulled, everything connected | about 137 W reported | Output cut after about 10 s; a second try lasted 15–20 s |
-| Mains pulled, only the Pi and switch | about 36 W | Held for the full 136 s until mains was restored |
-| Forced shutdown of the 4 Talos nodes from the Pi (mains on) | n/a | All 4 off in about 75 s, no drain stall |
-
-- **The first cut was a hard power loss, not the shutdown sequence.** The Pi's root filesystem
-  needed journal recovery at the next boot, and the script's 120 s timer could not have fired yet.
-- **The UPS's cause isn't isolated.** The battery was recently replaced. No fault log, battery
-  voltage, self-test or energy-saving setting is reachable through NUT or the LCD.
-- **Everything recovered unattended after the hard cut:** etcd kept quorum, CNPG came back healthy,
-  and all Deployments and StatefulSets returned to ready. Boot load peaked at about 195 W.
-- **Sonarr and Radarr can start before Postgres and hang** at "waiting for user intervention". Their
-  liveness probes restart them, which takes several minutes.
-- **`nut-client` disconnected about 2 s before a node stopped answering ping** in this
-  test, but only because there was no FSD. With the FSD (the real sequence) it logs out within
-  seconds. See the 2026-12-04 results.
+- **The Pi's own power matters as much as the UPS's.** When the Pi halted and was
+  re-plugged by hand, the killpower delay expired as it came back and cut Proxmox and the
+  Synology mid-shutdown. Hence `offdelay = 240`, and **never re-plug a halted Pi during a
+  test**: let the UPS cycle the power.
+- **The client count is not a shutdown signal.** It reaches 0 seconds after FSD while the
+  Talos VMs are still powering off, so the Synology would stop NFS under them. Hence the
+  ping wait in step 4.
+- Measured on battery: about 137 W with everything connected cut the output in roughly
+  10–20 s; about 36 W (Pi and switch only) held the full 136 s until mains returned. Boot
+  load peaks at about 195 W. Forcing the 4 Talos nodes off from the Pi took about 75 s
+  with mains on, with no drain stall.
+- **A UPS that dies early is a hard power loss, not the shutdown sequence** — the Pi's
+  root filesystem needed journal recovery at the next boot. The cause on the unit was
+  never isolated: no fault log, battery voltage, self-test or energy-saving setting is
+  reachable through NUT or the LCD.
+- **Sonarr and Radarr can start before Postgres and hang** at "waiting for user
+  intervention". Their liveness probes restart them, which takes several minutes.
+- With the 240 s delay Proxmox shuts down cleanly before the cut, and everything comes
+  back when power returns.
 
 ### Replacing the UPS
 
@@ -165,11 +155,12 @@ passed a dry run but still needs a real plug-pull.
 - **Expect `nut-driver@ups-cluster` to fail once at boot** — the repeater needs upsd, which
   starts after the drivers. systemd restarts it about 15 s later. Don't add `After=nut-server`
   (it would cycle with nut-server's `After=nut-driver.target`).
-- **`systemctl enable --now` every unit you add on the Pi** — `ups-log.service` was only started,
-  never enabled, so it was dead after the next boot and logged nothing from 2026-12-04 to
-  2026-12-06. Check `systemctl is-enabled ups-log ups-shutdown.path` after any change.
+- **`systemctl enable --now` every unit you add on the Pi** — `ups-log.service` was only
+  started, never enabled, so it was dead after the next boot and logged nothing through a
+  whole power event. Check `systemctl is-enabled ups-log ups-shutdown.path` after any
+  change.
 - **Never let `apt` or `dietpi-update` run without a reboot straight after** — both can replace
-  the running kernel package (it happened on 2026-12-06). Modules that aren't already loaded
+  the running kernel package. Modules that aren't already loaded
   then can't load, so hardware that needs a new module (a USB replug, for example) may fail.
   Reboot while on mains, then run the Verify block.
 - **Put the timer script in a systemd service, never directly in `CMDSCRIPT`** — upssched runs as

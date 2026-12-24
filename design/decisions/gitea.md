@@ -32,20 +32,17 @@ logs the cluster-internal source IP (`10.244.x.x`), not the real client IP. Gatu
 
 **Cache/session/queue run on one standalone valkey pod on `emptyDir`** (the chart's
 `valkey` subchart, `architecture: standalone`, `primary.persistence.enabled: false`;
-since #216, 2026-12). It replaced a 6-pod `valkey-cluster` on `nfs-client`, whose
-volumes and NAS data were deleted on 2026-12-20:
+Gitea issue #216). Why standalone and why `emptyDir`:
 
-- Gitea runs one pod, so cluster HA bought little: Gitea is down whenever its own pod is.
+- Gitea runs one pod, so valkey HA buys little: Gitea is down whenever its own pod is.
 - Valkey on NFS is the fsync/locking trap that also keeps RomM's and Minecraft's valkey
   on `emptyDir`.
-- The cluster's replica-to-primary pairing (`CLUSTER REPLICATE`) lived in each node's
-  `nodes.conf`, imperative runtime state that every rebuild lost.
-- A live check on 2026-12-20 found all 6 pods on cp-1 and cp-2 anyway, so a single node
-  loss could still take slots down.
+- A `valkey-cluster` keeps its replica-to-primary pairing (`CLUSTER REPLICATE`) in each
+  node's `nodes.conf` — imperative runtime state that every rebuild loses.
 
 **Accepted cost:** a valkey restart or reschedule drops every session (users log in
-again) and whatever was queued at that moment. Valkey runs **without auth**, as the
-cluster did: it is reachable only in-cluster, and a password would be one more secret.
+again) and whatever was queued at that moment. Valkey runs **without auth**: it is
+reachable only in-cluster, and a password would be one more secret.
 The gitea chart builds its connection string from `valkey.global.valkey.password`
 (default `changeme`), so that is blanked alongside `valkey.auth.enabled: false`.
 
@@ -83,10 +80,10 @@ and in the same PR change a `gitea.podAnnotations` value, because a changed Secr
 does not restart the pod.
 
 **Primary repo for this homelab.** `lucid-void/homelab` on Gitea is where every branch,
-PR and merge happens (the owner, agent sessions, Renovate). It was a pull mirror of GitHub
-until 2026-11-28 and was converted to a regular repository in the Danger Zone (the
-button shows only to the repo owner or a site admin). GitHub `lucid-void/Homelab` is now
-the public, off-site copy, fed by a Gitea **push mirror**:
+PR and merge happens (the owner, agent sessions, Renovate). It is a regular repository,
+not a mirror — Gitea's mirror-to-regular conversion is a Danger Zone action whose button
+shows only to the repo owner or a site admin. GitHub `lucid-void/Homelab` is the public,
+off-site copy, fed by a Gitea **push mirror**:
 
 - remote `https://github.com/lucid-void/Homelab.git`, user `lucid-void`, password a
   fine-grained PAT scoped to that repo only with **Contents** and **Workflows**
@@ -95,7 +92,7 @@ the public, off-site copy, fed by a Gitea **push mirror**:
   `git push --mirror` and publishes every branch, unreviewed ones included;
 - the mirror force-pushes, so GitHub `main` always equals Gitea `main`.
 
-**Flux fetches from Gitea** (since 2026-12-03, `kubernetes/flux/config/cluster.yml`):
+**Flux fetches from Gitea** (`kubernetes/flux/config/cluster.yml`):
 `ssh://git@gitea-ssh.gitea.svc.cluster.local:2222/...` with the read-only deploy key
 `gitea-deploy-key` (Gitea: Settings → Deploy Keys; sealed by
 `kubernetes/flux/config/seal-gitea-deploy-key.sh`, which also pins Gitea's host keys).
@@ -103,12 +100,10 @@ Gitea depends on CNPG, Keycloak, NFS and valkey, so its outage is Flux's outage,
 failed fetch keeps the last artifact and Flux keeps applying it: updates stop, nothing
 is pruned. Bootstrap starts from GitHub, and the runbook covers "Gitea down: point Flux
 at GitHub" and "Gitea restored from backup". The `github-deploy-key` stays for both.
-The Mend
-Renovate GitHub app was removed from the repo the same day; self-hosted Renovate against
-Gitea and Gitea Actions for the PR checks replaced it (`design/decisions/renovate.md`,
-`design/decisions/gitea-actions.md`).
+Renovate is self-hosted against Gitea, and the PR checks run on Gitea Actions
+(`design/decisions/renovate.md`, `design/decisions/gitea-actions.md`).
 
-**Bot accounts** (as of 2026-12-20). Two Gitea users act on `lucid-void/homelab`
+**Bot accounts.** Two Gitea users act on `lucid-void/homelab`
 besides the owner:
 
 - **`orca`** — the Orca bots (Homelab-ops, Pull request review and dispatched workers)
@@ -158,11 +153,9 @@ PRs are reviewed on request. Its trigger is an Orca automation outside this repo
   Settings → Repository before suspecting Flux.
 
 - **Gitea's data is on `gitea-shared-storage`, the chart's default claim** — never set
-  `persistence.claimName` to another claim: that starts Gitea on an empty volume.
-  `gitea-backup` mounts `gitea-shared-storage`. The old `gitea-data` claim was never
-  mounted (its `existingClaim` value was a silent no-op on this chart) and was removed
-  in #216. On 2026-12-20 its released PV and the six `valkey-data-gitea-valkey-cluster-*`
-  PVCs and PVs were deleted with reclaim `Delete`, so their NAS directories are gone too.
+  `persistence.claimName` to another claim: that starts Gitea on an empty volume
+  (an `existingClaim` value the chart does not read is a silent no-op, so the pod comes up
+  empty rather than failing). `gitea-backup` mounts `gitea-shared-storage`.
 - **Never declare `cache.ADAPTER`, `session.PROVIDER` or `queue.TYPE` while valkey is
   enabled** — the chart overwrites all three unconditionally, so a `memory`/`channel`
   value in git is not what the pod runs.
