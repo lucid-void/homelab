@@ -66,6 +66,8 @@ whichever is reached first; the cap drops whole days, oldest first. Data is on a
 `nfs-client` PVC, not backed up. Query it in Grafana (Explore, datasource
 `VictoriaLogs`); it has no route and no login of its own, so never give it one.
 
+- **Keep the data on NFS** — the owner chose it over a local node disk on 2026-12-23
+  (Gitea issue #210).
 - **Never collect logs from an app that prints credentials** — the collector's
   `excludeFilter` skips the pods `protonmail-bridge-*` (a failed IMAP LOGIN is logged
   with the password) and `sonarr-*`, `radarr-*`, `prowlarr-*` (the Postgres connection

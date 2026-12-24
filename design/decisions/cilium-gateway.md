@@ -87,6 +87,9 @@ confirm the bridge supports 9000 before changing anything here.
   itself, so with no local backend it rejects the packet. With `ens18` alone and no
   kube-proxy rules left, the packet would be forwarded over the LAN instead; untested. The entry
   node is whichever node the Netbird client routes through.
+- **Keep all four nodes (three control planes and llm-1) as Netbird routing peers** — owner
+  decision, 2026-12-21: remote access must survive a node going down, so never move the route to
+  a single machine. The owner confirmed that remote access to `.50` works since PR 258 added `wt0`.
 - **`wt0` in `devices` also opens NodePorts on each node's Netbird address**; only the
   Netbird access policy limits who reaches them. Traffic to `.50` now ends on the entry
   node itself, so that policy must also allow clients to reach the node on 80, 443 and 22.

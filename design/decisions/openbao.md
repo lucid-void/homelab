@@ -21,6 +21,8 @@ openbao-unseal (SealedSecret) ──unseals──> OpenBao ──ESO──> Secr
   already wrote stays.
 - **ESO** uses its HashiCorp Vault provider, which ESO documents for OpenBao. Its native
   OpenBao provider is still alpha.
+- **Why OpenBao**: chosen as the ESO store on 2026-12-16. Infisical was rejected because its
+  SSO needs a paid licence.
 - **Login**: Keycloak client `openbao`, admin only. Break-glass is the local user
   `breakglass`, accepted only from inside an OpenBao pod.
 - **Listeners**: 8200 with TLS from a private cert-manager CA (ESO, Raft, backup) and 8300
