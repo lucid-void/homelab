@@ -1,6 +1,4 @@
 ---
-# PLACEHOLDER: do not merge until kubernetes/apps/gitea/seal-admin-secret.sh has
-# replaced this file. These values do not decrypt, so the Secret would never exist.
 apiVersion: bitnami.com/v1alpha1
 kind: SealedSecret
 metadata:
@@ -8,10 +6,9 @@ metadata:
   namespace: gitea
 spec:
   encryptedData:
-    username: PLACEHOLDER
-    password: PLACEHOLDER
+    password: AgAwbE2RF7MyEb5ZlTRKcfP6msozrm+dVFOwaCQ1mvXMAEDm6OCiu/aYK8hionAuKbRENHw67A3zvucLS5S6CiIBxfcehstBIjesvqkbFSAj6h2W0pN2FFQ3N6CIc59fmUgkJ5Znryvsh5yZrlahdiaMuXexTdljxg1rTPjCgnfGzfLGHIMMgbdjzvpFXBQtpt63i722ZbLH/sRiU4TTd9TivnIgjNX0/CuuwMcmUOsxCu4qhaEp+q70fjsTDN+ChUMsAsaGg9J/MUeW3T4erEw+WYoxiK2YlyFErg1VCUIZK+Lr4ffsND54TM1QVHD2JTfnzhquWTz3ZEufsVaTXCPsjOzb+7DxEMNBXQ4jf4I092HR+yboR0WhCJxxmbGxWppTBJAzRHexsr3ll55bjcyocUJKLiLkp3l6U9RIGDQlZH2OOmg2ITPZgVjdiPaw69gcSBDzxsXsO0fytUTVI9anckmg2DW481KEBNuMcOS2vbOSVMKyBZn09ROZvz9CFjjWGxkp8iJkFhjliglfAT3TOdz2a8JQTDvo5r7dB0E5cUvap/nFsk4VD7XF6jXeNcolLFdcmLu4XsglUJSCPGhFxBj392cTF5SxyjAiJnm51XrVQnOFueTvM6oC062qIn02rDXYHEXvmsRQofesFEzsGoVfKxQRlnbAJo6AJc4P1rR8u9BQ6tsQuIB4jL47p2HbzbxEnCBdTx9/FxjSRFUshg==
+    username: AgCG1qOZzmN/AUtSOLfrj01qHWSe7SLrAayUV96jej9qPHjzUSANpE55T4gYKsBGsGCAbp+o14rB9uQtb1puy9ZN4KdKuj9QvsPwbWI5y6RJ0x4/93LHxZtDNXpsARRgaMiSwdXcVXhCbBXokTyEgqGrCgpH7hpR1mOVpS1uKhna6foOeyNGITh4YTf3472PWu5622PvJcftW3O2voM017FbOrJMOwYAvwJ04o51vbbMMm0yk4yjS4YxfdAUXWL0k7wteRmSCfx/GJEySNCQstLCFKma2XwbUN+P7Qbci0n5PA3qIh1mCQGbFni75XCDRnImYmrev9zksXyJLlQMo5d/yzCTk2OhPh1QfhRmqYuNXez9AR3LKb/yKTahOV9I7jxpD7NGVPq7BVOROJrfIIxVl8RS8MKvH5OVzk5hVXWyDRBXzZkU+vYWOBIgbKE2Bd04CorHX/yFrrNWaaFVoX1RAFEShj9NfX0MArfXUcnJBD5MPSd1+6clA70NXpTOJsqGSWaUUbLTDADBsv9SO+ci9d0TuYCP85PQI9qpjQp4slRJ1/k1arez28rECEkh1W2SQXqiJYCbBUdRQvUeD/QOKHaRxfsz3EufJ0d2rTaqkB8W1VTOa35UqMX8kORRYMd18habyLo5FcaMIqXkTYWtW59M02cLaH7r+bFHi6Uv1NVqplF4By3j0UCjLnBgLeSonqIh
   template:
     metadata:
       name: gitea-admin-secret
       namespace: gitea
-    type: Opaque
