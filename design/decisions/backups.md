@@ -82,7 +82,7 @@ the same text), driven by `BACKUP_NAME`, `NAMESPACE` and `SCALE_DOWN`.
 
 `kubernetes/apps/restore-drill/` — a weekly proof that the Keycloak, Gitea and Immich
 backups restore into something that runs. Three CronJobs share one scratch PVC
-(`restore-drill-scratch`). Design: `docs/superpowers/specs/2026-11-14-restore-drill-design.md`.
+(`restore-drill-scratch`).
 What to do when it fails: `design/runbook/recovery.md`, "The restore drill failed".
 
 | Saturday (UTC) | Job | Network | What it proves |

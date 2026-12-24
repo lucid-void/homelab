@@ -92,7 +92,6 @@ large file whole.
 - changedetection.io, sockpuppetbrowser, its non-SSO login: changedetection.md
 - Proxmox OIDC: proxmox-oidc.md
 - the LLM stack: llm.md
-- Hermes Agent and the agent-sandbox controller (both removed 2026-12-20; the record): hermes.md
 - service inventory, hostnames, auth model: design/docs/services.md
 - UPS, NUT Pi, power-loss shutdown order: ups.md
 - topology, nodes, IP plan, Netbird, `talconfig.yaml`: design/architecture.md
@@ -107,8 +106,6 @@ When you change IaC, update the one file this list routes to — design files de
 applies repo-wide. Never record a deployed version number: a stale pin reads as
 authoritative and gets copied into manifests. Versions belong in a decision file only as
 durable constraints (`rclone v1.69+`, Gateway API `<1.7.0`, homebox `0.25.0`).
-`docs/superpowers/` holds historical plans and specs — not kept current, never the
-implemented state.
 
 After adding, renaming or removing a design file, run `.agents/scripts/check-doc-routing.sh`:
 every name routed above must exist, and every design file must have a route. A file over 150
