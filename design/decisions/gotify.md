@@ -52,6 +52,13 @@ durable record — the TTL deletes the pod's logs an hour later.
 `activeDeadlineSeconds: 600` bounds the otherwise-unbounded `until curl .../health`
 wait.
 
+**Client addresses in the log (temporary, Gitea issue #328).** `GOTIFY_SERVER_TRUSTEDPROXIES`
+is set to the pod CIDR, so Gotify logs the address from the Gateway's `X-Forwarded-For`
+instead of Envoy's. Without it a Gateway request shows a Cilium ingress IP, or the node's
+Cilium host address when Envoy and Gotify share a node, which looks like a kubelet probe.
+While it is set, any pod can state a false address in this log. Remove it once the
+midnight caller is known.
+
 **Telegram alerts** are the `alerts` module of the bot in `monitoring/telegram-bot`: it
 polls `GET /message?limit=100` every 10 s with the `gotify-client-secret` token, forwards
 messages newer than a persisted `last_id`, and drops them while muted with `/alerts off`
