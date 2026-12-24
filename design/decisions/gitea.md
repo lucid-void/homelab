@@ -13,11 +13,19 @@ as `docker.gitea.com/gitea` (custom manager in `.github/renovate.json`) grouped 
 restore drill's pin, so production and the drill always move to the same version in one
 PR: an older drill image cannot read the restored database, and a newer one does not
 verify what production actually runs. External CNPG Postgres —
-`postgresql.enabled: false`, `postgresql-ha.enabled: false`. DB password via
-`extraEnvFrom: gitea-db-env` (written by the `gitea-db-bootstrap` Job, which remaps
-`password` → `GITEA__database__PASSWD`). The chart creates a **Deployment**, not a
-StatefulSet. HTTP service name is `{release-name}-http` (`gitea-http`) on port `3000` —
+`postgresql.enabled: false`, `postgresql-ha.enabled: false`. The chart creates a
+**Deployment**, not a StatefulSet. HTTP service name is `{release-name}-http` (`gitea-http`) on port `3000` —
 HTTPRoute `backendRef` must use `gitea-http`.
+
+**Database password.** One source: the `password` key of `gitea-role-secret`, which
+Reflector copies from `postgres` into `gitea`. `gitea.additionalConfigFromEnvs` passes it
+as `GITEA__DATABASE__PASSWD` (a `secretKeyRef`) to the `init-app-ini` init container
+only, which writes it into `/data/gitea/conf/app.ini` at every pod start. The main
+container has no password in its env; it reads `app.ini`. `gitea-backup` takes its
+`PGPASSWORD` from the same Secret. When the Secret changes, Reloader restarts Gitea
+(`secret.reloader.stakater.com/reload` on the Deployment, through
+`deployment.annotations`). The annotation names that one Secret on purpose: `auto` would
+also restart Gitea for the chart's own config Secrets, which Helm already rolls out.
 
 **SSH.** `git@gitea.<domain>:...` works via a `TCPRoute` at
 `kubernetes/apps/gitea/gitea/app/tcproute.yml`, attaching the shared Gateway's `ssh`
@@ -160,6 +168,11 @@ PRs are reviewed on request. Its trigger is an Orca automation outside this repo
   `main`. If a Gitea merge never deploys, check the mirror row's *Last update* in
   Settings → Repository before suspecting Flux.
 
+- **Never pass config to this chart through `extraEnvFrom`** — the chart has no such
+  value and ignores it without an error. `app.ini` lives on the volume and keeps every
+  key the chart does not set, so Gitea keeps working on the old value and the mistake
+  stays hidden until that value changes. Use `gitea.additionalConfigFromEnvs`, and check
+  that the `init-app-ini` log lists the variable under "Reloading preset envs".
 - **Gitea's data is on `gitea-shared-storage`, the chart's default claim** — never set
   `persistence.claimName` to another claim: that starts Gitea on an empty volume
   (an `existingClaim` value the chart does not read is a silent no-op, so the pod comes up
@@ -189,6 +202,8 @@ PRs are reviewed on request. Its trigger is an Orca automation outside this repo
 ```bash
 mise exec -- kubectl get deployments -n gitea
 mise exec -- kubectl get endpointslice -n gateway
+# lists GITEA__DATABASE__PASSWD (names only, no values)
+mise exec -- kubectl logs -n gitea deploy/gitea -c init-app-ini | grep -A3 'Reloading preset envs'
 mise exec -- kubectl get sts -n gitea -o jsonpath='{.items[*].spec.replicas}'
 # push mirror in sync: both lines show the same SHA
 git ls-remote gitea refs/heads/main; git ls-remote origin refs/heads/main

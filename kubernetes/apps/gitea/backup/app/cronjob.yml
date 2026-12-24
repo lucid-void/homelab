@@ -68,6 +68,11 @@ spec:
                   value: gitea
                 - name: PGUSER
                   value: gitea
+                - name: PGPASSWORD
+                  valueFrom:
+                    secretKeyRef:
+                      name: gitea-role-secret
+                      key: password
                 - name: RCLONE_CONFIG
                   value: /rclone-config/rclone.conf
                 - name: HOME

@@ -27,9 +27,13 @@ emberstack/reflector chart `7.*`) mirrors each one into the app namespace via
 template, so no app needs a duplicate SealedSecret. Apps read the `password` key via
 `secretKeyRef`.
 
-Gitea is the exception: its chart offers only `extraEnvFrom` (no per-key `valueFrom`),
-so a `gitea-db-bootstrap` Job remaps `password` → `GITEA__database__PASSWD` into a
-separate Secret consumed through `extraEnvFrom`.
+Gitea does the same through its chart's `gitea.additionalConfigFromEnvs`
+(`design/decisions/gitea.md`).
+
+CNPG applies a changed role password at once only when the Secret carries the label
+`cnpg.io/reload: "true"`. Without it the change waits for the next reconcile of the
+`Cluster`, while Reflector has already given the app the new password. Only
+`gitea-role-secret` has the label today.
 
 **Major-version upgrades** are CNPG's offline in-place `pg_upgrade --link`, triggered by
 a new `major` in the `ClusterImageCatalog` plus `imageCatalogRef.major`. Every database
@@ -92,6 +96,9 @@ agent restarts and would then start dropping.
   the status stays frozen indefinitely. Cascade: no role → the `Database` CR fails
   `role "x" does not exist` → no DB → the app crash-loops on
   `password authentication failed` (`28P01`). Expect this on *every* new app.
+- **Add `cnpg.io/reload: "true"` to `spec.template.metadata.labels` of a role's
+  SealedSecret before rotating its password** — template metadata is not encrypted, so
+  this needs no re-seal.
 - **`flux reconcile` does not fix the managed-role race** — the `Cluster` object already
   matches git, so no watch event fires. Annotate it instead:
   `kubectl annotate cluster postgres -n postgres reconcile-nudge="$(date +%s)" --overwrite`,

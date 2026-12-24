@@ -138,7 +138,7 @@ Flux Kustomization names are globally unique within `flux-system`. Naming scheme
 | `<app>-config` | `cilium-config`, `cert-manager-config` |
 | `<app>-database` | `immich-database`, `keycloak-database`, `gitea-database` |
 | `<app>-backup` | `immich-backup`, `postgres-backup` |
-| `<app>-bootstrap` | `gotify-bootstrap`, `gitea-db-bootstrap` |
+| `<app>-bootstrap` | `gotify-bootstrap` |
 
 ### targetNamespace
 

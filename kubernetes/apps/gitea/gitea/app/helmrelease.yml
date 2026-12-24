@@ -86,11 +86,18 @@ spec:
       limits:
         memory: 2624Mi
 
-    extraEnvFrom:
-      - secretRef:
-          name: gitea-db-env
+    deployment:
+      annotations:
+        secret.reloader.stakater.com/reload: gitea-role-secret
 
     gitea:
+      additionalConfigFromEnvs:
+        - name: GITEA__DATABASE__PASSWD
+          valueFrom:
+            secretKeyRef:
+              name: gitea-role-secret
+              key: password
+
       admin:
         existingSecret: gitea-admin-secret
         email: mxmclaeys@gmail.com
