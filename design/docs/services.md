@@ -19,7 +19,7 @@ Every service is reachable only on the internal network or via Netbird VPN.
 | Service | Namespace | Kind | Hostname | Auth | Notes |
 |---|---|---|---|---|---|
 | Cilium | kube-system | HelmRelease | — | — | CNI, Gateway API controller, kube-proxy replacement |
-| Gateway API CRDs | kube-system | Kustomization (git) | — | — | v1.6.1 experimental channel; installs HTTPRoute, GRPCRoute, TCPRoute (v1), etc. |
+| Gateway API CRDs | kube-system | Kustomization (git) | — | — | experimental channel bundle; installs HTTPRoute, GRPCRoute, TCPRoute (v1), etc. |
 | Sealed Secrets | kube-system | HelmRelease | — | — | Controller name `sealed-secrets-controller`; key rotation disabled |
 | OpenBao | openbao | HelmRelease | `openbao.<domain>` | Keycloak OIDC (client `openbao`, gate `admin`); break-glass only from inside a pod | Pilot secrets store; 3 replicas, Raft on `openebs-hostpath`. See `design/decisions/openbao.md` |
 | openbao-backup | openbao | CronJob | — | — | Daily 00:30; Raft snapshot over the API; restic → rclone-filen |
@@ -27,9 +27,9 @@ Every service is reachable only on the internal network or via Netbird VPN.
 | Reflector | kube-system | HelmRelease | — | — | Mirrors Secrets/ConfigMaps across namespaces |
 | flux-operator | flux-system | HelmRelease | — | — | Installs Flux from the `FluxInstance` `flux`; see `design/decisions/flux.md` |
 | flux-web | flux-system | HelmRelease (flux-operator chart, `web.serverOnly`) | `flux.<domain>` (HTTPRoute) | Keycloak OIDC, client `flux`; `user` → `flux-web-viewer` (no Secrets), `admin` → `flux-web-admin` | Flux Web UI; its own Kustomization so it cannot block the operator |
-| Reloader | kube-system | HelmRelease | — | — | Rolling restarts on ConfigMap/Secret changes; image tag override required (chart v1.0.112 double-v bug) |
+| Reloader | kube-system | HelmRelease | — | — | Rolling restarts on ConfigMap/Secret changes; the image tag must be set explicitly in values — the chart default renders a doubled `v` and the pod cannot pull |
 | Descheduler | kube-system | HelmRelease | — | — | CronJob every 5 min, default policies |
-| K8s-Cleaner | kube-system | HelmRelease | — | — | Deletes Succeeded/Failed pods every 6h |
+| K8s-Cleaner | kube-system | HelmRelease | — | — | Controller Deployment (projectsveltos) that deletes Succeeded/Failed pods |
 | Spegel | kube-system | HelmRelease | — | — | P2P image cache across nodes |
 | etcd-snapshot | kube-system | CronJob | — | — | Daily 01:00; `talosctl etcd snapshot` from first reachable CP (`.11`→`.12`→`.13`); restic → `rclone:filen:backups/restic/etcd-snapshot`, 30-day retention |
 | CNPG operator | cnpg-system | HelmRelease | — | — | CloudNativePG; manages `postgres` cluster |
@@ -67,7 +67,7 @@ Every service is reachable only on the internal network or via Netbird VPN.
 
 | Service | Namespace | Kind | Hostname | Auth | Notes |
 |---|---|---|---|---|---|
-| Gotify | monitoring | HelmRelease | `gotify.<domain>` | SealedSecret admin creds | `gotify/server:3.0.0`; SQLite on `nfs-client` PVC; push notifications hub |
+| Gotify | monitoring | HelmRelease | `gotify.<domain>` | SealedSecret admin creds | `gotify/server`; SQLite on `nfs-client` PVC; push notifications hub |
 | gotify-bootstrap | monitoring | Job | — | — | Creates app/client tokens via Gotify REST API; writes `gotify-secret` into each app namespace; idempotent — Gotify 3 only discloses tokens on create/rotate, so the destination Secret is the source of truth and is reused when present. Re-runs ~hourly (TTL 3600 + 30m reconcile) and reports unexplained repairs as drift; script lives in a hash-suffixed generated ConfigMap, so editing it recreates the Job (`force: true`) |
 | flux-notifications | monitoring | Provider + Alert | — | — | Flux notification-controller `Provider` (generic webhook → Gotify) + `Alert` at `eventSeverity: error`. Closes the "meta-hole": Flux itself can't fail silently. Watches `Kustomization` cluster-wide (all in flux-system — gapless backstop) + `HelmRelease` per app namespace. Token: `flux` app token in `monitoring/flux-gotify` (`headers: X-Gotify-Key`, written by gotify-bootstrap) |
 | gotify-telegram | monitoring | Deployment | — | — | Python WebSocket bridge: Gotify `/stream` → Telegram Bot API; priority colours: 🔴 ≥8, 🟡 ≥5, 🟢 <5 |
@@ -77,7 +77,7 @@ Every service is reachable only on the internal network or via Netbird VPN.
 | dns-monitoring | monitoring | Kustomization | — | — | Scrapes both Blocky resolvers; Grafana dashboards `Blocky` and `Blocky query`; `Blocky Logs` datasource |
 | coverage-audit | monitoring | CronJob | — | — | Daily 07:30. Read-only: reports to Gotify any routed hostname with no Gatus check or Homepage tile, and any PVC with no backup job. Deliberate gaps are in its `exemptions.json`. See `design/decisions/monitoring.md` |
 | Gatus | monitoring | HelmRelease | `gatus.<domain>` | **none** | HTTP/HTTPS health checks + cert expiry for all services. Not on SSO — it has never had an OIDC client or secret |
-| VictoriaMetrics Stack | monitoring | HelmRelease | — | — | `victoria-metrics-k8s-stack` v0.76.0; includes VMSingle (30Gi openebs-hostpath), VMAgent, VMAlert, AlertManager, Grafana, kube-state-metrics, node-exporter |
+| VictoriaMetrics Stack | monitoring | HelmRelease | — | — | `victoria-metrics-k8s-stack`; includes VMSingle (30Gi openebs-hostpath), VMAgent, VMAlert, AlertManager, Grafana, kube-state-metrics, node-exporter |
 | VictoriaLogs | monitoring | VLSingle + VLAgent | — | — | Container logs from every node, 30 days or 10 GB, on an `nfs-client` PVC; read through Grafana only. Proton Mail Bridge and the *arr apps are excluded because they log credentials (`design/decisions/monitoring.md`) |
 | Grafana | monitoring | HelmRelease (subchart) | `grafana.<domain>` | Keycloak OIDC | Dashboards for VictoriaMetrics data; credentials from the sealed `grafana-oidc-secret`. Role comes from a JMESPath `role_attribute_path` over the flat `grafana_roles` claim (client roles `admin`/`editor`/`viewer`), strict, so a login whose role cannot be read is refused |
 
@@ -117,7 +117,7 @@ Every service is reachable only on the internal network or via Netbird VPN.
 | Homepage | homepage | HelmRelease | `home.<domain>` | — | No storage. Tiles live in the chart's `helm-values.yml` (a `configMapGenerator`, so an edit makes a new ConfigMap and a Helm upgrade — Reloader is not in this path). Seven groups: **Media**, **AI** (LiteLLM), **Games**, **Documents**, **Development**, **Infrastructure**, and **Admin** (Kubernetes API), which starts collapsed. Every new externally-reachable service gets a tile — step 10 of gitops.md's "Adding a New Application" |
 | Clef | ai | Deployment | — (ClusterIP `clef:8080`) | none — ClusterIP only, called by the Telegram bot | `clef-data` PVC (`openebs-hostpath`, RWO, node-local on `llm-1`): pinned venv and 19 GB weights, re-downloadable, not backed up. CPU-only decision model; requests 6Gi, limit 24Gi |
 | LiteLLM | ai | HelmRelease | `llm.<domain>` | LiteLLM virtual keys (one per client), master key in `litellm-secret`; admin UI via Keycloak SSO (client `litellm`, admin-only) | CNPG Postgres (`litellm`) for keys/budgets/spend and UI-added models. Memory limit **4Gi** — OOMKilled at 1Gi during the Prisma migration with no log output |
-| Degoog | degoog | HelmRelease | `degoog.<domain>` | — | Self-hosted search engine aggregator; `ghcr.io/degoog-org/degoog:0.18.0`; `nfs-client` PVC for engines/plugins/themes data; custom `currency-slot` plugin ("10 usd to eur", ECB rates via Frankfurter) lives in git and is mounted from a ConfigMap, the rest come from the Store. The Google engine fetches through the Store's FlareSolverr transport, pointed at `suwayomi-flaresolverr.media:8191/v1` (set in the UI, so it lives in `plugin-settings.json` on the PVC, not in git) |
+| Degoog | degoog | HelmRelease | `degoog.<domain>` | — | Self-hosted search engine aggregator; `ghcr.io/degoog-org/degoog`; `nfs-client` PVC for engines/plugins/themes data; custom `currency-slot` plugin ("10 usd to eur", ECB rates via Frankfurter) lives in git and is mounted from a ConfigMap, the rest come from the Store. The Google engine fetches through the Store's FlareSolverr transport, pointed at `suwayomi-flaresolverr.media:8191/v1` (set in the UI, so it lives in `plugin-settings.json` on the PVC, not in git) |
 | OpenSpeedTest | openspeedtest | HelmRelease | `speed.<domain>` | — (no SSO: no accounts or data, LAN-only) | Browser speed test through the shared Gateway (Envoy), so results match the path every app uses; `docker.io/openspeedtest/latest`, stateless. HTTPRoute sets `timeouts.request: 60s` because Cilium otherwise keeps Envoy's 15s route timeout, too short for a slow client's ~35 MB upload POST |
 
 ---
@@ -129,30 +129,34 @@ Linuxserver images with `PUID=2202` / `PGID=2200`. Shared `media-nfs` RWX PVC mo
 
 | Service | Hostname | Image | Storage |
 |---|---|---|---|
-| Sonarr | `sonarr.<domain>` | `lscr.io/linuxserver/sonarr:4.0.13` | Config PVC (`nfs-client`) + `media-nfs` |
-| Radarr | `radarr.<domain>` | `lscr.io/linuxserver/radarr:5.23.3` | Config PVC (`nfs-client`) + `media-nfs` |
-| Prowlarr | `prowlarr.<domain>` | `lscr.io/linuxserver/prowlarr:1.36.3` | Config PVC (`nfs-client`) |
-| SABnzbd | `nzb.<domain>` | `lscr.io/linuxserver/sabnzbd:4.5.1` | Config PVC (`nfs-client`) + `media-nfs` |
-| Seerr | `seerr.<domain>` | `ghcr.io/seerr-team/seerr:v3.2.0` | Config PVC (`nfs-client`) — pod `securityContext` instead of PUID/PGID |
-| Plex | `plex.<domain>` | `lscr.io/linuxserver/plex:1.41.7` | Config PVC (`openebs-hostpath`, pinned to cp-1) + `media-nfs` (readOnly) |
+
+Image tags are pinned in each app's `helmrelease.yml` and are not repeated here; linuxserver
+images always need the full tag (see `design/decisions/images.md`).
+| Sonarr | `sonarr.<domain>` | `lscr.io/linuxserver/sonarr` | Config PVC (`nfs-client`) + `media-nfs` |
+| Radarr | `radarr.<domain>` | `lscr.io/linuxserver/radarr` | Config PVC (`nfs-client`) + `media-nfs` |
+| Prowlarr | `prowlarr.<domain>` | `lscr.io/linuxserver/prowlarr` | Config PVC (`nfs-client`) |
+| SABnzbd | `nzb.<domain>` | `lscr.io/linuxserver/sabnzbd` | Config PVC (`nfs-client`) + `media-nfs` |
+| Seerr | `seerr.<domain>` | `ghcr.io/seerr-team/seerr` | Config PVC (`nfs-client`) — pod `securityContext` instead of PUID/PGID |
+| Plex | `plex.<domain>` | `lscr.io/linuxserver/plex` | Config PVC (`openebs-hostpath`, pinned to cp-1) + `media-nfs` (readOnly) |
 | Jellyfin | `jellyfin.<domain>` | `lscr.io/linuxserver/jellyfin` | Config PVC (`openebs-hostpath`, pinned to **cp-2** — deliberately not cp-1, where Plex's is) + `media-nfs` (readOnly) + `emptyDir` at `/config/transcodes` |
-| Suwayomi | `suwayomi.<domain>` | `ghcr.io/suwayomi/suwayomi-server:v2.2.2100` (+ `flaresolverr` v3.5.0) | `suwayomi-config` PVC (`nfs-client`, embedded H2) + `media-nfs` subPath `Manga` (downloads) |
-| Kavita | `kavita.<domain>` | `lscr.io/linuxserver/kavita:0.9.0` | `kavita-config` PVC (`nfs-client`, internal SQLite) + `media-nfs` subPath `Manga` (readOnly) |
+| Suwayomi | `suwayomi.<domain>` | `ghcr.io/suwayomi/suwayomi-server` (+ `flaresolverr`) | `suwayomi-config` PVC (`nfs-client`, embedded H2) + `media-nfs` subPath `Manga` (downloads) |
+| Kavita | `kavita.<domain>` | `lscr.io/linuxserver/kavita` | `kavita-config` PVC (`nfs-client`, internal SQLite) + `media-nfs` subPath `Manga` (readOnly) |
 | Tdarr | `tdarr.<domain>` | `ghcr.io/haveagitgat/tdarr` + `tdarr_node` | `tdarr-config` PVC (`nfs-client`, server only) + `media-nfs` (read-write, server and node); the node is pinned to **llm-1**, CPU x265 only, starts paused. No SSO (Tdarr has no OIDC) |
-| RomM | `romm.<domain>` | `rommapp/romm:5.0.0` | `romm-config` PVC (`nfs-client`) + `media-nfs` subPath `Games` (ROM library) + `emptyDir` at `/redis-data` — CNPG Postgres for the app DB |
+| RomM | `romm.<domain>` | `rommapp/romm` | `romm-config` PVC (`nfs-client`) + `media-nfs` subPath `Games` (ROM library) + `emptyDir` at `/redis-data` — CNPG Postgres for the app DB |
 | Tautulli | `tautulli.<domain>` | `lscr.io/linuxserver/tautulli` | `tautulli-config` PVC (`nfs-client`, internal SQLite) — Plex monitoring and stats. linuxserver, not the official `ghcr.io/tautulli/tautulli`: that one fails the CI image scan on Criticals. No SSO (Tautulli has no OIDC): its own login, set in the UI on first visit. Plex URL in its settings: `http://plex.media.svc.cluster.local:32400` |
-| CrossWatch | `crosswatch.<domain>` | `ghcr.io/cenodude/crosswatch:0.12.3` | `crosswatch-config` PVC (`nfs-client`) — Plex↔Jellyfin watch-history sync; see `design/decisions/watch-sync.md` |
-| matcha (Minecraft) | `matcha.<domain>` (TCP 25565 via Velocity) · `matcha-map.<domain>` | `itzg/minecraft-server:2026.7.2-java25` (Paper 26.2) | `matcha-data` PVC (`openebs-hostpath`) + `mc-backups` (`nfs-client`, RWX) |
-| vanilla (Minecraft) | `vanilla.<domain>` (TCP 25565 via Velocity) · `vanilla-map.<domain>` | `itzg/minecraft-server:2026.7.2-java25` (Paper 26.2) | `vanilla-data` PVC (`openebs-hostpath`) + `mc-backups` (`nfs-client`, RWX) |
-| minecraft-proxy | — (LoadBalancer `172.16.20.52:25565`) | `itzg/mc-proxy:java25` (Velocity 3.5.1) | none |
+| CrossWatch | `crosswatch.<domain>` | `ghcr.io/cenodude/crosswatch` | `crosswatch-config` PVC (`nfs-client`) — Plex↔Jellyfin watch-history sync; see `design/decisions/watch-sync.md` |
+| matcha (Minecraft) | `matcha.<domain>` (TCP 25565 via Velocity) · `matcha-map.<domain>` | `itzg/minecraft-server` (Paper) | `matcha-data` PVC (`openebs-hostpath`) + `mc-backups` (`nfs-client`, RWX) |
+| vanilla (Minecraft) | `vanilla.<domain>` (TCP 25565 via Velocity) · `vanilla-map.<domain>` | `itzg/minecraft-server` (Paper) | `vanilla-data` PVC (`openebs-hostpath`) + `mc-backups` (`nfs-client`, RWX) |
+| minecraft-proxy | — (LoadBalancer `172.16.20.52:25565`) | `itzg/mc-proxy:java25` (Velocity) | none |
 | minecraft-valkey | — (ClusterIP `:6379`) | `valkey/valkey` | none |
 | minecraft-events | — (no Service) | `ghcr.io/lucid-void/backup-tools` | none |
 | media-config-backup | — (daily CronJob 04:30, no Service) | `ghcr.io/lucid-void/backup-tools` | The eleven `*-config` PVCs of crosswatch, kavita, prowlarr, radarr, romm, sabnzbd, seerr, sonarr, suwayomi, tautulli and tdarr, read-only; restic → rclone-filen |
 
-Sonarr and Radarr use CNPG Postgres, migrated from SQLite with pgloader. The one-shot
-migration Jobs were deleted once the migration was done — they ran
-`WITH data only, truncate`, so re-running one would truncate the live database and
-reload it from a stale `sonarr.db`. Neither was ever listed in its `kustomization.yml`.
+Sonarr and Radarr run on CNPG Postgres; their HelmReleases hardcode the CNPG endpoint, so
+reverting to the SQLite databases still sitting on the config PVCs is a manual edit. The
+one-shot pgloader migration Jobs are **not in git** — they exist only as completed live
+objects in `media`. Never re-apply them: they ran `WITH data only, truncate`, which would
+wipe the live database and reload it from a stale `sonarr.db`.
 
 ---
 
