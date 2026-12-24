@@ -26,9 +26,9 @@ spec:
                 exit 1
               fi
 
-              kubectl create secret generic gitea-db-env \
+              printf '%s' "$DB_PASSWORD" | kubectl create secret generic gitea-db-env \
                 --namespace=gitea \
-                --from-literal="GITEA__database__PASSWD=${DB_PASSWORD}" \
+                --from-file=GITEA__database__PASSWD=/dev/stdin \
                 --dry-run=client -o yaml | kubectl apply -f -
 
               echo "gitea-db-env secret created/updated."

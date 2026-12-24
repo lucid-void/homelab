@@ -56,10 +56,12 @@ spec:
                 if [ -z "$TOKEN" ]; then
                   echo "WARN: admin login failed; skipping OIDC config."
                 else
-                  LIBS=$(curl -s "$BASE/api/library/libraries" -H "Authorization: Bearer $TOKEN" \
+                  AUTH=$(mktemp)
+                  printf 'Authorization: Bearer %s' "$TOKEN" > "$AUTH"
+                  LIBS=$(curl -s "$BASE/api/library/libraries" -H "@$AUTH" \
                          | jq -c '[.[].id]' 2>/dev/null || echo '[]')
-                  curl -s "$BASE/api/settings" -H "Authorization: Bearer $TOKEN" \
-                    | jq --arg s "$OIDC_CLIENT_SECRET" --argjson libs "$LIBS" '
+                  curl -s "$BASE/api/settings" -H "@$AUTH" \
+                    | jq --argjson libs "$LIBS" '
                         .oidcConfig.provisionAccounts=true
                         | .oidcConfig.requireVerifiedEmail=false
                         | .oidcConfig.defaultRoles=["Login"]
@@ -69,9 +71,9 @@ spec:
                         | .oidcConfig.syncUserSettings=true
                         | .oidcConfig.rolesClaim="kavita_roles"
                         | .oidcConfig.rolesPrefix=""
-                        | .oidcConfig.secret=$s' \
+                        | .oidcConfig.secret=env.OIDC_CLIENT_SECRET' \
                     | curl -s -o /dev/null -w 'OIDC provisioning -> %{http_code}\n' \
-                        -X POST "$BASE/api/settings" -H "Authorization: Bearer $TOKEN" \
+                        -X POST "$BASE/api/settings" -H "@$AUTH" \
                         -H 'Content-Type: application/json' --data @- \
                     || echo "WARN: OIDC settings POST failed (non-fatal)."
                 fi

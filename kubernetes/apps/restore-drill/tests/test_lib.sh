@@ -163,12 +163,17 @@ test_egress_open_names_cluster_dns() {
 
 test_notify_gotify_posts_to_the_ip() {
   mkdir -p "$T/bin"
-  printf '#!/usr/bin/env bash\nprintf "%%s\\n" "$@" > "%s/curl.args"\n' "$T" > "$T/bin/curl"
+  cat > "$T/bin/curl" <<EOF
+#!/usr/bin/env bash
+printf '%s\n' "\$@" > "$T/curl.args"
+for a in "\$@"; do case "\$a" in @*) cat "\${a#@}" > "$T/curl.header" ;; esac; done
+EOF
   chmod +x "$T/bin/curl"
   GOTIFY_TOKEN=tok PATH="$T/bin:$PATH" notify_gotify 10.96.0.9 "Restore drill: sso ✓" "hello" 5
   local args; args=$(cat "$T/curl.args")
   contains "$args" "http://10.96.0.9/message"
-  contains "$args" "X-Gotify-Key: tok"
+  eq "$(cat "$T/curl.header")" "X-Gotify-Key: tok"
+  lacks "$args" "X-Gotify-Key"
   contains "$args" '"title":"Restore drill: sso ✓"'
   contains "$args" '"priority":5'
 }

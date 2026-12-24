@@ -92,7 +92,7 @@ if [[ -z "$action" ]]; then
 fi
 at=$(c -L -c "$JAR" -b "$JAR" -o "$TMP_DIR/after.html" -w '%{url_effective}' \
   --data-urlencode "username=$${drill_user}" \
-  --data-urlencode "password=$(cat "$USER_DIR/password")" \
+  --data-urlencode "password@"<(printf '%s' "$(cat "$USER_DIR/password")") \
   "$action")
 code=$(c -b "$JAR" -o /dev/null -w '%{http_code}' "$GITEA/user/settings")
 if [[ "$at" != "$GITEA"/* || "$code" != "200" ]]; then

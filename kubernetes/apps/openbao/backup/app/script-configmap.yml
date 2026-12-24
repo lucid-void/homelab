@@ -29,10 +29,10 @@ data:
 
     notify_gotify() {
       [ -n "${GOTIFY_TOKEN:-}" ] || { echo "[backup] no GOTIFY_TOKEN; not notified"; return 0; }
-      wget -q -T 20 -O /dev/null \
-        --header "Content-Type: application/json" \
-        --header "X-Gotify-Key: ${GOTIFY_TOKEN}" \
-        --post-data "{\"title\":\"$1\",\"message\":\"$2\",\"priority\":$3}" \
+      printf 'X-Gotify-Key: %s' "$GOTIFY_TOKEN" | curl -sSf -m 20 -o /dev/null \
+        -H "Content-Type: application/json" \
+        -H @- \
+        -d "{\"title\":\"$1\",\"message\":\"$2\",\"priority\":$3}" \
         "http://gotify.monitoring.svc.cluster.local/message" || true
     }
 

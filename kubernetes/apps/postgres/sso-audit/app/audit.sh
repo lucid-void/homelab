@@ -10,7 +10,7 @@ notify() {
     return 0
   fi
   curl -sf -X POST "$GOTIFY_URL" \
-    -H "X-Gotify-Key: ${GOTIFY_TOKEN}" \
+    -H @<(printf 'X-Gotify-Key: %s' "${GOTIFY_TOKEN}") \
     -H "Content-Type: application/json" \
     -d "$(jq -nc --arg t "$title" --arg m "$message" --argjson p "$priority" \
           '{title: $t, message: $m, priority: $p}')" >/dev/null \

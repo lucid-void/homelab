@@ -45,6 +45,7 @@ case "$url" in
     body='<html><title>Sign in to homelab</title><form id="kc-form-login" action="https://sso.example.com/realms/homelab/login-actions/authenticate?session_code=abc&amp;tab_id=xyz" method="post">' ;;
   */login-actions/authenticate*)
     printf '%s\n' "$@" >> "$STUB_DIR/login.args"
+    for a in "$@"; do case "$a" in password@*) cat "${a#password@}" > "$STUB_DIR/login.password" ;; esac; done
     if [[ "${STUB_LOGIN:-ok}" == "ok" ]]; then
       eff="https://gitea.example.com/"; body='<html><title>Gitea</title>'
     else
@@ -116,7 +117,8 @@ test_login_posts_the_drill_credentials_to_the_form_action() {
   local l; l=$(cat "$T/login.args")
   contains "$l" "https://sso.example.com/realms/homelab/login-actions/authenticate?session_code=abc&tab_id=xyz"
   contains "$l" "username=restore-drill"
-  contains "$l" "password=p@ss word"
+  eq "$(cat "$T/login.password")" "p@ss word"
+  lacks "$l" "p@ss word"
 }
 
 test_stale_wins() {

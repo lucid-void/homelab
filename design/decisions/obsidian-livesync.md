@@ -75,8 +75,9 @@ passphrase is unrecoverable and belongs with the other recovery keys.
 - **Health probes must be authenticated `exec`, not `httpGet`** —
   `[chttpd] require_valid_user = true` gates `/_up` as well, so a plain
   `httpGet: /_up` returns 401 and the kubelet restart-loops a perfectly healthy pod.
-  Probe with `curl -u "$COUCHDB_USER:$COUCHDB_PASSWORD"`, reading credentials from the
-  env so nothing lands in the manifest.
+  Probe with `curl -H @-`, piping in an `Authorization: Basic` header built from
+  `$COUCHDB_USER` and `$COUCHDB_PASSWORD`, so nothing lands in the manifest or in the
+  process arguments (`jobs-and-scripts.md`).
 - **CORS origins are per-platform, and a missing one fails on one platform only** —
   desktop Obsidian sends `app://obsidian.md`, mobile (Capacitor) sends
   `capacitor://localhost`. Omitting either breaks only that platform, surfacing as a

@@ -17,7 +17,7 @@ data:
       [[ -n "${GOTIFY_TOKEN:-}" ]] || { echo "[backup] no GOTIFY_TOKEN; not notified"; return 0; }
       curl -sf -X POST "http://gotify.monitoring.svc.cluster.local/message" \
         -H "Content-Type: application/json" \
-        -H "X-Gotify-Key: ${GOTIFY_TOKEN}" \
+        -H @<(printf 'X-Gotify-Key: %s' "${GOTIFY_TOKEN}") \
         -d "{\"title\":\"${title}\",\"message\":\"${msg}\",\"priority\":${priority}}" \
         >/dev/null || true
     }

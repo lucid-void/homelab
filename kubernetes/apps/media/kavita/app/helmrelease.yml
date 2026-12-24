@@ -45,8 +45,7 @@ spec:
                 [ -f "$F" ] || echo '{}' > "$F"
                 if [ -n "$${OIDC_CLIENT_ID:-}" ] && [ -n "$${OIDC_CLIENT_SECRET:-}" ]; then
                   tmp=$(mktemp)
-                  jq --arg a "$OIDC_AUTHORITY" --arg c "$OIDC_CLIENT_ID" --arg s "$OIDC_CLIENT_SECRET" \
-                    '.OpenIdConnectSettings = {Authority:$a, ClientId:$c, Secret:$s, CustomScopes:[]}' \
+                  jq '.OpenIdConnectSettings = {Authority:env.OIDC_AUTHORITY, ClientId:env.OIDC_CLIENT_ID, Secret:env.OIDC_CLIENT_SECRET, CustomScopes:[]}' \
                     "$F" > "$tmp" && mv "$tmp" "$F"
                   echo "OIDC credentials merged into appsettings.json"
                 else

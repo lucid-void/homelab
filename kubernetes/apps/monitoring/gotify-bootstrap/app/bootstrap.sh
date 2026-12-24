@@ -27,7 +27,12 @@ echo "Waiting for Gotify..."
 until curl -sf "${GOTIFY_URL}/health" >/dev/null 2>&1; do sleep 5; done
 echo "Gotify is ready."
 
-if ! curl -sf -u "admin:${GOTIFY_ADMIN_PASS}" "${GOTIFY_URL}/current/user" >/dev/null; then
+ADMIN_AUTH="Authorization: Basic $(printf 'admin:%s' "$GOTIFY_ADMIN_PASS" | base64 -w0)"
+admin_curl() {
+  curl -sf -H @<(printf '%s' "$ADMIN_AUTH") "$@"
+}
+
+if ! admin_curl "${GOTIFY_URL}/current/user" >/dev/null; then
   echo "FATAL: admin auth to Gotify failed — gotify-admin-secret does not match the Gotify admin password" >&2
   exit 1
 fi
@@ -35,9 +40,9 @@ echo "Admin auth OK."
 
 upsert_secret() {
   local ns="$1" name="$2" key="$3" value="$4"
-  kubectl create secret generic "$name" \
+  printf '%s' "$value" | kubectl create secret generic "$name" \
     --namespace="$ns" \
-    --from-literal="${key}=${value}" \
+    --from-file="${key}=/dev/stdin" \
     --dry-run=client -o yaml | kubectl apply -f - >/dev/null
 }
 
@@ -56,7 +61,7 @@ ensure_app_token() {
   local name="$1" desc="$2" ns="$3" secret="$4" key="$5" prefix="${6:-}"
   local list id count stored token
 
-  if ! list=$(curl -sf -u "admin:${GOTIFY_ADMIN_PASS}" "${GOTIFY_URL}/application"); then
+  if ! list=$(admin_curl "${GOTIFY_URL}/application"); then
     echo "FATAL: could not list Gotify applications while resolving '${name}'" >&2
     exit 1
   fi
@@ -71,7 +76,7 @@ ensure_app_token() {
     token="$stored"
     echo "  ${name}: reused (app ${id})"
   elif [ -n "$id" ]; then
-    token=$(curl -sf -X PUT -u "admin:${GOTIFY_ADMIN_PASS}" \
+    token=$(admin_curl -X PUT \
       -H "Content-Type: application/json" \
       -d '{"regenerateToken":true}' \
       "${GOTIFY_URL}/application/${id}/security" \
@@ -79,7 +84,7 @@ ensure_app_token() {
     echo "  ${name}: rotated (app ${id})"
     DRIFT+=("${name}: token rotated — ${ns}/${secret} was missing key ${key}")
   else
-    token=$(curl -sf -X POST -u "admin:${GOTIFY_ADMIN_PASS}" \
+    token=$(admin_curl -X POST \
       -H "Content-Type: application/json" \
       -d "$(jq -nc --arg n "$name" --arg d "$desc" '{name: $n, description: $d}')" \
       "${GOTIFY_URL}/application" | jq -r '.token // empty') || true
@@ -98,7 +103,7 @@ ensure_client_token() {
   local name="$1" ns="$2" secret="$3" key="$4"
   local list id count stored token
 
-  if ! list=$(curl -sf -u "admin:${GOTIFY_ADMIN_PASS}" "${GOTIFY_URL}/client"); then
+  if ! list=$(admin_curl "${GOTIFY_URL}/client"); then
     echo "FATAL: could not list Gotify clients while resolving '${name}'" >&2
     exit 1
   fi
@@ -114,7 +119,7 @@ ensure_client_token() {
     echo "  ${name} client: reused (client ${id})"
   else
     if [ -n "$id" ]; then
-      curl -sf -X DELETE -u "admin:${GOTIFY_ADMIN_PASS}" \
+      admin_curl -X DELETE \
         "${GOTIFY_URL}/client/${id}" >/dev/null || true
       echo "  ${name} client: token lost — recreating (was client ${id})"
       DRIFT+=("${name} client: recreated — ${ns}/${secret} was missing key ${key}")
@@ -122,7 +127,7 @@ ensure_client_token() {
       echo "  ${name} client: created"
       DRIFT+=("${name} client: created — it did not exist in Gotify")
     fi
-    token=$(curl -sf -X POST -u "admin:${GOTIFY_ADMIN_PASS}" \
+    token=$(admin_curl -X POST \
       -H "Content-Type: application/json" \
       -d "$(jq -nc --arg n "$name" '{name: $n, expiresAfterInactivitySeconds: 0}')" \
       "${GOTIFY_URL}/client" | jq -r '.token // empty') || true
@@ -143,7 +148,7 @@ notify_gotify() {
     return 0
   fi
   curl -sf -X POST "${GOTIFY_URL}/message" \
-    -H "X-Gotify-Key: ${token}" \
+    -H @<(printf 'X-Gotify-Key: %s' "${token}") \
     -H "Content-Type: application/json" \
     -d "$(jq -nc --arg t "$title" --arg m "$msg" --argjson p "$prio" \
           '{title: $t, message: $m, priority: $p}')" >/dev/null \

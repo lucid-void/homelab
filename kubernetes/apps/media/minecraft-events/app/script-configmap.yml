@@ -34,7 +34,7 @@ data:
         return 0
       fi
       curl -sS -m 10 -o /dev/null -X POST "$GOTIFY_URL" \
-        -H "X-Gotify-Key: ${token}" \
+        -H @<(printf 'X-Gotify-Key: %s' "${token}") \
         -H "Content-Type: application/json" \
         -d "{\"title\":\"Minecraft\",\"message\":\"${message}\",\"priority\":${priority}}" \
         || log "WARN: Gotify POST failed — this event is lost"

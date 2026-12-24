@@ -120,7 +120,7 @@ data:
 
     curl -sf \
       -X POST "${GOTIFY_URL}/message" \
-      -H "X-Gotify-Key: ${GOTIFY_TOKEN}" \
+      -H @<(printf 'X-Gotify-Key: %s' "${GOTIFY_TOKEN}") \
       -H "Content-Type: application/json" \
       -d "$payload"
 

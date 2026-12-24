@@ -68,7 +68,9 @@ spec:
                       - sh
                       - -c
                       - >-
-                        curl -sf -u "$COUCHDB_USER:$COUCHDB_PASSWORD"
+                        printf 'Authorization: Basic %s'
+                        "$(printf '%s:%s' "$COUCHDB_USER" "$COUCHDB_PASSWORD" | base64 -w0)"
+                        | curl -sf -H @-
                         http://localhost:5984/_up
                   initialDelaySeconds: 20
                   periodSeconds: 30

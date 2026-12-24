@@ -19,15 +19,15 @@ data:
 
     if [ -z "$content" ]; then
       echo "kubent: clean"
-      curl -s -X POST "${GOTIFY_URL}/message" \
-        -H "X-Gotify-Key: ${GOTIFY_TOKEN}" \
+      printf 'X-Gotify-Key: %s' "$GOTIFY_TOKEN" | curl -s -X POST "${GOTIFY_URL}/message" \
+        -H @- \
         -H "Content-Type: application/json" \
         -d '{"title":"kubent: clean","message":"Nothing deprecated in kubectl-applied objects. Helm releases and Flux-applied objects are NOT checked.","priority":3}'
     else
       echo "kubent: deprecated APIs found"
       body=$(tail -40 "$OUT" | awk '{gsub(/[\\"]/, "\\\\&"); printf "%s\\n", $0}')
-      curl -s -X POST "${GOTIFY_URL}/message" \
-        -H "X-Gotify-Key: ${GOTIFY_TOKEN}" \
+      printf 'X-Gotify-Key: %s' "$GOTIFY_TOKEN" | curl -s -X POST "${GOTIFY_URL}/message" \
+        -H @- \
         -H "Content-Type: application/json" \
         -d "{\"title\":\"kubent: deprecated APIs found\",\"message\":\"${body}\",\"priority\":8}"
     fi

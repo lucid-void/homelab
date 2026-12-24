@@ -81,7 +81,7 @@ notify_gotify() {
   local ip=$1 title=$2 msg=$3 priority=$${4:-5}
   curl -sf -m 20 -X POST "http://$${ip}/message" \
     -H "Content-Type: application/json" \
-    -H "X-Gotify-Key: $${GOTIFY_TOKEN:-}" \
+    -H @<(printf 'X-Gotify-Key: %s' "$${GOTIFY_TOKEN:-}") \
     -d "{\"title\":\"$${title}\",\"message\":\"$${msg}\",\"priority\":$${priority}}" \
     >/dev/null || true
 }

@@ -36,6 +36,14 @@ restic, rclone, postgresql19-client (v1.2.0+; v1.1.0 has 17)) with the script de
   pinned `uid 1000`; with the rule unknown it reads as a config or image problem. Note
   that `nfs-client` `/state` PVCs are exported 0777, so root writes there fine
   regardless — keep `fsGroup` only where a PVC genuinely needs group ownership.
+- **Never pass a secret value as a command argument** — a process's arguments are readable
+  through `/proc` and are recorded by anything that logs executed commands, Falco events
+  included. Use the environment, stdin or a file instead: `jq` reads `env.NAME`;
+  `printf '%s' "$VALUE" | kubectl create secret … --from-file=KEY=/dev/stdin` stores the
+  same bytes as `--from-literal`; `curl` takes a header from a file (`-H @<(printf …)` in
+  bash, `printf … | curl -H @-` in `sh`), and that form also replaces `-u`, with an
+  `Authorization: Basic` header built by `base64 -w0`. `printf` is a shell builtin, so its
+  arguments never reach a process, and `'%s'` adds no newline to the stored value.
 - **Never put Python code at 0-indent inside a YAML `|` block scalar** — the kustomize
   YAML scanner reads the unindented line as a new mapping key and the parse breaks.
   Put Python scripts as their own ConfigMap keys (mounted alongside the shell script as
