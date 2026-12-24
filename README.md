@@ -30,7 +30,7 @@ UniFi network (UDM SE + USW Pro HD 24 PoE, VLANs 2/10/20), the Proxmox host runn
 | DNS | Two Blocky resolvers — cluster (`172.16.20.53`) and the Raspberry Pi (`172.16.20.7`) — answer `*.<domain>` locally and block ads; external-dns publishes to Cloudflare |
 | Remote access | Netbird (primary VPN on every node); ZeroTier (gaming, outside cluster) |
 | VM provisioning | Packer (Debian + Talos templates) + OpenTofu |
-| CI / CD | GitHub Actions (image builds → GHCR, manifest + security scans) + Renovate |
+| CI / CD | Gitea Actions (manifest + image security scans on PRs, in-cluster runners) + GitHub Actions (bootstrap-critical image builds → GHCR) + in-cluster Renovate |
 
 **No port forwarding on WAN.** All external hostnames resolve to internal IPs; access requires LAN, Netbird, or ZeroTier.
 
@@ -48,15 +48,24 @@ UniFi network (UDM SE + USW Pro HD 24 PoE, VLANs 2/10/20), the Proxmox host runn
 - **Plex** — `plex.<domain>`, config on `openebs-hostpath`
 - **Jellyfin** — `jellyfin.<domain>`, Keycloak OIDC, config on `openebs-hostpath` (cp-2, deliberately not Plex's node)
 - **Sonarr, Radarr, Prowlarr, SABnzbd, Seerr** — `bjw-s/app-template`, `media-nfs` RWX PVC
+- **Tdarr** — `tdarr.<domain>`, transcode queue; the node runs on `llm-1`
+- **Tautulli** — `tautulli.<domain>`, Plex stats, its own login (no OIDC in Tautulli)
+- **CrossWatch** — `crosswatch.<domain>`, Plex ↔ Jellyfin watch-history sync, Keycloak admin-gated
 - **Minecraft** — `matcha` (plugins) & `vanilla` (plugin-free) via Velocity proxy, `172.16.20.52:25565`, `openebs-hostpath` worlds
 - **Suwayomi** — manga downloader, `suwayomi.<domain>`
 - **Kavita** — ebook reader, `kavita.<domain>`
+- **RomM** — `romm.<domain>`, ROM library + emulator, Keycloak OIDC
 
 ### Reading
 - **FreshRSS** — `rss.<domain>`, Keycloak OIDC
 
+### Personal
+- **Homebox** — `homebox.<domain>`, inventory, its own login
+- **Reactive Resume** — `cv.<domain>`, Keycloak OIDC only (password login off)
+- **Obsidian LiveSync** — `obsidian.<domain>`, CouchDB, HTTP Basic (not on SSO)
+
 ### Code / Git
-- **Gitea** — `gitea.<domain>`, mirrored from GitHub, Keycloak OIDC + SSH
+- **Gitea** — `gitea.<domain>`, the primary repo (GitHub gets `main` from a push mirror), Keycloak OIDC + SSH; its Actions runners are in-cluster
 
 ### Identity
 - **Keycloak** — `sso.<domain>`, the OIDC provider for every service on SSO
@@ -65,17 +74,22 @@ UniFi network (UDM SE + USW Pro HD 24 PoE, VLANs 2/10/20), the Proxmox host runn
 - **Homepage** — `home.<domain>`, no auth
 
 ### Observability
-- **Gatus** — `gatus.<domain>`, health checks + cert expiry
-- **Goldilocks** — `goldilocks.<domain>`, VPA dashboard
+- **Grafana** — `grafana.<domain>`, the only reader for VictoriaMetrics metrics and VictoriaLogs container logs
+- **Gatus** — `gatus.<domain>`, health checks + cert expiry, no auth
 - **Gotify** — `gotify.<domain>`, notification hub
 - **Falco** — runtime security, `security` namespace (privileged PSA)
 - **Trivy Operator** — CVE + config audit scanning
 
-### Search
+### Search / utility
 - **Degoog** — `degoog.<domain>`, self-hosted search engine aggregator
+- **Changedetection.io** — `changedetection.<domain>`, page-change watches, its own login
+- **OpenSpeedTest** — `speed.<domain>`, browser speed test through the shared Gateway
 
 ### AI / LLM
 - **LiteLLM** — `llm.<domain>`, router with per-client virtual keys; models are external, added in its admin UI
+
+### Secrets
+- **OpenBao** — `openbao.<domain>`, pilot secrets store, Keycloak-gated, break-glass only
 
 ### VPN
 - **Netbird** — primary VPN, runs as Talos extension on every node (`wt0` interface)
@@ -98,7 +112,8 @@ Homelab/
 │   ├── terraform/           # VM + DNS provisioning (OpenTofu)
 │   ├── nut-pi/              # redacted copy of the Raspberry Pi's NUT (UPS) config — hand-managed on the Pi
 │   └── blocky-pi/           # Blocky DNS resolver on the same Pi: install.sh, systemd units, blocky-sync
-├── .github/workflows/       # CI: image builds, manifest + security scans
+├── .gitea/workflows/        # PR checks on the in-cluster gitea-runner: manifest + image scans
+├── .github/workflows/       # CI: bootstrap-critical image builds → GHCR
 ├── design/                  # design specs, runbook, decisions (operator-only)
 ├── justfile                 # task runner
 └── README.md                # this file
@@ -136,15 +151,17 @@ The tools are not put on `PATH`; run them as `mise exec -- <tool>`.
 
 ## CI / CD
 
-Pipelines run on GitHub Actions. Renovate opens dependency-bump PRs for Helm charts and
-image tags.
+PR checks run on **Gitea Actions** (the in-cluster `gitea-runner`); bootstrap-critical
+image builds run on **GitHub Actions**, because Gitea itself runs inside the cluster.
+Renovate is a CronJob in the `renovate` namespace opening dependency-bump PRs on Gitea.
 
-| Workflow | Trigger | Job |
-|---|---|---|
-| `manifest-scan.yml` | PR touching `kubernetes/**` | kubeconform (hard gate) + kube-linter (delta gate) |
-| `image-scan.yml` | PR touching `kubernetes/**` | grype + osv-scanner on every changed image; fails on a net increase in Critical/High CVEs (any Critical for a new image) |
-| `backup-tools.yml` | push to `kubernetes/images/backup-tools/**` | build + push image → GHCR |
-| `postgres-cnpg-immich.yml` | push to `kubernetes/images/postgres-cnpg-immich/**` | build + push image → GHCR |
+| Workflow | Where | Trigger | Job |
+|---|---|---|---|
+| `manifest-scan.yml` | Gitea | PR touching `kubernetes/**` | kubeconform (hard gate) + kube-linter (delta gate) |
+| `image-scan.yml` | Gitea | PR touching `kubernetes/**` | grype + osv-scanner on every changed image; fails on a net increase in Critical/High CVEs (any Critical for a new image) |
+| `backup-tools.yml` | GitHub | push to `kubernetes/images/backup-tools/**` | build + push image → GHCR |
+| `postgres-cnpg-immich.yml` | GitHub | push to `kubernetes/images/postgres-cnpg-immich/**` | build + push image → GHCR |
+| `gitea-runner.yml`, `gitea-runner-nix.yml` | GitHub | push to `kubernetes/images/gitea-runner*/**` | build + push image → GHCR |
 
 **Nothing is auto-applied to the cluster.** Flux reconciles cluster state from `main`;
 `tofu apply` is always run manually after reviewing the plan.
