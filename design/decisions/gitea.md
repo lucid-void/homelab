@@ -79,6 +79,9 @@ password would do nothing. To rotate: run `kubernetes/apps/gitea/seal-admin-secr
 and in the same PR change a `gitea.podAnnotations` value, because a changed Secret alone
 does not restart the pod.
 
+To rotate the database password instead: `design/runbook/operations.md`, "Rotate the Gitea
+database password" (`kubernetes/apps/gitea/seal-db-password.sh`).
+
 **Primary repo for this homelab.** `lucid-void/homelab` on Gitea is where every branch,
 PR and merge happens (the owner, agent sessions, Renovate). It is a regular repository,
 not a mirror — Gitea's mirror-to-regular conversion is a Danger Zone action whose button

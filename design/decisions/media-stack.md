@@ -59,7 +59,9 @@ the raw k8s array schema and only allows `value`/`fieldRef`/`resourceFieldRef` (
 `secretKeyRef`), and `secretRef.optional` is stripped, so the secret is injected via
 non-optional `envFrom` — the pod waits in `CreateContainerConfigError` until the
 SealedSecrets controller unseals it, then self-heals. `reloader.stakater.com/auto` restarts
-Kavita on credential rotation.
+Kavita on credential rotation. The same secret is sealed a second time for Keycloak; rotate
+both with `kubernetes/apps/media/kavita/seal-oidc-secret.sh`, following
+`design/runbook/operations.md`, "Rotate the Kavita OIDC client secret".
 
 **Kavita roles follow the `kavita_roles` claim on every login**, through
 `syncUserSettings=true` and `rolesClaim=kavita_roles`. It reads its own vocabulary:

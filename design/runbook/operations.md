@@ -13,6 +13,8 @@ One job: routine changes to a running cluster. Tools and conventions: [CONTEXT.m
 - [Upgrade Flux](#upgrade-flux)
 - [Upgrade Postgres to a new major version (CNPG)](#upgrade-postgres-to-a-new-major-version-cnpg)
 - [Add a New Secret](#add-a-new-secret)
+- [Rotate the Gitea database password](#rotate-the-gitea-database-password)
+- [Rotate the Kavita OIDC client secret](#rotate-the-kavita-oidc-client-secret)
 - [Add a New Application](#add-a-new-application)
 - [Force Flux Reconciliation](#force-flux-reconciliation)
 - [Re-run gotify-bootstrap (after Gotify DB reset)](#re-run-gotify-bootstrap-after-gotify-db-reset)
@@ -334,6 +336,119 @@ shred -u /tmp/new-secret.yaml
 git add kubernetes/apps/<namespace>/<app>/app/<name>-sealed.yml
 git push
 ```
+
+## Rotate the Gitea database password
+
+> **Untested on the cluster.** The seal script is tested with a throwaway certificate;
+> the rollout is written from the manifests and the CNPG and Reloader sources.
+
+Gitea hosts the repo Flux reads, so do this with time to watch it. Not between 04:30 and
+06:00: `gitea-backup` scales Gitea to 0 at 05:00.
+
+The value lives in one sealed file, `kubernetes/apps/gitea/database/app/role-sealed.yml`.
+After the merge everything else follows by itself:
+
+| Copy | Picked up by |
+|---|---|
+| `postgres/gitea-role-secret` | Sealed Secrets controller |
+| the `gitea` role in Postgres | CNPG, at once because of the `cnpg.io/reload` label |
+| `gitea/gitea-role-secret` | Reflector |
+| `app.ini` on Gitea's volume | rewritten when Reloader restarts Gitea |
+| `gitea-backup` | read from `gitea/gitea-role-secret` at each run |
+
+The restore drill sets its own dummy password. Old restic snapshots hold an `app.ini`
+with the old password; a restored Gitea overwrites it at start.
+
+1. Check that the running Gitea already reads the Secret. This must list
+   `GITEA__DATABASE__PASSWD`; if it does not, stop:
+   ```bash
+   kubectl logs -n gitea deploy/gitea -c init-app-ini | grep -A3 'Reloading preset envs'
+   ```
+2. On a new branch from current `main`, run
+   `kubernetes/apps/gitea/seal-db-password.sh`. It never shows the value. `git diff` must
+   show one changed line, `password:`.
+3. Commit, push, open the PR on Gitea and merge it. Wait for Flux, or run
+   `flux reconcile kustomization gitea-database --with-source`.
+4. Watch the restart: `kubectl get pods -n gitea -w`. The old pod keeps running until the
+   new one is Ready, but it cannot open new database connections, so expect some errors
+   for a minute or two. One or two restarts of the new pod's `configure-gitea` are normal:
+   Reloader can be faster than CNPG.
+5. Verify. The three versions printed must be equal, and different from before the merge:
+   ```bash
+   kubectl get secret gitea-role-secret -n postgres -o jsonpath='{.metadata.resourceVersion}{"\n"}'
+   kubectl get cluster postgres -n postgres -o jsonpath='{.status.managedRolesStatus.passwordStatus.gitea.resourceVersion}{"\n"}'
+   kubectl get secret gitea-role-secret -n gitea -o jsonpath='{.metadata.annotations.reflector\.v1\.k8s\.emberstack\.com/reflected-version}{"\n"}'
+   ```
+   Then log in to Gitea, open a repository, and run `git fetch gitea` and
+   `flux reconcile source git home-kubernetes`. The next `gitea-backup` must complete.
+
+**If the new Gitea pod does not become Ready**, read
+`kubectl logs -n gitea <new-pod> -c configure-gitea`. The rotation is one commit that Flux
+has already fetched, and Flux keeps applying it while Gitea is down, so these fixes need
+no working Gitea:
+
+- The Secret in `postgres` kept its old version: check
+  `kubectl get sealedsecret gitea-role-secret -n postgres`. Not Synced means nothing
+  changed and Gitea still runs on the old password. Fix the sealed file.
+- The CNPG version is behind: nudge it with
+  `kubectl annotate cluster postgres -n postgres reconcile-nudge="$(date +%s)" --overwrite`,
+  then remove the annotation.
+- The Reflector version is behind:
+  `kubectl rollout restart deploy/reflector -n kube-system`.
+- All three match and the pod is only in back-off: delete that one pod, not the old one.
+
+**To go back**, revert the rotation commit: the old sealed value still decrypts, and the
+same chain runs in reverse. Do this only to get Gitea running, then rotate again to a new
+value. If Gitea is down, the revert cannot be merged there: follow
+[Gitea down: point Flux at GitHub](recovery.md#gitea-down-point-flux-at-github) and push
+the revert to GitHub `main`. Never revert the change that made Gitea read the Secret.
+
+## Rotate the Kavita OIDC client secret
+
+> **Untested on the cluster**, same as above.
+
+Two sealed files hold the same value and must change in one commit:
+`kubernetes/apps/keycloak/clients/app/kavita-client-sealed.yml` (Keycloak's side) and
+`kubernetes/apps/media/kavita/app/oidc-sealed.yml` (Kavita's side).
+
+**The two sides do not switch at the same moment.** Kavita restarts as soon as its Secret
+changes (Reloader), and its init container rewrites `appsettings.json` on the
+`kavita-config` volume. The Keycloak operator does not watch the client Secret; it polls
+it every 60 seconds. SSO login to Kavita can fail for a few minutes. Nothing else uses
+this secret, and the local admin account still works.
+
+1. Note the client's current state:
+   `kubectl get keycloakoidcclient kavita -n keycloak -o jsonpath='{.status.hash}{"\n"}'`
+2. On a new branch from current `main`, run
+   `kubernetes/apps/media/kavita/seal-oidc-secret.sh`. It never shows the value. `git diff`
+   must show one changed line in each of the two files.
+3. Commit both together, push, open the PR on Gitea and merge it. Not between 04:30 and
+   05:00: `media-config-backup` scales Kavita to 0. To speed Flux up, run
+   `flux reconcile kustomization keycloak-clients --with-source` and
+   `flux reconcile kustomization kavita`.
+4. Verify Keycloak: the hash from step 1 has changed and `HasErrors` is `False`:
+   ```bash
+   kubectl get keycloakoidcclient kavita -n keycloak -o jsonpath='{.status.hash}{"  "}{.status.conditions[?(@.type=="HasErrors")].status}{"\n"}'
+   ```
+5. Verify Kavita: the pod is new, and its init container merged the value:
+   ```bash
+   kubectl get pods -n media -l app.kubernetes.io/name=kavita
+   kubectl logs -n media deploy/kavita -c oidc-config
+   ```
+   Then log in to Kavita through SSO in a private window.
+
+**If login still fails after five minutes** and step 4 is good, restart Kavita once:
+`kubectl rollout restart deploy/kavita -n media`. A `kavita-bootstrap` Job that started
+just before the change can write the old value back into `appsettings.json`; the init
+container corrects it at the next start. If the hash did not change, check
+`kubectl get sealedsecret kavita-client-secret -n keycloak` and
+`kubectl logs -n keycloak deploy/keycloak-operator --since=10m`.
+
+**To go back**, revert the commit (both files together), then rotate again to a new value.
+
+**After restoring an older Keycloak database**, Kavita's login fails: the database holds
+the old client secret, and the operator only writes to Keycloak when the hash in the
+client's status changes. Run this rotation again.
 
 ## Add a New Application
 
