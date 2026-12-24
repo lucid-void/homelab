@@ -192,10 +192,8 @@ rebuild path, or an in-place restore into production.
   sit on different nodes, and the `nfs-client` CSIDriver has `attachRequired: false`, so
   an RWO claim is not held to one node. The uid matches the media apps' `PUID`/`PGID`,
   so files they write `0600` stay readable.
-- **`gitea-backup` mounts `gitea-shared-storage`, Gitea's only data claim** — the old
-  The `gitea-data` claim was never mounted by Gitea (its `existingClaim` value was a
-  silent no-op) and is gone from the job. Snapshots in the Gitea repo older than
-  2026-11-14 hold a database dump but no repositories — a boundary, not a story.
+- **`gitea-backup` mounts `gitea-shared-storage`, Gitea's only data claim** — Snapshots
+  in the Gitea repo older than 2026-11-14 hold a database dump but no repositories.
 - **`reactive-resume-backup` runs as `1000:1000`, the app's own uid** — the app writes private
   uploads with mode `0600`, which uid 65534 cannot read. An empty volume is a valid backup.
 - **`gitea-backup` runs as `1000:1000`, Gitea's own uid** — `/data/gitea` is mode `0700`,

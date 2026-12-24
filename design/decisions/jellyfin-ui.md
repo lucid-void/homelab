@@ -331,7 +331,7 @@ curl -s "http://gotify.monitoring.svc.cluster.local/message?limit=5" \
 **Abyss** (`AumGupta/abyss-jellyfin`).
 
 Jellyfin 12's React/MUI migration broke essentially the whole community theme scene: the
-curated `awesome-jellyfin` list marks almost all of its themes — Ultrachromic,
+curated `awesome-jellyfin` list now hides every theme it used to carry — Ultrachromic,
 Zesty, Finity, Flow, scyfin, Catppuccin, NetFin, Jamfin — as "may not work anymore",
 leaving Abyss, Jellyfish and ElegantFin.
 
