@@ -239,7 +239,7 @@ Manifests: `kubernetes/apps/openebs/`
 | App persistent data (RWO) | `nfs-client` | CNPG instances, Immich library, Paperless docs, Gitea repos, Gotify SQLite, Gatus, VictoriaLogs |
 | Shared media (RWX) | Static NFS PV | `media-nfs` — Synology `/volume2/Media` shared by all media services |
 | Local persistent (RWO, NFS-hostile I/O) | `openebs-hostpath` | Plex config, Minecraft worlds, OpenBao Raft |
-| Ephemeral | `emptyDir` | Valkey caches, Tika, Gotenberg |
+| Ephemeral | `emptyDir` | Valkey caches, Jellyfin transcode scratch, gitea-runner workspaces, Job scratch |
 | Config/secrets | ConfigMap + SealedSecret | All app configuration |
 
 ---
