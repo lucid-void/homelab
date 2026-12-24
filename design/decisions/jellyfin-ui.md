@@ -1,8 +1,8 @@
 # Jellyfin — plugins and theme
 
 **Read before editing:** nothing in git. Everything here is applied through the Jellyfin
-web UI and lives only on the config PVC, so this file is the rebuild script. It was first
-run on 2026-09-21. The server deployment is `design/decisions/jellyfin.md`.
+web UI and lives only on the config PVC, so this file is the rebuild script. The server
+deployment is `design/decisions/jellyfin.md`.
 
 **Installed:** SSO Authentication, File Transformation, Plugin Pages, Home Screen
 Sections, Media Bar, Jellyfin Enhanced, Intro Skipper, Trakt, Webhook. **Theme:**
@@ -118,12 +118,13 @@ it turns cosmetic breakage into a lockout.
 
 ### The SSO plugin is a fork, and it is on the auth path
 
-`9p4/jellyfin-plugin-sso`, which every guide still points at, **was archived 2026-05-12
-and does not load on 10.11 or newer**. The `Flowfin` revival used here first is gone too:
-its repo and manifest both return 404 (checked 2026-12-23). The source is now
+`9p4/jellyfin-plugin-sso`, which every guide still points at, **is archived and does not
+load on 10.11 or newer**. The `Flowfin` revival is gone too: its repo and manifest both
+return 404 (checked 2026-12-23). The source is now
 `K0lin/jellyfin-plugin-sso`.
 
-**Coming from the Flowfin build, uninstall "Community SSO for Jellyfin" first.** Both share
+**If a "Community SSO for Jellyfin" (Flowfin) build is ever found installed, uninstall it
+before installing K0lin's.** Both share
 a plugin GUID but not a name, so Jellyfin does not clean up the old folder. It never
 switches by itself either: K0lin's version number is the lower one. Then re-enter the
 client secret, because the old plugin stored it encrypted and this one cannot decrypt it.
@@ -135,7 +136,7 @@ break-glass path and must keep a real password — do not delete it after SSO wo
 
 ## Settings
 
-Applied 2026-09-21. Every value below lives in the plugin's XML on the config PVC and in
+Every value below lives in the plugin's XML on the config PVC and in
 nothing else, so this section is the half of the rebuild script that the install list
 above does not cover.
 

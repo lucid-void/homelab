@@ -2,7 +2,7 @@
 
 **Contents:** Current state · VictoriaLogs · Rules · Verify
 
-**Read before editing:** `kubernetes/apps/monitoring/`, any `VMRule` or `VMServiceScrape`, `kubernetes/apps/goldilocks/`
+**Read before editing:** `kubernetes/apps/monitoring/`, any `VMRule` or `VMServiceScrape`
 
 ## Current state
 
@@ -40,13 +40,6 @@ limit ≈ 2x peak — queried as
 Deliberately no memory limit on cilium-agent, cilium-envoy and the two democratic-csi
 `driver` containers — OOMKilling the CNI or a CSI driver mid-mount is worse than the
 overrun it would prevent.
-
-Goldilocks and the VPA recommender were removed on 2026-12-04. With no metrics-server
-the recommender had no input, so every recommendation was a configured floor. Meanwhile
-the controller re-reconciled a whole namespace on every pod event: ~5,000 VPA updates
-an hour, and 40-65% CPU throttling at its 100m limit. Size workloads from cAdvisor
-history in VictoriaMetrics instead (`container_memory_working_set_bytes` peak and
-`container_cpu_usage_seconds_total` p95 over 7d, `metrics_path="/metrics/cadvisor"`).
 
 ### coverage-audit — what is missing its standard wiring
 
@@ -233,7 +226,8 @@ whichever is reached first; the cap drops whole days, oldest first. Data is on a
     `[BODY].success`. It sets `client.insecure` because DSM's certificate is expired.
 - **Never reinstall Goldilocks/VPA without metrics-server** — the recommender ingests
   nothing without it and emits only its configured floors, so every recommendation is
-  fabricated. That is why both were removed.
+  fabricated. There is no metrics-server here, so size workloads from VictoriaMetrics
+  container history instead (Current state).
 - **Treat `kubelet_volume_stats_*` as reporting the backing filesystem, never the
   PVC, for both storage classes** — `openebs-hostpath` claims all report the node's
   `/var` (a plain directory, no quota; PSA `baseline` forbids `hostPath` on most

@@ -13,12 +13,16 @@
 ## Current state
 
 FluxCD reconciles everything under `kubernetes/apps/`. Every `Kustomization` object
-lives in `flux-system`. Only some set `wait: true` — 44 of the 98 in `ks.yml` files when
-counted on 2026-11-13, mostly operators and infrastructure; the other 54, most app
-Kustomizations among them, do not, and none sets `healthChecks`. `external-secrets-store`
-and `homebox-secrets` add `healthCheckExprs`.
+lives in `flux-system`. Only some set `wait: true` — 49 of the 118 `Kustomization`
+objects, mostly operators and infrastructure; most app Kustomizations do not, and none
+sets `healthChecks`. `external-secrets-store` and `homebox-secrets` add
+`healthCheckExprs`. Re-count with:
 
-### Flux Operator (since the 2026-12-10 cutover)
+```bash
+kubectl get kustomizations -A -o json | jq '[.items[] | select(.spec.wait == true)] | length'
+```
+
+### Flux Operator
 
 flux-operator installs and upgrades the Flux controllers from the `FluxInstance` `flux`
 in `kubernetes/apps/flux-system/flux-operator/instance/fluxinstance.yml`. Two
@@ -113,7 +117,7 @@ it uninstalls only the UI release.
 The UI server itself is **cluster-admin-equivalent**. Its ServiceAccount role
 `flux-web-view` (from the chart) can read every object, Secrets included, and
 `impersonate` any user or group, so whoever controls the `flux-web` pod controls the
-cluster. The owner accepted this on 2026-12-10. What limits users is the Keycloak
+cluster. Accepted risk. What limits users is the Keycloak
 login (gate `user`) plus the roles the impersonated groups are bound to:
 `flux-web-viewer` and `flux-web-admin`.
 
@@ -149,13 +153,13 @@ forwarded to Telegram).
   namespaced resources unconditionally, including resources carrying an explicit
   `metadata.namespace`.
 - **Never let `wait: true` alone gate an app on a custom resource whose controller fills in
-  the status later** — an object without conditions counts as healthy. On 2026-12-16
+  the status later** — an object without conditions counts as healthy. Seen live:
   `homebox-secrets` went Ready 39 ms after creating its ExternalSecret, and Homebox was
   recreated onto a Secret that did not exist. Add `healthCheckExprs` with
   `has(status.conditions) && status.conditions.exists(c, c.type == 'Ready' && c.status == 'True')`.
   Not the `filter(...).all(...)` form from the Flux docs: that is true for an empty list. With
   no `status` at all the expression errors (`no such attribute`); Flux then keeps waiting and
-  fails at `timeout`, and `retryInterval` tries again (tested 2026-12-16).
+  fails at `timeout`, and `retryInterval` tries again (tested live).
 - **Never prune or delete the FluxInstance or the flux-operator HelmRelease** — deleting
   the FluxInstance uninstalls Flux. Both carry `kustomize.toolkit.fluxcd.io/prune:
   disabled` for this; keep that annotation if you move or rewrite either file.
@@ -184,9 +188,9 @@ forwarded to Telegram).
   its Job: `forbidden: unable to create new content in namespace <ns> because it is
   being terminated`. Helm logs `uninstallation completed with 1 error(s)` and the next
   reconcile logs `uninstalled Helm release for deleted resource` — the release is gone
-  either way. Deleting Zitadel on 2026-09-21 hit this with the chart's
-  `zitadel-cleanup` hook, whose only job was deleting Secrets in the namespace that was
-  already being deleted. Before dismissing it, check what the hook actually does: one
+  either way. A chart `post-delete` hook whose only job is deleting objects in the
+  namespace that is already going away is harmless. Before dismissing it, check what the
+  hook actually does: one
   that reaches *outside* the namespace (an external database, an object store) really
   would be skipped, and that work then falls to you.
 - **Deliver a bootstrap Job's script through `configMapGenerator`** — the hash-suffixed
