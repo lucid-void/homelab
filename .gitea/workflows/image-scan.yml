@@ -10,7 +10,7 @@ concurrency:
 
 env:
   GRYPE_VERSION: "0.124.0"
-  OSV_SCANNER_VERSION: "2.8.0"
+  OSV_SCANNER_VERSION: "2.8.1"
   CRANE_VERSION: "0.22.1"
 
 jobs:
