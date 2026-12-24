@@ -17,8 +17,6 @@
 ## Current state
 
 Keycloak at `sso.<domain>` is the identity provider for every application on SSO.
-It replaced Zitadel in a single cutover on 2026-09-20; Zitadel itself was deleted on
-2026-09-21, once Joplin — its last consumer, over SAML — was gone.
 
 Deployed by the **official Keycloak Operator**, installed from
 `github.com/keycloak/keycloak-k8s-resources` at a pinned tag, filtered to
@@ -45,7 +43,7 @@ must therefore **not** set `targetNamespace`.
 
 **Hostname `sso.<domain>` is product-neutral on purpose.** It lands in the callback
 URI of every application, so a product-named host would have to be rewritten again the
-next time the IdP changes — which is exactly the cost this migration just paid.
+next time the IdP changes.
 
 **Realm** `homelab` comes from a `KeycloakRealmImport` CR. Pure GitOps, no Job and no
 second OpenTofu provider lockfile to keep in sync.
@@ -235,9 +233,8 @@ Grafana, Jellyfin, Proxmox and FreshRSS accounts are not compared.
 ## Account re-linking — the cost of changing IdP
 
 **Every application keys its SSO link on the `sub` claim, and `sub` changes when the
-IdP changes.** Brokering to Zitadel would not have avoided this, since applications see
-Keycloak's `sub`. This bit during the Immich-from-Swarm migration and bit again, in
-nine places, here.
+IdP changes.** Brokering another IdP in front of Keycloak does not avoid this, since
+applications see Keycloak's own `sub`.
 
 The symptom differs per app and none of them say "the subject changed":
 

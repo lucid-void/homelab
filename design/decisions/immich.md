@@ -12,8 +12,8 @@ Keycloak on every login. A login with no readable role leaves the account as it 
 Embeddings run on **VectorChord** (`vchord`; embedding indexes use the `vchordrq`
 access method) in the shared CNPG Postgres, via the custom image
 `ghcr.io/lucid-void/postgres-cnpg-immich` (bundles pgvector + VectorChord; the cluster
-sets `shared_preload_libraries: [vchord.so]`). `pgvecto.rs` (`vectors`) was fully
-removed after the Immich v3 migration.
+sets `shared_preload_libraries: [vchord.so]`). Immich's legacy `pgvecto.rs` (`vectors`)
+access method is gone.
 
 VectorChord is fetched from `pgsty/vchord`. The original repo (`tensorchord`, then
 `supervc-stack` by transfer) stopped at 1.1.1 with no PostgreSQL 19 build; its
@@ -61,7 +61,7 @@ restore drill's `IMMICH_IMAGE_VERSION` moves with them. A patch release can merg
 a read of its notes. A **minor or major** PR waits for this checklist. Immich migrates its
 database on the first boot of a new version, and the migrations only go forward.
 
-**Untested as a whole.** Written 2026-12-10; correct it on first use.
+**Untested as a whole.** Correct it on first use.
 
 1. **Read every release note** between the running tag and the target, not just the
    last one. Look for "breaking", database or migration changes, a required intermediate

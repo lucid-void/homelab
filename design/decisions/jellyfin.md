@@ -185,8 +185,8 @@ loaded blanks the rest, client secret included.
 
 ## Seerr
 
-Seerr talks to **one** media server at a time — Plex *or* Jellyfin. **It stays on Plex**
-(decided 2026-12-23), because the Plex watchlist auto-request is in use
+Seerr talks to **one** media server at a time — Plex *or* Jellyfin. **It stays on Plex**,
+because the Plex watchlist auto-request is in use
 (`design/decisions/watch-sync.md`). People who only have Jellyfin get a local Seerr account.
 Jellyfin Enhanced's Seerr integration stays unwired: Jellyfin users are not Seerr users, so
 it has no account to act as.

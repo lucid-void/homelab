@@ -76,14 +76,14 @@ a refused list at debug level and carries on, so compare `rbac.yml` with
 
 **A clean kubent result says very little here.** The Cluster collector judges only the
 `kubectl.kubernetes.io/last-applied-configuration` annotation, which Flux and Helm do not
-write; on 2026-12-23 two objects in the cluster had it (`flux-edit`, `flux-view`). The
-manifests of Helm releases are no longer checked at all. For what clients really call,
+write, so almost nothing in this cluster carries it, and the manifests of Helm releases
+are not checked at all. For what clients really call,
 query the API server's own metric in VictoriaMetrics; it covers every client since the
 API server last started:
 `apiserver_requested_deprecated_apis{removed_release!=""}`.
 
-`scan` needs a 512Mi memory limit: at 128Mi it was
-OOMKilled (exit 137, `Init:OOMKilled`) on 2026-10-26 and `backoffLimit: 0` failed the Job.
+`scan` needs a 512Mi memory limit: at 128Mi it OOMKills (exit 137, `Init:OOMKilled`), and
+`backoffLimit: 0` means the Job simply fails.
 
 **manifest-scan gate** — `.github/kube-linter-run.sh` discovers leaf dirs holding raw
 workloads and runs kube-linter's default check set (not `addAllBuiltIn: true`, which
@@ -156,9 +156,8 @@ with default policies. Depends on the `cilium` Flux Kustomization.
 - **Size `security-report`'s memory limit from the VulnerabilityReport volume, not the
   script** — it pulls every report as one `kubectl get … -o json` and pipes it to jq,
   and kubectl holds the decoded list at several times the JSON size. At 166 reports
-  (33 MB of JSON, 2026-11-27) a `256Mi` limit was OOMKilled (exit 137) within 12 s,
-  silently, two Mondays running; the same `lastSuccessfulTime` check as kubent (below)
-  is how it surfaced. Re-measure with
+  (33 MB of JSON) a `256Mi` limit OOMKilled (exit 137) within 12 s, silently; the same
+  `lastSuccessfulTime` check as kubent (below) is how it surfaced. Re-measure with
   `kubectl get vulnerabilityreports -A -o json | wc -c` when the limit is hit again.
 - **`.github/kube-linter-config.yaml`'s `checks.exclude` must be a flat list of check
   name strings, not an object with `objects:` keys** — the object shape fails config

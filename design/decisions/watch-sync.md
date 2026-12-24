@@ -9,8 +9,7 @@
 - Current state
 - Rules
 - Credentials — currently incomplete
-- Migrating Trakt history
-- The Trakt watchlist was not migrated
+- One-time Trakt import
 - Verify
 
 ## Why it exists
@@ -99,13 +98,11 @@ looks like a broken sync rather than a slow one.
 
 Installed, deliberately left unauthorized. See `design/decisions/jellyfin-ui.md`.
 
-### Historical Trakt data — one-time import, not a live integration
+### Trakt is not a live integration
 
-The Trakt watch-history archive was imported once from a `trakt.tv/settings/data`
-export ("Export now", a ZIP of JSON files) using `.agents/scripts/trakt-export-to-plex.py`
-(see "Migrating Trakt history" below). Trakt is not connected to CrossWatch, Plex,
-Jellyfin, or anything else in this cluster on an ongoing basis — the import was a
-one-time backfill, not a sync leg.
+Trakt is not connected to CrossWatch, Plex, Jellyfin, or anything else in this cluster
+on an ongoing basis — the watch-history import was a one-time backfill, not a sync leg
+(see "One-time Trakt import").
 
 **Durable constraint:** as of 2026-07-30, creating a Trakt API app requires a paid VIP
 account, and Trakt deleted existing free-account apps. This is why there is no ongoing
@@ -161,79 +158,25 @@ key means re-entering every provider login** — the ciphertext on the PVC is un
 without it. This has not been done yet; no provider is logged in, and the Plex ↔
 Jellyfin sync pair has not been created in the UI either.
 
-## Migrating Trakt history
+## One-time Trakt import
 
-`.agents/scripts/trakt-export-to-plex.py` is a **one-time** migration script, not
-ongoing tooling — it marks a Trakt export's watch history as watched in Plex, once,
-before the owner leaves Trakt for good. CrossWatch's Plex ↔ Jellyfin pair then carries
-the marks to Jellyfin, so the script only ever talks to Plex. Python 3 stdlib only, no
-dependencies.
+`.agents/scripts/trakt-export-to-plex.py` marks a Trakt export's watch history as
+watched in Plex, once — CrossWatch's Plex ↔ Jellyfin pair carries the marks to
+Jellyfin, so the script only ever talks to Plex. Python 3 stdlib only. Dry-run is the
+default; nothing is written unless asked.
 
-**Get the export:** `trakt.tv/settings/data` → "Export now" → download the ZIP.
-
-**Safety:** Plex's config PVC has no backup CronJob (`design/docs/storage.md`), so a bad
-write here has no way back. Dry-run is the default — nothing is written to Plex unless
-`--apply` is passed. Matching is strictly by id (Plex's own metadata guid, then
-imdb/tmdb/tvdb); there is no title fallback, since a wrong title match would silently
-corrupt watch state.
-
-```bash
-# 1. Inspect the export first — no Plex contact, confirms the file shapes match what
-#    the script expects. Works directly on the ZIP.
-python3 .agents/scripts/trakt-export-to-plex.py --inspect ~/Downloads/trakt-export.zip
-
-# 2. Dry run against Plex — prints matched/unmatched counts and samples, writes nothing.
-export PLEX_TOKEN=...
-python3 .agents/scripts/trakt-export-to-plex.py ~/Downloads/trakt-export.zip
-
-# 3. Only once the dry-run summary looks right:
-python3 .agents/scripts/trakt-export-to-plex.py ~/Downloads/trakt-export.zip --apply
-```
-
-Only `watched-history-*.json` (one entry per play, movies and episodes) is used for
-matching — it's the only export file with per-episode detail. The deduplicated
-`watched-movies.json` / `watched-shows-*.json` summaries and the watchlist files are
-parsed and shown by `--inspect` but never written from.
-
-### The run that happened
-
-Run once against Plex on 2026-09-22. The export held 10,007 plays, deduplicating to 165
-unique movies and 8,925 unique episodes. **3,711 items were marked watched (27 movies,
-3,684 episodes), 0 failed.**
-
-The remainder were not failures. The library holds 120 movies against 165 watched, so
-most unmatched films were simply never owned. Every id type was checked independently
-against Plex afterwards and each resolved the same 3,684 episodes — `tmdb` alone reaches
-the same total as all four combined, so no id type recovers anything the others miss.
-3,711 is the ceiling this library allows, not a matching shortfall.
-
-Two things worth knowing if this is ever re-run:
-
-- **Trakt's `ids.plex.guid` matches Plex's `guid` attribute, not its `Guid[]` array.**
+- **The Plex config PVC has no backup CronJob** (`design/docs/storage.md`), so a bad
+  write here has no way back. Inspect with `--inspect` first.
+- **Trakt's `ids.plex.guid` matches Plex's `guid` attribute, not its `Guid[]` array** —
   `Guid[]` carries only `imdb`/`tmdb`/`tvdb`, so the script's plex-id path never matches
-  and its summary always reports `plex: 0`. Harmless — those items match on tmdb anyway,
-  and correcting it would add exactly zero — but the zero is expected, not a symptom.
+  and its summary always reports `plex: 0`. Harmless: those items match on tmdb anyway.
 - **Scrobbling an already-watched item increments its `viewCount`.** Items watched in
-  Plex before the import now read `viewCount: 2`. Watched state is correct; only play
-  counts on the overlap are inflated by one. Re-running would inflate them further.
-
-## The Trakt watchlist was not migrated
-
-The Trakt export also carried a 302-item watchlist. It was **deliberately not migrated**,
-and the seeding script was removed rather than kept around.
-
-Ten items were seeded into the Plex watchlist before that decision; the rest were left
-behind. Two reasons, both worth remembering before anyone rebuilds this:
-
+  Plex before an import read `viewCount: 2`; watched state is correct, only play counts
+  inflate.
 - **Seerr's watchlist auto-request is armed** (`watchlistSyncMovies` and
-  `watchlistSyncTv` are both set for the account). Every item added to the Plex
-  watchlist becomes a request, and each TV entry is a whole series — so a bulk seed is a
-  bulk download, not a bookmark import.
-- **The list had gone stale.** Entries dated back to 2022, and included unreleased
-  titles that Sonarr/Radarr would hold indefinitely.
-
-New watchlist entries are made directly in Plex from now on, where Seerr picks them up
-natively. There is no Trakt watchlist path in this design.
+  `watchlistSyncTv`), so anything added to the Plex watchlist becomes a request and each
+  TV entry is a whole series. Never bulk-seed the watchlist; new entries are made in
+  Plex and Seerr picks them up natively. There is no Trakt watchlist path in this design.
 
 ## Verify
 

@@ -8,8 +8,7 @@
 
 Images are pinned to a minor semver or an exact tag (e.g. `traefik:v3.1`) — never a
 rolling major tag (`latest`, `3`). Never add a digest (`@sha256:…`) to a tag — see
-*No digest pinning* below. The `trivy-operator`, `openspeedtest` and `gitea-runner-nix`
-digest pins were removed on 2026-12-20 under that decision; their tags stayed.
+*No digest pinning* below.
 
 Both custom runner images, `ghcr.io/lucid-void/gitea-runner` and
 `ghcr.io/lucid-void/gitea-runner-nix`, use the same hand-bumped `v1.0.0` tag, which their
@@ -115,7 +114,7 @@ silence as "already current".
 
 ## No digest pinning or signature verification (accepted risk)
 
-Decided by the owner on 2026-12-20 (Gitea #222).
+Owner decision (Gitea #222).
 
 - **Decision:** minor-semver (or lscr full) tags only. No digest pinning, no image
   signature verification.

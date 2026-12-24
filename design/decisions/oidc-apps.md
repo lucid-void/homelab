@@ -11,8 +11,8 @@ Required env vars: `OIDC_CLIENT_CRYPTO_KEY` (session passphrase),
 names, and only `X-Forwarded-Proto`: the Gateway sends no `X-Forwarded-Host` or `-Port`,
 and each listed header a request lacks logs a warning). The probes use `/api/`, which
 answers 200 without a login; `/` redirects to Keycloak. Client ID, client secret and the
-crypto key all come from the sealed `freshrss-oidc-secret` via `envFrom`; the crypto key used to be
-a literal in the HelmRelease, in a public repo, and was rotated when it moved.
+crypto key all come from the sealed `freshrss-oidc-secret` via `envFrom` — never inline
+them in the HelmRelease: the GitHub copy of this repo is public.
 
 **Paperless** goes via django-allauth 65.x: `PAPERLESS_SOCIALACCOUNT_PROVIDERS` JSON env
 var with `openid_connect.APPS[].provider_id = "keycloak"`. Callback URI:
@@ -65,8 +65,8 @@ version boundary — which is why it is pinned rather than left to inference.
   mode is silent: no error, just no login button.
 - **Keep `Host: localhost` on the Paperless probes.** Since 3.5.0, setting `PAPERLESS_URL`
   limits `ALLOWED_HOSTS` to that hostname plus `localhost`, so a probe that sends the pod IP
-  gets a 400. On 2026-11-26 the 3.5.1 upgrade migrated the DB and then failed its probes.
-  Helm rolled back to 3.3.4, which crash-loops on the migrated schema
+  gets a 400. A minor upgrade that migrates the database and then fails its probes cannot
+  be rolled back: the old release crash-loops on the migrated schema
   (`documents_tag.tn_ancestors_pks does not exist`). A Paperless rollback cannot undo
   migrations, so the fix is to roll forward, never to roll back.
 - **Never set `FLAG_DISABLE_SIGNUPS` on Reactive Resume** — it also blocks the account a
@@ -74,8 +74,8 @@ version boundary — which is why it is pinned rather than left to inference.
   Keycloak gate limits who can log in.
 - **Keep Reactive Resume's liveness probe on TCP** — `/api/health` fails while Postgres is
   down, so using it for liveness would restart a healthy app during a database outage.
-- **Use FreshRSS's `/i/oidc/` redirect path, never `/i/?get=oidc`** — the latter is the
-  old PHP OIDC library's path and no longer exists.
+- **Use FreshRSS's `/i/oidc/` redirect path, never `/i/?get=oidc`** — the latter does not
+  exist; it belonged to a removed OIDC library.
 
 ## Verify
 
