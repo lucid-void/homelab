@@ -47,10 +47,10 @@ grep -rn 'lscr.io' kubernetes/apps/media/
 
 ## Mutable upstream tags: how to confirm, and the Renovate rules
 
-**linuxserver.io is the case that bit us.** `lscr.io/linuxserver/plex:1.43.3`
-is mutable — lscr rebuilds the image every few days (base-image and mod
-refreshes) and moves the short tag each time, while the upstream Plex version
-stays `1.43.3`. Two gates fail together, both silently:
+**linuxserver.io is the case that bit us.** A short lscr tag such as
+`lscr.io/linuxserver/plex:<upstream version>` is mutable — lscr rebuilds the image
+every few days (base-image and mod refreshes) and moves the short tag each time, while
+the upstream release it names does not change. Two gates fail together, both silently:
 
 - **Renovate reports no update.** The string in git is already the newest
   `X.Y.Z`, so there is genuinely nothing to bump. This is correct behaviour —
@@ -238,10 +238,9 @@ ever rewritten:
   the CVSS score instead. grype's `matches[].vulnerability.severity` is unaffected.
 - **Never switch osv-scanner back to `--format json`.** The JSON reporter embeds
   every advisory in full, and Ubuntu advisories list every binary and version of
-  every release: plain `ubuntu:24.04` gives a 79 MB report, and tdarr_node 3.12.00
-  needed more than 6 GiB. That OOM-killed the runner pod, both legs of the Tdarr
-  PR died without a result, and the comment read "No container image changes
-  detected". gh-annotations does the same scan in about 0.5 GiB. **SARIF is no
+  every release: plain `ubuntu:24.04` gives a 79 MB report, and the Tdarr image
+  needed more than 6 GiB. The runner pod OOM-kills, both legs of the PR die without a
+  result, and the comment reads "No container image changes detected". gh-annotations does the same scan in about 0.5 GiB. **SARIF is no
   substitute:** its rule score is computed over a regrouped alias set and can
   miss a member (USN-9730-1 scored 5.9 in SARIF against `max_severity` 7.8),
   which would turn a High into a Medium.
