@@ -5,13 +5,21 @@ in-cluster VictoriaMetrics stack: host metrics, **SMART disk health**, **LVM-thi
 fill**, **kernel-logged disk corruption / I/O errors**, and **Proxmox VE API** metrics.
 Alerts route to Gotify like everything else.
 
+**Contents** — read this list, then only the section you need:
+
+- Why this is needed
+- Architecture
+- Host install (node_exporter, smartctl_exporter, prometheus-pve-exporter, textfile
+  script, firewall)
+- Verify the cluster side
+- What fires to Gotify
+
 ## Why this is needed
 
 The monitoring stack runs *inside* the Talos cluster, so in-cluster node-exporter only
 sees the VMs' virtual disks. It cannot see the host NVMe's SMART data, the host XFS
-filesystem, or the LVM-thin pool. After the etcd instability was traced to the
-hypervisor storage layer (see [`design/monitoring-stabilization.md`](../../../../design/monitoring-stabilization.md)),
-these are exactly the signals worth watching.
+filesystem, or the LVM-thin pool. Those are exactly the signals worth watching, because a
+failing host disk corrupts every VM's data, etcd included.
 
 ## Architecture
 
