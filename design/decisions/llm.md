@@ -57,9 +57,8 @@ Telegram bot (`design/decisions/telegram-bot.md`).
 - **`STORE_MODEL_IN_DB` also lets settings saved in the UI override `config.yaml`** — general,
   router and LiteLLM settings in the database win on conflict. A `store_model_in_db: true`
   saved there keeps the feature on even after the env var is removed.
-- **There is no cloud model or fallback, by choice.** The `hermes` OpenRouter alias went with
-  Hermes Agent (2026-12-20), and its `litellm-openrouter-secret` and `OPENROUTER_API_KEY` env
-  followed. Adding one is a new owner decision. If it goes in Git, seal its key as its own
+- **There is no cloud model or fallback, by choice.** Adding one is a new owner decision.
+  If it goes in Git, seal its key as its own
   Secret, so re-sealing `litellm-secret` from the gitignored plaintext can't drop it.
 - **Never bump Clef's `python` image minor/major** — the venv at `/data/venv` is built by the `setup` initContainer on the `clef-data` PVC under the interpreter it first ran with; a new minor leaves it pointing at a missing interpreter and wrong-ABI wheels. Renovate is told to skip it (`.github/renovate.json`); to move, delete the venv on the PVC and let `setup` rebuild.
 - **Never run Clef from a GGUF in `llama-server`** — the community GGUFs hold only the Qwen

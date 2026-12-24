@@ -196,7 +196,7 @@ with a key the attacker doesn't have.
 3. **Back up the new key** ("Backing Up the Controller Key" above), then delete the old
    backup file. It holds the compromised key.
 4. **Rotate every credential, then re-seal it.** For each `*-sealed.yml`, issue a new value
-   at its source (Cloudflare token, Filen/restic, RapidAPI, OIDC client secrets with
+   at its source (Cloudflare token, Filen/restic, OIDC client secrets with
    `openssl rand -hex 32`, the `cluster-secrets` values, Flux's `gitea-deploy-key` and the
    bootstrap `github-deploy-key`, and so on), write the plaintext `*-secret.yml`, seal it with the new cert and commit.
    Start with whatever reaches outside the cluster. The files with no plaintext sibling

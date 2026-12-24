@@ -59,10 +59,10 @@ These accumulate and are never reclaimed automatically.
 
 Because the share path is derived from namespace+PVC name, **several `Released` PVs and
 a live `Bound` PV can all point at the same directory** — each delete/recreate cycle of
-the same PVC mints another PV object over the same data. In the 2026-09-21 cleanup, 18
-of 21 `Released` PVs shared a directory with a *currently mounted* volume (six
-`gitea-valkey` members, `vm-stack-grafana`, `postgres-2`). Deleting those directories
-would have destroyed live data.
+the same PVC mints another PV object over the same data. In practice most `Released` PVs
+share a directory with a *currently mounted* volume. Deleting those directories destroys
+live data, so always compare `spec.nfs.path` against the mounted set (below) rather than
+assuming a `Released` PV owns its directory.
 
 So the two halves of the cleanup have different safety rules:
 

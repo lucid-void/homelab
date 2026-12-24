@@ -35,15 +35,17 @@ on the class. The core needs no change.
 
 ## Rules
 
+- **Never name a module in `app/` `profile.py`** — it shadows Python's own `profile`
+  module. The news scoring module is `interests.py`.
 - **It is the only `getUpdates` consumer of the shared bot token.** `gotify-telegram` only
   sends. A second poller, or a webhook, on the same token makes Telegram answer `409` and
   the receiver loop will back off and log `getUpdates failed`.
 - **Do not rename the app, Kustomization, Deployment or `telegram-bot-data` PVC without
   copying the state first.** A rename changes the Flux Kustomization name and `prune: true`
-  deletes the PVC holding the alerts, news and offset state. The 2026-12 rename from
-  `flight-tracker` did it in two PRs: a stub old Kustomization kept the old PVC while a
-  `migrate-state` initContainer copied it (skipped once `core.json` exists), then the stub
-  and the initContainer were deleted. The backup became `telegram-bot-backup` with a new restic repo
+  deletes the PVC holding the alerts, news and offset state. When a rename is needed, keep
+  a stub of the old Kustomization so the old PVC survives while a `migrate-state`
+  initContainer copies it (skipped once `core.json` exists), then delete the stub and the
+  initContainer in a later PR. The backup became `telegram-bot-backup` with a new restic repo
   (`backups/restic/telegram-bot-backup`); snapshots from before the rename stay in
   `backups/restic/flight-tracker-backup` on Filen.
 - **`core.json` is authoritative for the update offset; `state.json["offset"]` is only the

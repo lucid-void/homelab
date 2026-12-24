@@ -11,6 +11,9 @@ restic, rclone, postgresql19-client (v1.2.0+; v1.1.0 has 17)) with the script de
 
 ## Rules
 
+- **Never assume a Docker socket exists in a pod** — Talos has no Docker daemon, so a
+  workload that must build or run containers needs its own privileged DinD sidecar (and
+  anything that trusts that sidecar's shell loses its approval gate).
 - **Bound every `apk add` in a manifest with `timeout 300`, and never silence it with
   `>/dev/null 2>&1`** — `apk` has no default timeout, so a network stall hangs it
   forever, and with `set -e` blocking the rest of the script the pod sits Running and

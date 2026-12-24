@@ -141,7 +141,9 @@ images always need the full tag (see `design/decisions/images.md`).
 | Jellyfin | `jellyfin.<domain>` | `lscr.io/linuxserver/jellyfin` | Config PVC (`openebs-hostpath`, pinned to **cp-2** — deliberately not cp-1, where Plex's is) + `media-nfs` (readOnly) + `emptyDir` at `/config/transcodes` |
 | Suwayomi | `suwayomi.<domain>` | `ghcr.io/suwayomi/suwayomi-server` (+ `flaresolverr`) | `suwayomi-config` PVC (`nfs-client`, embedded H2) + `media-nfs` subPath `Manga` (downloads) |
 | Kavita | `kavita.<domain>` | `lscr.io/linuxserver/kavita` | `kavita-config` PVC (`nfs-client`, internal SQLite) + `media-nfs` subPath `Manga` (readOnly) |
-| Tdarr | `tdarr.<domain>` | `ghcr.io/haveagitgat/tdarr` + `tdarr_node` | `tdarr-config` PVC (`nfs-client`, server only) + `media-nfs` (read-write, server and node); the node is pinned to **llm-1**, CPU x265 only, starts paused. No SSO (Tdarr has no OIDC) |
+| Tdarr | `tdarr.<domain>` | `ghcr.io/haveagitgat/tdarr` + `tdarr_node` | `tdarr-config` PVC (`nfs-client`, server only) + `media-nfs` (read-write, server and node); the node is pinned to **llm-1**, CPU x265 only, and its queue runs on boot
+(`startPaused: false` — set it back to `true` before changing a policy, see
+`design/decisions/tdarr.md`). No SSO (Tdarr has no OIDC) |
 | RomM | `romm.<domain>` | `rommapp/romm` | `romm-config` PVC (`nfs-client`) + `media-nfs` subPath `Games` (ROM library) + `emptyDir` at `/redis-data` — CNPG Postgres for the app DB |
 | Tautulli | `tautulli.<domain>` | `lscr.io/linuxserver/tautulli` | `tautulli-config` PVC (`nfs-client`, internal SQLite) — Plex monitoring and stats. linuxserver, not the official `ghcr.io/tautulli/tautulli`: that one fails the CI image scan on Criticals. No SSO (Tautulli has no OIDC): its own login, set in the UI on first visit. Plex URL in its settings: `http://plex.media.svc.cluster.local:32400` |
 | CrossWatch | `crosswatch.<domain>` | `ghcr.io/cenodude/crosswatch` | `crosswatch-config` PVC (`nfs-client`) — Plex↔Jellyfin watch-history sync; see `design/decisions/watch-sync.md` |

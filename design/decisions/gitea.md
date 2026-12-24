@@ -145,6 +145,11 @@ PRs are reviewed on request. Its trigger is an Orca automation outside this repo
   Its token never goes in the repo.
 - **Never merge on GitHub or let anything open PRs there** — the next mirror sync
   force-pushes Gitea `main` over it.
+- **Never give a workload or agent a GitHub token for this repo** — the GitHub copy is
+  public and the domain is private, so one pushed commit containing it is public at
+  once. Anything that can write to Gitea `main` has the same reach. Re-adding a GitHub
+  identity needs a machine account, a `main` ruleset and a domain tripwire together, not
+  a PAT alone.
 - **The push mirror PAT needs `Workflows: read and write`, not just Contents** — GitHub
   rejects any push touching `.github/workflows/` from a token without it, and the mirror
   stops at that merge.
