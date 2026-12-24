@@ -8,9 +8,6 @@ spec:
   keycloakCRName: keycloak
   realm: homelab
   client:
-    # No `clientId` field exists on this CRD — see Task 5. The client id is
-    # taken from metadata.name, verified against the live cluster in Task 5
-    # step 6 before this fan-out was written.
     displayName: Grafana
     enabled: true
     loginFlows: [STANDARD]
@@ -18,9 +15,6 @@ spec:
       - https://grafana.${CLUSTER_DOMAIN}/login/generic_oauth
     webOrigins:
       - https://grafana.${CLUSTER_DOMAIN}
-    # Grafana is the only one of the nine that maps an OIDC claim onto its own
-    # permission model via role_attribute_path, so it is the only client that
-    # gets roles here.
     roles:
       - admin
       - editor

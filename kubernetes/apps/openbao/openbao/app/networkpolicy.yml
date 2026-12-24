@@ -1,8 +1,4 @@
 ---
-# Who may talk to the OpenBao pods; selecting them denies every other ingress. 8300 is plain
-# HTTP, so only the shared Gateway's Envoy (Cilium's `ingress` identity) may use it. Egress
-# is not restricted. `kubectl exec` and `port-forward` enter through the pod's own network
-# namespace, so break-glass needs no rule.
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
@@ -20,7 +16,6 @@ spec:
         - ports:
             - port: "8300"
               protocol: TCP
-    # The other replicas: joining (8200), Raft and request forwarding (8201).
     - fromEndpoints:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: openbao
@@ -32,7 +27,6 @@ spec:
               protocol: TCP
             - port: "8201"
               protocol: TCP
-    # External Secrets Operator and the snapshot job.
     - fromEndpoints:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: external-secrets
@@ -44,7 +38,6 @@ spec:
         - ports:
             - port: "8200"
               protocol: TCP
-    # kubelet readiness probes.
     - fromEntities:
         - host
       toPorts:

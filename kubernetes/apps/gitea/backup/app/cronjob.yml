@@ -5,13 +5,8 @@ metadata:
   name: gitea-backup
   namespace: gitea
   annotations:
-    # deliberate: the TTL and the history limits are complementary here, not
-    # conflicting. Whichever fires first removes the Job, and three runs of a
-    # daily job cannot accumulate inside 24h -- so the TTL always wins and the
-    # limits remain a cap. Without it a failed Job lingers until three MORE
-    # failures evict it, re-firing KubeJobFailed indefinitely.
+    # deliberate: the TTL clears a failed Job so KubeJobFailed does not re-fire. See design/decisions/backups.md.
     ignore-check.kube-linter.io/job-ttl-seconds-after-finished: "deliberate - see comment"
-    # restic and rclone need a writable HOME for their cache
     ignore-check.kube-linter.io/no-read-only-root-fs: "restic/rclone cache"
 spec:
   schedule: "0 5 * * *"
@@ -22,12 +17,6 @@ spec:
     spec:
       activeDeadlineSeconds: 14400
       backoffLimit: 0
-      # Self-clean after 24h. failedJobsHistoryLimit alone retains a failed
-      # Job until three MORE failures evict it, so one rare failure leaves the
-      # object sitting there and KubeJobFailed re-fires ~twice a day forever
-      # (minecraft-backup did exactly this for 7 days, 2026-08-20 to 08-28).
-      # Nothing is lost: the script's own Gotify ✗ notification carries the
-      # log tail and persists in Gotify independently of this object.
       ttlSecondsAfterFinished: 86400
       template:
         spec:
@@ -40,12 +29,6 @@ spec:
                     matchLabels:
                       app.kubernetes.io/name: gitea
                   topologyKey: kubernetes.io/hostname
-          # Runs as Gitea's own uid/gid, not the usual 65534: /data/gitea is mode
-          # 0700 owned by 1000, so as 65534 the snapshot silently lacked the whole
-          # config tree (app.ini and the keys Gitea encrypts its secrets with) and
-          # restic exited 3. The unreadable set is a directory tree, not one
-          # derived path, so there is nothing to --exclude. The mount stays
-          # read-only. See design/decisions/backups.md.
           securityContext:
             runAsNonRoot: true
             runAsUser: 1000
@@ -87,8 +70,6 @@ spec:
                   value: gitea
                 - name: RCLONE_CONFIG
                   value: /rclone-config/rclone.conf
-                # uid 1000 has no passwd entry in the image; restic and rclone
-                # need a writable HOME for their cache.
                 - name: HOME
                   value: /tmp
               volumeMounts:

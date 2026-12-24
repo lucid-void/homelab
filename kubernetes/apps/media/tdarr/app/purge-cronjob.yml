@@ -5,9 +5,7 @@ metadata:
   name: tdarr-trash-purge
   namespace: media
   annotations:
-    # deliberate: same TTL + history pairing as
-    # minecraft-backup — the TTL clears a lone failed Job so KubeJobFailed
-    # doesn't re-fire forever.
+    # deliberate: the TTL clears a failed Job so KubeJobFailed does not re-fire. See design/decisions/backups.md.
     ignore-check.kube-linter.io/job-ttl-seconds-after-finished: "deliberate - see comment"
 spec:
   schedule: "23 4 * * *"

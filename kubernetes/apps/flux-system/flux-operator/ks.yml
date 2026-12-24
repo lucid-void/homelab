@@ -10,9 +10,6 @@ spec:
     labels:
       app.kubernetes.io/name: *app
   path: ./kubernetes/apps/flux-system/flux-operator/app
-  # prune: true so replaced values ConfigMaps and dropped RBAC are collected; the
-  # HelmRelease itself carries kustomize.toolkit.fluxcd.io/prune: disabled, so
-  # removing this Kustomization never uninstalls the operator.
   prune: true
   sourceRef:
     kind: GitRepository
@@ -31,12 +28,9 @@ spec:
   commonMetadata:
     labels:
       app.kubernetes.io/name: flux-instance
-  # The FluxInstance CRD ships with the operator chart.
   dependsOn:
     - name: flux-operator
   path: ./kubernetes/apps/flux-system/flux-operator/instance
-  # prune: true for anything added here later; the FluxInstance itself carries
-  # kustomize.toolkit.fluxcd.io/prune: disabled, because deleting it uninstalls Flux.
   prune: true
   sourceRef:
     kind: GitRepository

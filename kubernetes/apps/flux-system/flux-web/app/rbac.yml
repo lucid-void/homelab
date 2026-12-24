@@ -1,9 +1,4 @@
 ---
-# Keycloak client roles reach the Web UI as groups `keycloak:flux:<role>` (the
-# impersonation CEL in helmrelease.yml).
-#
-# `user` is bound to flux-web-viewer below, NOT to the chart's flux-web-user: that
-# one grants get on */*, Secrets included.
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata:
@@ -41,9 +36,6 @@ roleRef:
   name: flux-web-viewer
   apiGroup: rbac.authorization.k8s.io
 ---
-# flux-web-admin (chart): reads everything including Secrets, patches, suspends
-# and reconciles any Flux object (the FluxInstance too), restarts workloads,
-# deletes pods. Cluster admins only.
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding
 metadata:

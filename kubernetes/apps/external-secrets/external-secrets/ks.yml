@@ -16,7 +16,6 @@ spec:
   sourceRef:
     kind: GitRepository
     name: home-kubernetes
-  # The store and every ExternalSecret need the CRDs and the webhook from this release.
   wait: true
   interval: 30m
   timeout: 10m
@@ -38,8 +37,6 @@ spec:
   sourceRef:
     kind: GitRepository
     name: home-kubernetes
-  # Ready means ESO has logged in to OpenBao. Without the expression, a store that ESO has
-  # not looked at yet counts as healthy. See design/decisions/flux.md, "Rules".
   wait: true
   healthCheckExprs:
     - apiVersion: external-secrets.io/v1

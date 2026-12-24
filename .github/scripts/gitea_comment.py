@@ -43,8 +43,6 @@ def _request(method, url, token, payload=None):
 
 
 def _list_comments(api, repo, pr, token):
-    # One call: Gitea's issue-comments endpoint has no paging and returns every
-    # comment (a page loop never ended once a PR had one).
     return _request("GET", f"{api}/repos/{repo}/issues/{pr}/comments", token) or []
 
 

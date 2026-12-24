@@ -5,17 +5,10 @@ metadata:
   name: minecraft-backup
   namespace: media
   annotations:
-    # deliberate: the TTL and the history limits are complementary here, not
-    # conflicting. Whichever fires first removes the Job, and three runs of a
-    # daily job cannot accumulate inside 24h -- so the TTL always wins and the
-    # limits remain a cap. Without it a failed Job lingers until three MORE
-    # failures evict it, re-firing KubeJobFailed indefinitely.
+    # deliberate: the TTL clears a failed Job so KubeJobFailed does not re-fire. See design/decisions/backups.md.
     ignore-check.kube-linter.io/job-ttl-seconds-after-finished: "deliberate - see comment"
-    # restic and rclone need a writable HOME for their cache
     ignore-check.kube-linter.io/no-read-only-root-fs: "restic/rclone cache"
 spec:
-  # 07:00 — after the existing fleet (homebox 02:00 … gitea 05:00) so the Filen
-  # uploads don't overlap.
   schedule: "0 7 * * *"
   concurrencyPolicy: Forbid
   successfulJobsHistoryLimit: 3
@@ -24,18 +17,10 @@ spec:
     spec:
       activeDeadlineSeconds: 14400
       backoffLimit: 0
-      # Self-clean after 24h. failedJobsHistoryLimit alone retains a failed
-      # Job until three MORE failures evict it, so one rare failure leaves the
-      # object sitting there and KubeJobFailed re-fires ~twice a day forever
-      # (minecraft-backup did exactly this for 7 days, 2026-08-20 to 08-28).
-      # Nothing is lost: the script's own Gotify ✗ notification carries the
-      # log tail and persists in Gotify independently of this object.
       ttlSecondsAfterFinished: 86400
       template:
         spec:
           restartPolicy: Never
-          # No podAffinity needed: mc-backups is RWX, unlike homebox whose job
-          # has to land on the app's node to share an RWO volume.
           securityContext:
             runAsNonRoot: true
             runAsUser: 65534
@@ -53,10 +38,6 @@ spec:
               configMap:
                 name: minecraft-backup-script
                 defaultMode: 0755
-            # restic needs a writable cache dir. With no HOME set it falls back
-            # to /.cache, which uid 65534 cannot create; restic in backup-tools
-            # v1.2.0 then fails outright (v1.1.0 only warned). Scratch space
-            # only: every run starts cold, which costs time but loses nothing.
             - name: restic-cache
               emptyDir:
                 sizeLimit: 2Gi
@@ -73,8 +54,6 @@ spec:
               env:
                 - name: RESTIC_CACHE_DIR
                   value: /cache
-                # rclone also keeps its cache under HOME; point it at the same
-                # writable emptyDir.
                 - name: HOME
                   value: /cache
                 - name: RCLONE_CONFIG

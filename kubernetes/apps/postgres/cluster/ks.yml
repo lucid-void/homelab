@@ -19,9 +19,5 @@ spec:
     name: home-kubernetes
   wait: true
   interval: 30m
-  # A rolling update or a major upgrade re-clones the replica (pg_basebackup over
-  # NFS), and `wait: true` holds this Kustomization unready until the Cluster is
-  # healthy again. 10m timed out during the PG19 re-clone, and ~30 dependants then
-  # waited out the whole 30m interval. retryInterval re-checks soon after a failure.
   retryInterval: 2m
   timeout: 30m

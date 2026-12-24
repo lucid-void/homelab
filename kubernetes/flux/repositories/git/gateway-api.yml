@@ -1,5 +1,4 @@
 ---
-# https://gateway-api.sigs.k8s.io/
 apiVersion: source.toolkit.fluxcd.io/v1
 kind: GitRepository
 metadata:

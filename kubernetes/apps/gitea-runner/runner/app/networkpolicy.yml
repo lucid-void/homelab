@@ -1,12 +1,4 @@
 ---
-# The runner's whole reachable world. A PR's checks run that PR's own workflow
-# files, so treat everything this pod can reach as reachable by any PR author.
-# No ingress. Egress: DNS; Gitea's HTTP port (runner API, and
-# git: jobs get the instance URL the runner registered with, the in-cluster
-# Service, so the Gateway is not needed); and the public internet for tool downloads, GitHub and the image registries grype
-# pulls from (too many to list by name). Private ranges are excluded, so no LAN
-# (Synology, Proxmox, nodes, the Gateway and other LoadBalancer IPs), no kube-apiserver, no other
-# Service. See design/decisions/gitea-actions.md.
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:

@@ -1,6 +1,4 @@
 ---
-# Query history only. Separate from the shared cluster because the Pi has to reach
-# it over the LAN, and that must not mean exposing the database behind SSO.
 apiVersion: postgresql.cnpg.io/v1
 kind: Cluster
 metadata:
@@ -12,8 +10,6 @@ spec:
     apiGroup: postgresql.cnpg.io
     kind: ClusterImageCatalog
     name: postgres-cnpg-immich
-    # Same catalog and major as the shared cluster. Moving this is CNPG's offline
-    # pg_upgrade (design/runbook/operations.md), not a rolling update.
     major: 19
   bootstrap:
     initdb:
@@ -21,7 +17,6 @@ spec:
       owner: blocky
       secret:
         name: blocky-logs-app
-      # Creates Grafana's read-only role. Runs once, at first bootstrap only.
       postInitApplicationSQLRefs:
         secretRefs:
           - name: blocky-logs-init-sql
@@ -39,11 +34,6 @@ spec:
                 lbipam.cilium.io/ips: "172.16.20.54"
             spec:
               type: LoadBalancer
-              # Local: only the node running the primary announces .54, so the
-              # Pi's connection never hops to another node unencrypted. Postgres
-              # now sees the Pi's own IP; pg_hba is CNPG's default (password
-              # auth from any address), so nothing matched on node IPs. Issue
-              # #207, see design/decisions/cilium-gateway.md.
               externalTrafficPolicy: Local
   resources:
     requests:

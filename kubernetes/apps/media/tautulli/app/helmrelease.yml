@@ -25,13 +25,9 @@ spec:
     controllers:
       app:
         replicas: 1
-        # SQLite on an RWO claim: never two pods at once.
         strategy: Recreate
         containers:
           app:
-            # linuxserver, like the rest of the media stack: the official
-            # ghcr.io/tautulli/tautulli image fails the CI image scan (18 Critical
-            # in grype, 22 in osv-scanner); grype finds none in this one. FULL -lsNNN tag.
             image:
               repository: lscr.io/linuxserver/tautulli
               tag: "v2.19.2-ls257"
@@ -44,7 +40,6 @@ spec:
                 enabled: true
                 custom: true
                 spec:
-                  # /status answers without a login.
                   httpGet:
                     path: /status
                     port: 8181

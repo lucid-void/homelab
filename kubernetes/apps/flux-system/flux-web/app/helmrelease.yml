@@ -1,16 +1,10 @@
 ---
-# A second release of the flux-operator chart in `web.serverOnly` mode: a
-# standalone Deployment that serves only the Web UI. It installs no CRDs and no
-# operator RBAC; its own ServiceAccount gets read access plus `impersonate`, and
-# every user action runs as the impersonated Keycloak user.
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:
   name: flux-web
 spec:
   interval: 30m
-  # Same cosign-verified chart artifact as the operator release, so the UI and
-  # the operator are always on the same version.
   chartRef:
     kind: OCIRepository
     name: flux-operator
@@ -23,8 +17,6 @@ spec:
     remediation:
       retries: 3
   valuesFrom:
-    # keycloak/flux-client-secret, mirrored here by Reflector. If it is missing,
-    # only this release fails.
     - kind: Secret
       name: flux-client-secret
       valuesKey: secret
@@ -32,8 +24,6 @@ spec:
   values:
     fullnameOverride: flux-web
     installCRDs: false
-    # The chart's 64Mi request is a third of the 30-day median (193 MiB to 2026-12-23).
-    # The other resources stay at the chart defaults.
     resources:
       requests:
         memory: 320Mi
@@ -42,12 +32,8 @@ spec:
     web:
       enabled: true
       serverOnly: true
-      # The chart's policy admits only 9080; nothing else in this cluster uses
-      # NetworkPolicies.
       networkPolicy:
         create: false
-      # Creates flux-web-user and flux-web-admin. Only flux-web-admin is bound
-      # (rbac.yml): flux-web-user reads every Secret.
       rbac:
         createRoles: true
       config:
@@ -57,10 +43,7 @@ spec:
           oauth2:
             provider: OIDC
             issuerURL: https://sso.${CLUSTER_DOMAIN}/realms/homelab
-            # The KeycloakOIDCClient's metadata.name.
             clientID: flux
-            # Keycloak's browser-flow gate already refuses anyone without a flux
-            # role; this is the second check, and it maps the role to RBAC.
             variables:
               - name: roles
                 expression: "has(claims.flux_roles) ? claims.flux_roles : []"
@@ -68,7 +51,5 @@ spec:
               - expression: "size(variables.roles) > 0"
                 message: "no flux role in Keycloak"
             impersonation:
-              # Prefixed and immutable: a Keycloak user can never impersonate a
-              # Kubernetes user or ServiceAccount by picking a username.
               username: "'keycloak:' + claims.sub"
               groups: "variables.roles.map(r, 'keycloak:flux:' + r)"

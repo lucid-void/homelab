@@ -85,8 +85,6 @@ spec:
               OIDC_SCOPES: "openid email profile"
               OIDC_USERNAME_CLAIM: "preferred_username"
               OIDC_REMOTE_USER_CLAIM: "preferred_username"
-              # Only the header the Gateway sends: each one listed here but absent
-              # from a request logs a warning. Host and port come from `Host`.
               OIDC_X_FORWARDED_HEADERS: "X-Forwarded-Proto"
             envFrom:
               - secretRef:
@@ -96,8 +94,6 @@ spec:
                 enabled: true
                 custom: true
                 spec:
-                  # Not `/`: that redirects to Keycloak, so every probe logged a
-                  # ProbeWarning. /api/ answers 200 without a login.
                   httpGet:
                     path: /api/
                     port: 80
@@ -107,7 +103,6 @@ spec:
                   failureThreshold: 5
               readiness: *probes
             resources:
-              # 30d p90 188 MiB, peak 500 MiB, OOM-killed at the old 512Mi limit.
               requests:
                 memory: 192Mi
                 cpu: 25m

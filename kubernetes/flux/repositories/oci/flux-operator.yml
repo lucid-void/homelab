@@ -1,9 +1,4 @@
 ---
-# The flux-operator Helm chart, verified before helm-controller sees it. Keyless
-# cosign signature from the charts repo's release workflow on a tag (checked with
-# `cosign verify` against 0.64.1). Only the chart is verified: the chart pins the
-# operator image by tag only. Keep `tag` in step with kubernetes/bootstrap/helmfile.yml
-# (Renovate groups them as flux-operator).
 apiVersion: source.toolkit.fluxcd.io/v1
 kind: OCIRepository
 metadata:

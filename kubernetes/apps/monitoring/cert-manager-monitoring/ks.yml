@@ -9,10 +9,6 @@ spec:
   commonMetadata:
     labels:
       app.kubernetes.io/name: *app
-  # Needs the VictoriaMetrics operator CRDs (VMServiceScrape / VMRule) from
-  # vm-stack. cert-manager itself is deliberately NOT a dependency: the scrape
-  # finds nothing until its Service carries the label, and the rules must not
-  # be blocked by the thing they watch.
   dependsOn:
     - name: vm-stack
   path: ./kubernetes/apps/monitoring/cert-manager-monitoring/app

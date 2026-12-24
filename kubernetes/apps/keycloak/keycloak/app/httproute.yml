@@ -15,6 +15,5 @@ spec:
     - sso.${CLUSTER_DOMAIN}
   rules:
     - backendRefs:
-        # The operator names the Service after the Keycloak CR, suffixed -service.
         - name: keycloak-service
           port: 8080

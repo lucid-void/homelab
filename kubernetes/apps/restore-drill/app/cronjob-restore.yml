@@ -1,16 +1,10 @@
 ---
-# Stage 1 of the weekly restore drill: pull from Filen onto the scratch PVC.
-# The only drill pod with internet access (label drill/role: restore, see
-# networkpolicy.yml), and it runs no restored app. Saturday 10:00 UTC is outside
-# the nightly backup window, whose jobs run `restic unlock --remove-all`.
 apiVersion: batch/v1
 kind: CronJob
 metadata:
   name: drill-restore
   namespace: restore-drill
   annotations:
-    # deliberate: the TTL and the history limits are complementary — see
-    # design/decisions/backups.md.
     ignore-check.kube-linter.io/job-ttl-seconds-after-finished: "deliberate - see design/decisions/backups.md"
 spec:
   schedule: "0 10 * * 6"
@@ -21,7 +15,6 @@ spec:
     spec:
       activeDeadlineSeconds: 7200
       backoffLimit: 0
-      # a week: a failed Saturday run stays readable until the next one
       ttlSecondsAfterFinished: 604800
       template:
         metadata:
@@ -31,8 +24,6 @@ spec:
           serviceAccountName: restore-drill
           automountServiceAccountToken: false
           restartPolicy: Never
-          # 1000:1000 is the uid Gitea and Keycloak run as in the boot jobs, so
-          # the restored files belong to the uid that will read them.
           securityContext:
             runAsNonRoot: true
             runAsUser: 1000
@@ -73,7 +64,6 @@ spec:
               env:
                 - name: RCLONE_CONFIG
                   value: /rclone-config/rclone.conf
-                # uid 1000 has no passwd entry; restic and rclone cache under HOME
                 - name: HOME
                   value: /tmp
                 - name: GOTIFY_TOKEN

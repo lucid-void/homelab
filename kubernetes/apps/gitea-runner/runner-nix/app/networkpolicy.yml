@@ -1,12 +1,4 @@
 ---
-# The Nix runner's whole reachable world: the same box as the PR-check runner
-# (../../runner/app/networkpolicy.yml), since its jobs run any command a
-# nixos-dotfiles workflow holds. No ingress. Egress: DNS; Gitea's HTTP port
-# (runner API and git checkout over the in-cluster Service); and the public
-# internet for flake inputs (GitHub tarballs) and cache.nixos.org. Private
-# ranges are excluded: no LAN, no kube-apiserver, no other Service. Without
-# this policy the pod would be unrestricted (there is no default deny).
-# See design/decisions/gitea-actions.md.
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:

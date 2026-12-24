@@ -15,8 +15,6 @@ spec:
         kind: HelmRepository
         name: openbao
         namespace: flux-system
-  # Retry in place. The repo's usual `remediation` uninstalls a failed first install,
-  # which here only hides a half-initialized store behind a fresh-looking one.
   install:
     strategy:
       name: RetryOnFailure
@@ -25,9 +23,6 @@ spec:
     strategy:
       name: RetryOnFailure
       retryInterval: 5m
-  # The chart always starts OpenBao through /bin/sh, and the distroless image has none.
-  # It is distroless because the Alpine and UBI images carry Critical CVEs, which fail the
-  # image-scan gate. What the chart's shell did is covered by its BAO_* variables.
   postRenderers:
     - kustomize:
         patches:
@@ -59,19 +54,14 @@ spec:
         registry: docker.io
         repository: openbao/openbao-distroless
         tag: "2.7.4"
-      # One at a time, each waiting for the last to be unsealed. The chart's OnDelete
-      # would need someone to delete pods by hand after every upgrade.
       updateStrategyType: RollingUpdate
-      # A config change rolls the pods.
       configAnnotation: true
-      # 30 days to 2026-12-23: median 39, peak 212 MiB.
       resources:
         requests:
           cpu: 50m
           memory: 96Mi
         limits:
           memory: 384Mi
-      # 200 only once unsealed; standbys count as ready.
       readinessProbe:
         path: /v1/sys/health?standbyok=true
         port: 8200
@@ -113,7 +103,6 @@ spec:
             name: openbao-bootstrap
         - name: bootstrap
           emptyDir: {}
-        # A snapshot restore unpacks here; with a read-only root it fails without it.
         - name: tmp
           emptyDir: {}
       volumeMounts:
@@ -135,8 +124,6 @@ spec:
         - name: tmp
           mountPath: /tmp
       extraInitContainers:
-        # Needs a shell and nslookup, nothing else. rclone's image is small and passes the
-        # image-scan gate.
         - name: bootstrap-select
           image: docker.io/rclone/rclone:1.76.1
           command: ["/bin/sh", "/bootstrap/select.sh"]
@@ -173,7 +160,6 @@ spec:
         size: 2Gi
         storageClass: openebs-hostpath
       service:
-        # The Gateway's listener, see the config below.
         extraPorts:
           - name: http-gateway
             port: 8300
@@ -181,8 +167,6 @@ spec:
       ha:
         enabled: true
         replicas: 3
-        # BAO_K8S_POD_NAME is the pod-name variable the chart defines before this one.
-        # The certificate covers this name; the chart's default is the pod IP.
         apiAddr: "https://$(BAO_K8S_POD_NAME).openbao-internal:8200"
         raft:
           enabled: true

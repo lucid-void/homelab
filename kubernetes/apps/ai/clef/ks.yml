@@ -16,8 +16,6 @@ spec:
   sourceRef:
     kind: GitRepository
     name: home-kubernetes
-  # wait: false: the first start installs about 3 GB of Python packages and
-  # downloads 19 GB of weights, and the pod stays unready until then.
   wait: false
   interval: 30m
   timeout: 15m

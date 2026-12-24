@@ -1,6 +1,4 @@
 #!/usr/bin/env bash
-# Tests for scripts/restore.sh with restic, getent and curl stubbed on PATH.
-# Run: bash kubernetes/apps/restore-drill/tests/test_restore.sh
 set -uo pipefail
 
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -8,8 +6,6 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 source "$HERE/harness.sh"
 SCRIPT="$SCRIPTS/restore.sh"
 
-# Builds stubs in $T/bin and a scratch dir in $T/scratch. Stub behaviour is
-# steered by STUB_* variables exported by the individual test.
 setup() {
   mkdir -p "$T/bin" "$T/scratch" "$T/secrets"/{gitea,postgres,immich}
   for app in gitea postgres immich; do
@@ -83,7 +79,6 @@ test_readonly() {
       lacks " $line " " $banned "
     done
   done < "$STUB_LOG"
-  # and the three kinds of call that must be there, are
   contains "$(cat "$STUB_LOG")" " restore "
   contains "$(cat "$STUB_LOG")" " check "
   contains "$(cat "$STUB_LOG")" "--read-data-subset="
@@ -137,7 +132,6 @@ test_restic_failure_writes_no_marker() {
 
 test_empty_immich_sample_fails() {
   setup
-  # an ls that yields no originals at all
   sed -i 's#/library/upload/#/library/thumbs/#' "$T/bin/restic"
   no run_script
   no test -e "$T/scratch/READY"

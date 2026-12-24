@@ -1,8 +1,4 @@
 ---
-# Velocity 3.5.1 config. itzg/mc-proxy syncs everything in /config into /server
-# on every boot, so this ConfigMap is the source of truth and a hand-edit inside
-# the container is reverted next restart — deliberately unlike the old
-# server.properties situation, which drifted on the PVC and crash-looped a server.
 apiVersion: v1
 kind: ConfigMap
 metadata:

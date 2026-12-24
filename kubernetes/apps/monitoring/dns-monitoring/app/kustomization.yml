@@ -8,7 +8,6 @@ generatorOptions:
   disableNameSuffixHash: true
   labels:
     grafana_dashboard: "1"
-# Not named .json: CI's kubeconform parses every .json under kubernetes/.
 configMapGenerator:
   - name: grafana-dashboard-blocky
     files:

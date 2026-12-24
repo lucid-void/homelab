@@ -1,11 +1,4 @@
 ---
-# One Nix runner for lucid-void/nixos-dotfiles: Nix *evaluation* only
-# (`nix flake check --no-build`, `nix eval`). The image sets max-jobs = 0 and
-# turns import-from-derivation off, so nothing builds. Same pod box as the
-# PR-check runners in ../../runner. A StatefulSet for the stable pod name and
-# its own registration (`/data/.runner`) on a PVC, so a restart reuses it.
-# /nix is an emptyDir seeded from the image, so the root stays read-only and a
-# restart wipes whatever jobs fetched. See design/decisions/gitea-actions.md.
 apiVersion: apps/v1
 kind: StatefulSet
 metadata:
@@ -34,9 +27,6 @@ spec:
         seccompProfile:
           type: RuntimeDefault
       initContainers:
-        # Copies the image's Nix store and database into the /nix emptyDir,
-        # once per pod. Copies the two subdirectories, not /nix itself: the
-        # emptyDir root is not ours to chmod.
         - name: seed-nix
           image: ghcr.io/lucid-void/gitea-runner-nix:v1.0.0
           command: ["/bin/bash", "-c"]
@@ -56,8 +46,6 @@ spec:
           resources:
             requests: { cpu: 10m, memory: 32Mi }
             limits: { memory: 128Mi }
-        # Registers once, when /data/.runner is missing. Only this container
-        # mounts the registration token, so job processes never see it.
         - name: register
           image: ghcr.io/lucid-void/gitea-runner-nix:v1.0.0
           command: ["/bin/bash", "-c"]
@@ -94,13 +82,9 @@ spec:
             - { name: nix, mountPath: /nix }
             - { name: work, mountPath: /work }
             - { name: tmp, mountPath: /tmp }
-            # Nix's eval and fetcher caches, and the runner's own Node for
-            # JavaScript actions.
             - { name: cache, mountPath: /home/runner/.cache }
             - { name: actions-cache, mountPath: /cache }
           resources:
-            # One job at a time. No usage history yet: 2Gi is the agreed
-            # ceiling; resize from cAdvisor history after a week of runs.
             requests: { cpu: 250m, memory: 512Mi }
             limits: { memory: 2Gi }
       volumes:
@@ -113,8 +97,6 @@ spec:
             items:
               - key: GITEA_RUNNER_REGISTRATION_TOKEN
                 path: registration-token
-        # The seeded store (~130 MB) plus fetched flake inputs; a nixpkgs
-        # source is ~200 MB per revision.
         - name: nix
           emptyDir: { sizeLimit: 10Gi }
         - name: work
@@ -125,7 +107,6 @@ spec:
           emptyDir: { sizeLimit: 2Gi }
         - name: actions-cache
           emptyDir: { sizeLimit: 2Gi }
-  # Registration only; not backed up (recovery is re-registering).
   volumeClaimTemplates:
     - metadata:
         name: data

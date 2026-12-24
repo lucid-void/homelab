@@ -1,29 +1,5 @@
 name: Image Security Scan
 
-# Runs on Gitea Actions (the in-cluster gitea-runner, host mode, non-root):
-# see design/decisions/gitea-actions.md. Runs on every PR — no paths filter,
-# because a required check that never reports blocks the merge; a PR with no
-# image change yields an empty matrix and the verdict passes.
-#
-# Triggered by any PR that changes a container image reference under kubernetes/.
-# Renovate PRs hit this automatically; manual image bumps do too.
-#
-# Gate logic:
-#   - Every sign of an image in a changed manifest must belong to an image that is
-#     scanned, or be allowed in .github/scripts/image-detect.toml.
-#   - When a baseline exists (tag bump): fail on any Critical, High or unknown-severity
-#     finding the running image does not already have. Compared per finding, never as
-#     totals. A baseline that cannot be scanned counts as empty, so all findings are new.
-#   - When no baseline exists (brand-new image): fall back to an absolute threshold
-#     (any Critical fails).
-#
-# Image detection and CVE analysis live in .github/scripts/ rather than inline in
-# this file -- the osv-scanner severity banding in particular is far too fiddly to
-# express as jq inside a YAML block scalar, and keeping it in Python makes it
-# testable outside CI.
-#
-# Required status check name for branch protection: "Image Scans Passed"
-
 on:
   pull_request:
     types: [opened, synchronize, reopened]
@@ -35,12 +11,9 @@ concurrency:
 env:
   GRYPE_VERSION: "0.124.0"
   OSV_SCANNER_VERSION: "2.8.0"
-  # osv-scanner can only pull images through a Docker daemon, which the runner
-  # does not have; crane pulls each image to a tarball it reads with --archive.
   CRANE_VERSION: "0.22.1"
 
 jobs:
-  # ── Job 1: pair old/new images from the diff ───────────────────────────────
   detect-images:
     name: Detect changed images
     runs-on: ubuntu-latest
@@ -73,16 +46,12 @@ jobs:
           echo "Detected $COUNT image change(s):"
           echo "$MATRIX" | python3 -m json.tool
 
-      # Independent of the extraction above: an image it missed fails here instead
-      # of passing unscanned.
       - name: Fail on images the detection missed
         run: python3 .github/scripts/image_evidence.py --base "origin/${{ github.base_ref }}" --head HEAD
 
-      # The gate's own tests, including that its steps really exit non-zero.
       - name: Test the gate scripts
         run: python3 -m unittest discover -s .github/scripts
 
-  # ── Job 2: scan each image pair (matrix, parallel) ─────────────────────────
   scan:
     name: Scan ${{ matrix.new }}
     needs: detect-images
@@ -95,17 +64,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      # Downloads are cached by actions/cache, but any PR's job can write that
-      # cache, so ci_tools.py re-verifies every cached file against the upstream
-      # checksum file (fetched fresh) and re-downloads on mismatch.
       - uses: actions/cache@v4
         with:
           path: .ci-dl
           key: ci-dl-image-scan-${{ env.GRYPE_VERSION }}-${{ env.OSV_SCANNER_VERSION }}-${{ env.CRANE_VERSION }}
 
-      # The runner is non-root with a read-only root filesystem, and runs two
-      # jobs at once: tools and the scanners' temp files live on this job's own
-      # temp space, so parallel jobs never share them.
       - name: Install grype, osv-scanner and crane
         run: |
           bin="$RUNNER_TEMP/bin"; mkdir -p "$bin" "$RUNNER_TEMP/tmp"
@@ -122,10 +85,6 @@ jobs:
           grype version
           osv-scanner --version
 
-      # The shared DB (/grype-db, read-only, refreshed daily by the
-      # grype-db-refresh CronJob) saves downloading and unpacking ~3.5 GB per
-      # leg. Fall back to a private download when it is missing, invalid or
-      # older than 4 days (grype itself refuses a DB past 5).
       - name: Choose the grype DB
         run: |
           export PATH="$RUNNER_TEMP/bin:$PATH"
@@ -140,9 +99,7 @@ jobs:
             echo "GRYPE_DB_CACHE_DIR=$RUNNER_TEMP/grype-db" >> "$GITHUB_ENV"
           fi
 
-      # Image references come from PR-controlled YAML, so they are passed through
-      # the environment rather than interpolated into the shell by the expression
-      # engine.
+      # Keep these in env: they come from the PR, and expanding them inside run is shell injection.
       - name: Prepare output directory
         env:
           MATRIX_NEW: ${{ matrix.new }}
@@ -156,18 +113,6 @@ jobs:
           echo "MANIFEST=$MATRIX_FILE"     >> "$GITHUB_ENV"
           mkdir -p "scan-${SAFE}"
 
-      # ── New image (must succeed — a failure here is a real error) ──────────
-
-      # osv-scanner reports as gh-annotations, not JSON: the JSON reporter
-      # embeds every full advisory and needed more than 6 GiB on tdarr_node
-      # 3.12.00 (it OOM-killed the runner pod); gh-annotations carries the same
-      # rows and CVSS for ~0.5 GiB. It writes them to stderr, so stderr goes to
-      # the file -- and stays out of the log, where the runner would turn each
-      # line into an annotation. scan-report.py osv-check fails the step on an
-      # exit code other than 0 (clean) or 1 (vulnerabilities found), or on
-      # output it cannot parse.
-      # --config holds the approved exceptions, one exact advisory ID each. A
-      # missing or invalid file makes osv-scanner exit 127, so the step fails.
       - name: Scan new image
         run: |
           # grype exits non-zero only on error; no --fail-on, the gate is ours.
@@ -180,10 +125,6 @@ jobs:
           rm -f "$RUNNER_TEMP/new.tar"
           python3 .github/scripts/scan-report.py osv-check --file "scan-${SAFE}/osv.gha" --exit-code "$rc" \
             || { grep -v '^::' "scan-${SAFE}/osv.gha" | tail -n 20; echo "osv-scanner failed on $NEW_IMAGE"; exit 1; }
-
-      # ── Old image ──────────────────────────────────────────────────────────
-      # A failed scan leaves no result file. The analysis then treats every finding
-      # as new, since nothing shows the running image has it.
 
       - name: Scan baseline image
         if: matrix.old != ''
@@ -204,8 +145,6 @@ jobs:
             echo "::warning::osv-scanner could not scan baseline $OLD_IMAGE — all its findings count as new"
             rm -f "scan-${SAFE}/osv-old.gha"
           fi
-
-      # ── Analysis, artifact, gate ──────────────────────────────────────────
 
       - name: Analyze delta
         id: analyze
@@ -237,7 +176,6 @@ jobs:
           path: scan-${{ env.SAFE }}/
           retention-days: 30
 
-  # ── Job 3: PR comment + gate ───────────────────────────────────────────────
   image-scans-passed:
     name: Image Scans Passed
     needs: [detect-images, scan]
@@ -259,8 +197,6 @@ jobs:
         env:
           GITEA_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
-          # Lists every image that should have a result, so a scan job that died
-          # without uploading one is reported as failed, not as "no changes".
           MATRIX: ${{ needs.detect-images.outputs.matrix }}
         run: |
           python3 .github/scripts/scan-report.py comment --artifacts artifacts \

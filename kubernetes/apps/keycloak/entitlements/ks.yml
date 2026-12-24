@@ -13,8 +13,6 @@ spec:
     - name: keycloak-clients
   path: ./kubernetes/apps/keycloak/entitlements/app
   prune: true
-  # Job spec is immutable, and editing the script or config changes it through the
-  # generated ConfigMap's hash. See design/decisions/flux.md.
   force: true
   sourceRef:
     kind: GitRepository

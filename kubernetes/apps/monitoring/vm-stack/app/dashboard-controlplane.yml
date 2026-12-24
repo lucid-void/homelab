@@ -1,8 +1,4 @@
 ---
-# Control-plane stability / flap-diagnosis dashboard.
-# Auto-loaded by the Grafana sidecar (label grafana_dashboard: "1").
-# Focused on the kube-controller-manager / kube-scheduler leader-election
-# flapping investigation — see design/monitoring-stabilization.md.
 apiVersion: v1
 kind: ConfigMap
 metadata:

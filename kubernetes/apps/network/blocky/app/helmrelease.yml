@@ -25,9 +25,7 @@ spec:
     controllers:
       app:
         replicas: 2
-        # A config that fails to start leaves the old pods answering. Don't add
-        # `unavailable: 0`: the chart drops a zero, and the 25% default already
-        # rounds down to no unavailable pods at 2 replicas.
+        # Do not add `unavailable: 0`: the chart silently drops a zero.
         strategy: RollingUpdate
         rollingUpdate:
           surge: 1
@@ -51,9 +49,6 @@ spec:
                 matchLabels:
                   app.kubernetes.io/name: blocky
         initContainers:
-          # Blocky only connects its query log at startup, so after a full cluster
-          # boot it has to wait for the database or it logs nothing until restarted.
-          # Capped, because the Pi answers meanwhile and DNS must not depend on this.
           wait-for-logs-db:
             image:
               repository: docker.io/library/busybox
@@ -80,8 +75,6 @@ spec:
                 containerPort: 4000
                 protocol: TCP
             image:
-              # blocky-sync on the Pi reads this tag, so one Renovate bump moves
-              # both resolvers. Keep repository and tag on adjacent lines.
               repository: ghcr.io/0xerr0r/blocky
               tag: "v0.39.0"
             securityContext:
@@ -103,8 +96,6 @@ spec:
                   failureThreshold: 3
               readiness: *probes
             resources:
-              # Measured at 62 MiB with the current 225k-domain list; the limit
-              # leaves room for the second copy held during a list refresh.
               requests:
                 cpu: 20m
                 memory: 128Mi
@@ -115,16 +106,10 @@ spec:
       app:
         controller: app
         type: LoadBalancer
-        # Local keeps the real client IP, which the per-device dashboards need.
-        # Safe with L2 announcements on Cilium 1.20: a node with no live local pod
-        # stops announcing (pkg/l2announcer), despite what Cilium's docs still say.
         externalTrafficPolicy: Local
         labels:
           lbpool: pool-b
         annotations:
-          # DHCP hands this address to every client, so it can never move. Own
-          # address only: see kube-system/cilium/config/cilium-l2.yml. Port 4000
-          # stays off this Service because Blocky's HTTP API has no auth.
           lbipam.cilium.io/ips: "172.16.20.53"
         ports:
           dns-udp:

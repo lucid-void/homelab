@@ -7,16 +7,10 @@ metadata:
   annotations:
     # DEBT: psql writes temp files; not hardened yet
     ignore-check.kube-linter.io/no-read-only-root-fs: "not hardened yet - see comment"
-    # DEBT: psql does not need root; the CNPG image already runs as uid 26. Left
-    # unset rather than changed, because editing a Job spec trips Job
-    # immutability and needs a manual delete
+    # DEBT: psql does not need root; left unset because editing a Job spec trips Job immutability
     ignore-check.kube-linter.io/run-as-non-root: "not hardened yet - see comment"
 spec:
-  # Give Flux time to observe completion before TTL deletes the Job.
-  # Idempotent (IF [NOT] EXISTS / ALTER ... UPDATE), so re-runs on reconcile are safe.
   ttlSecondsAfterFinished: 300
-  # Long enough for a one-off REINDEX of clip_index + face_index after a VectorChord
-  # version change (see below); a run with nothing to update takes seconds.
   activeDeadlineSeconds: 1800
   backoffLimit: 10
   template:
@@ -24,35 +18,19 @@ spec:
       restartPolicy: OnFailure
       containers:
         - name: psql
-          # psql client only; keep its major equal to the cluster's.
           image: ghcr.io/cloudnative-pg/postgresql:19.0-standard-bookworm
           command:
             - psql
             - -v
             - ON_ERROR_STOP=1
-            # Legacy pgvecto.rs ("vectors") is fully replaced by VectorChord — drop it.
-            # Idempotent: a no-op on a fresh DB where it was never created.
             - -c
             - DROP EXTENSION IF EXISTS vectors CASCADE
             - -c
             - DROP SCHEMA IF EXISTS vectors CASCADE
             - -c
             - CREATE EXTENSION IF NOT EXISTS "vector"
-            # pg_upgrade and image bumps swap the .so files but leave each extension's
-            # SQL-level version where it was; ALTER ... UPDATE moves it to the image's
-            # default_version (no-op when already there). Immich's role is not superuser
-            # and vchord's control file requires one, so Immich cannot do this itself.
             - -c
             - ALTER EXTENSION "vector" UPDATE
-            # vchord: create it on a fresh DB; otherwise update it, and only when the
-            # version actually changed rebuild Immich's two vchordrq indexes, as Immich's
-            # docs require after a VectorChord upgrade. The version check keeps the
-            # REINDEX from rerunning every time Flux recreates this Job (TTL 300s).
-            # REINDEX takes an exclusive lock on the index: smart search and face
-            # matching block until it finishes.
-            # Dollar-quote with a tag ($do$), never bare $$: Kubernetes expands
-            # container command/args and turns $$ into $ (the escape for $(VAR)), so
-            # `DO $$` reaches psql as `DO $` and fails with a syntax error.
             - -c
             - |
               DO $do$

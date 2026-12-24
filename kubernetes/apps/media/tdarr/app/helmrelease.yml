@@ -65,8 +65,6 @@ spec:
         annotations:
           reloader.stakater.com/auto: "true"
         pod:
-          # llm-1 is tainted workload=llm. Same pin and toleration as
-          # kubernetes/apps/ai/clef/app/deployment.yml.
           nodeSelector:
             kubernetes.io/hostname: llm-1
           tolerations:
@@ -90,21 +88,13 @@ spec:
               inContainer: "true"
               ffmpegVersion: "7"
               nodeType: mapped
-              # Full run: resume by itself after a restart or a UPS shutdown.
-              # An encode in flight restarts from zero. Pause in the UI to stop.
               startPaused: "false"
-              # One CPU encode at a time. No GPU workers: x265 on CPU by design.
               transcodecpuWorkers: "1"
               transcodegpuWorkers: "0"
               healthcheckcpuWorkers: "1"
               healthcheckgpuWorkers: "0"
-              # tdarr-swap.sh needs ffprobe, which is not on PATH in this image;
-              # use the binaries Tdarr itself bundles.
               FFMPEG: /app/Tdarr_Node/assets/app/ffmpeg/linux_x64/ffmpeg
               FFPROBE: /app/Tdarr_Node/assets/app/ffmpeg/linux_x64/ffprobe
-            # Tdarr 3.x has auth on by default; the node needs the key created in
-            # the UI (Tools -> API Keys). Non-optional on purpose: app-template
-            # strips `optional: true`.
             envFrom:
               - secretRef:
                   name: tdarr-api
@@ -121,12 +111,9 @@ spec:
                 cpu: 500m
               limits:
                 memory: 4Gi
-                # Capped at 6 of llm-1's 8 vCPU so Clef keeps headroom.
                 cpu: "6"
 
     service:
-      # Single service key `app`, so the Service is named after the release
-      # (`tdarr`): the HTTPRoute backend and the node's serverIP both use it.
       app:
         controller: server
         ports:
@@ -148,7 +135,6 @@ spec:
               - path: /app/logs
                 subPath: logs
       media-server:
-        # Same mount as sonarr/radarr: read-write.
         existingClaim: media-nfs
         advancedMounts:
           server:

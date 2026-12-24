@@ -9,8 +9,6 @@ spec:
   commonMetadata:
     labels:
       app.kubernetes.io/name: *app
-  # Needs the VictoriaMetrics operator CRDs (VMRule) from vm-stack. The `ai`
-  # namespace is deliberately NOT a dependency: this only observes it.
   dependsOn:
     - name: vm-stack
   path: ./kubernetes/apps/monitoring/ai-monitoring/app

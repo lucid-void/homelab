@@ -8,7 +8,7 @@ resources:
   - ./service.yml
 configMapGenerator:
   - name: clef-scripts
-    namespace: ai   # must match the Deployment's namespace or the hashed name is not propagated
+    namespace: ai
     files:
       - server.py
       - setup.sh

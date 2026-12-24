@@ -1,5 +1,3 @@
-# Homelab — Task Runner
-
 set dotenv-load := false
 
 _default:
@@ -10,12 +8,9 @@ init:
     cd infra/packer && packer init config.pkr.hcl
     cd infra/terraform && sops exec-env secrets.sops.tfvars 'tofu init -upgrade'
 
-# ── Packer ────────────────────────────────────────────────────────────────────
-
 build-template:
     sops exec-file --input-type binary --filename tmp-file.hcl infra/packer/credentials.sops.pkr.hcl 'packer build --var-file={} infra/packer/Debian13/debian-base.pkr.hcl'
 
-# Build Talos base template in Proxmox
 # Update talos_version + talos_schematic_id variables in Talos/talos-base.pkr.hcl before running
 build-talos-template:
     sops exec-file --input-type binary --filename tmp-file.hcl infra/packer/credentials.sops.pkr.hcl 'packer build --var-file={} infra/packer/Talos/talos-base.pkr.hcl'
@@ -24,8 +19,6 @@ build-talos-template:
 validate-template:
     packer validate infra/packer/Debian13/debian-base.pkr.hcl
     packer validate infra/packer/Talos/talos-base.pkr.hcl
-
-# ── OpenTofu ──────────────────────────────────────────────────────────────────
 
 
 # Plan — outputs tfplan for review before apply
@@ -44,15 +37,11 @@ apply:
 destroy:
     cd infra/terraform && sops exec-env secrets.sops.tfvars 'tofu destroy'
 
-# ── Linting ───────────────────────────────────────────────────────────────────
-
 # Run all linters (packer validate on both templates, TFLint)
 lint: validate-template lint-tf
 
 lint-tf:
     cd infra/terraform && tflint
-
-# ── SOPS helpers ──────────────────────────────────────────────────────────────
 
 # Edit Packer secrets
 edit-packer-secrets:

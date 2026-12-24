@@ -1,7 +1,4 @@
 ---
-# Override NodeNetworkTransmitErrs to exclude WireGuard (wt0) and loopback
-# interfaces. Default rule has no device exclusions; Cilium WireGuard
-# encryption creates wt0 on each node with expected TX errors.
 apiVersion: operator.victoriametrics.com/v1beta1
 kind: VMRule
 metadata:
@@ -27,16 +24,6 @@ spec:
               {{ printf "%.0f" $value }} transmit errors in the last two minutes.
             runbook_url: https://runbooks.prometheus-operator.dev/runbooks/node/nodenetworktransmiterrs
 ---
-# Size-aware replacement for the upstream etcdDatabaseHighFragmentationRatio
-# (disabled via defaultRules.disabled in helmrelease.yml). The built-in rule
-# guards only on in-use bytes > 100 MiB, so at our scale (~220 MB DB file /
-# ~95 MB in use against etcd's default 2 GiB quota) it flaps on/off for a
-# cosmetic condition — compaction frees pages but doesn't return them to the
-# OS; only defrag shrinks the file. Fragmentation only matters as the allocated
-# file approaches the quota, so we re-guard on the *total* on-disk size
-# (> 1.5 GiB = 75% of the 2 GiB quota), leaving headroom to defrag before
-# etcd would go read-only. Remediation: `talosctl etcd defrag`, one node at a
-# time, followers first / leader last (keeps quorum 2/3).
 apiVersion: operator.victoriametrics.com/v1beta1
 kind: VMRule
 metadata:
@@ -67,16 +54,6 @@ spec:
               last) to reclaim space before the file approaches etcd's 2 GiB quota.
             runbook_url: https://etcd.io/docs/v3.5/op-guide/maintenance/#defragmentation
 ---
-# Node and backing-store disk alerts.
-#
-# Added 2026-08-29. Until then NOTHING in the cluster watched Talos node disk:
-# the only alert that happened to cover it was minecraft-monitoring's
-# MinecraftWorldVolumeAlmostFull, which read kubelet_volume_stats_* on an
-# openebs-hostpath PVC. Because hostpath volumes have no quota, that metric
-# reports the node filesystem -- so a full node surfaced as a Minecraft alert,
-# and only if it was one of the two nodes holding a world. Those rules now
-# measure real world size; node disk belongs here, once per node, named for what
-# it is.
 apiVersion: operator.victoriametrics.com/v1beta1
 kind: VMRule
 metadata:
@@ -87,13 +64,6 @@ spec:
     - name: node-disk
       rules:
         - alert: NodeFilesystemAlmostFull
-          # /var is Talos's EPHEMERAL partition: containerd images, etcd,
-          # kubelet state, logs and every openebs-hostpath PVC share it. It is
-          # the only partition on a Talos node that can actually fill.
-          #
-          # Threshold sits above the kubelet imageGC high-water mark (70, set in
-          # talconfig.yaml) so routine GC churn does not alert -- crossing 80%
-          # means GC ran and did not reclaim enough, which is the real signal.
           expr: >
             100 - 100 * node_filesystem_avail_bytes{job="node-exporter",fstype!~"tmpfs|ramfs|overlay|nfs.*|squashfs|iso9660"}
             / node_filesystem_size_bytes{job="node-exporter",fstype!~"tmpfs|ramfs|overlay|nfs.*|squashfs|iso9660"}
@@ -129,14 +99,6 @@ spec:
               write. Reclaim space now.
 
         - alert: SynologyShareAlmostFull
-          # The Synology exports no node_exporter, so the only in-cluster view of
-          # /volume2 free space is kubelet_volume_stats on an nfs-client PVC --
-          # which reports the whole backing share rather than the claim. That is
-          # the wrong number for per-PVC alerting but exactly the right one here.
-          #
-          # Pinned to a single representative claim on purpose: all ~34 nfs-client
-          # PVCs report identical figures, so an unpinned selector would fire ~34
-          # duplicate notifications for one condition.
           expr: >
             100 - 100 * kubelet_volume_stats_available_bytes{persistentvolumeclaim="mc-backups"}
             / kubelet_volume_stats_capacity_bytes{persistentvolumeclaim="mc-backups"}
@@ -153,10 +115,6 @@ spec:
               a whole, not that one PVC. Check Media/ growth and restic staging
               under backups/.
 ---
-# immich-backup scales immich-server to 0 for its snapshot and back to 1 via a
-# bash trap, which a SIGKILL (OOM, node reboot, activeDeadlineSeconds) skips.
-# Lives here rather than beside the backup job: that Flux Kustomization has
-# targetNamespace: immich, which would move a VMRule out of monitoring.
 apiVersion: operator.victoriametrics.com/v1beta1
 kind: VMRule
 metadata:
@@ -167,9 +125,6 @@ spec:
     - name: immich-backup
       rules:
         - alert: ImmichServerScaledToZero
-          # Zero desired replicas with no immich-backup Job running means the
-          # backup died before scaling Immich back up. The nightly window is
-          # ~12 minutes, so 30m never fires on a healthy run.
           expr: |
             kube_deployment_spec_replicas{namespace="immich", deployment="immich-server"} == 0
               unless on (namespace)

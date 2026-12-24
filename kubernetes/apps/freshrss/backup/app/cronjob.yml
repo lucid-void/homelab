@@ -5,10 +5,8 @@ metadata:
   name: freshrss-backup
   namespace: freshrss
   annotations:
-    # deliberate: the TTL always wins for a daily job, and the history limits remain a
-    # cap. See design/decisions/backups.md.
+    # deliberate: the TTL clears a failed Job so KubeJobFailed does not re-fire. See design/decisions/backups.md.
     ignore-check.kube-linter.io/job-ttl-seconds-after-finished: "deliberate - see comment"
-    # restic and rclone need a writable HOME for their cache
     ignore-check.kube-linter.io/no-read-only-root-fs: "restic/rclone cache"
 spec:
   schedule: "0 6 * * *"
@@ -24,8 +22,6 @@ spec:
         spec:
           automountServiceAccountToken: false
           restartPolicy: Never
-          # Group 33 (www-data): FreshRSS keeps its data directories at 0770 root:www-data.
-          # RWO + nfs-client: run on the app's node (design/decisions/backups.md).
           affinity:
             podAffinity:
               requiredDuringSchedulingIgnoredDuringExecution:
@@ -61,8 +57,6 @@ spec:
                 - secretRef:
                     name: restic-secret
               env:
-                # Overrides the RESTIC_REPOSITORY inside restic-secret, which is the
-                # Minecraft repo: the secret is shared, the repository is not.
                 - name: RESTIC_REPOSITORY
                   value: rclone:filen:backups/restic/freshrss-backup
                 - name: BACKUP_NAME

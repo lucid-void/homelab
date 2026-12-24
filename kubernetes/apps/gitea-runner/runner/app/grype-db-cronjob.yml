@@ -1,8 +1,4 @@
 ---
-# Refreshes the shared grype DB daily. Downloads grype (checksum-verified) at the
-# same version the image-scan workflow pins, updates the DB into a staging
-# directory, checks it is valid, then swaps it in by rename so readers never see
-# a half-written database. See design/decisions/gitea-actions.md.
 apiVersion: batch/v1
 kind: CronJob
 metadata:

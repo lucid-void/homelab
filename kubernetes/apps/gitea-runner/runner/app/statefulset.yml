@@ -1,7 +1,4 @@
 ---
-# Three runners, each its own pod with its own registration (`/data/.runner` on
-# its own PVC) under the pod's name, so jobs are split across three separate
-# pods. A StatefulSet, not a Deployment, for the stable per-pod name and volume.
 apiVersion: apps/v1
 kind: StatefulSet
 metadata:
@@ -38,9 +35,6 @@ spec:
         seccompProfile:
           type: RuntimeDefault
       initContainers:
-        # Registers once, when /data/.runner is missing. Only this container
-        # mounts the registration token, so job processes in the runner
-        # container never see it.
         - name: register
           image: ghcr.io/lucid-void/gitea-runner:v1.0.0
           command: ["/bin/bash", "-c"]
@@ -82,10 +76,8 @@ spec:
             - { name: tmp, mountPath: /tmp }
             - { name: cache, mountPath: /home/runner/.cache }
             - { name: actions-cache, mountPath: /cache }
-            # Read-only: refreshed by the grype-db-refresh CronJob only.
             - { name: grype-db, mountPath: /grype-db, readOnly: true }
           resources:
-            # Two jobs at once; an image-scan leg holds whole images in memory.
             requests: { cpu: 500m, memory: 1Gi }
             limits: { memory: 6Gi }
       volumes:
@@ -98,7 +90,6 @@ spec:
             items:
               - key: GITEA_RUNNER_REGISTRATION_TOKEN
                 path: registration-token
-        # Job workspaces and scratch: image scans pull whole images, four per pair.
         - name: work
           emptyDir: { sizeLimit: 20Gi }
         - name: tmp
@@ -110,7 +101,6 @@ spec:
         - name: grype-db
           persistentVolumeClaim:
             claimName: grype-db
-  # Per-runner registration only; not backed up (recovery is re-registering).
   volumeClaimTemplates:
     - metadata:
         name: data

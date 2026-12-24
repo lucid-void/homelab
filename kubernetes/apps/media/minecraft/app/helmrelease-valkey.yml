@@ -1,9 +1,4 @@
 ---
-# Message bus for QuickChat's cross-server sync. The two Minecraft servers are
-# independent JVMs with separate worlds; chat, /msg, staffchat and join/leave
-# messages cross between them by being published here and picked up by the other
-# server. Velocity does NOT merge chat on its own — this is what actually makes
-# multi-server chat work.
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:
@@ -35,11 +30,6 @@ spec:
             image:
               repository: valkey/valkey
               tag: 9.2-alpine
-            # Pure pub/sub relay for live chat — there is nothing worth keeping
-            # across a restart, and a message that arrives while a server is
-            # down is stale anyway. Both persistence mechanisms are disabled so
-            # this can never try to fsync, which is exactly the trap RomM's
-            # embedded valkey hit on NFS.
             args:
               - valkey-server
               - --save
@@ -89,7 +79,6 @@ spec:
             port: 6379
 
     persistence:
-      # In-memory only; see the args above.
       data:
         type: emptyDir
         advancedMounts:

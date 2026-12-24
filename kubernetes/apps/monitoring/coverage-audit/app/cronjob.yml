@@ -5,8 +5,7 @@ metadata:
   name: coverage-audit
   namespace: monitoring
   annotations:
-    # deliberate: the TTL always wins for a daily job, and the history limits remain a
-    # cap. Same reasoning as sso-audit.
+    # deliberate: the TTL clears a failed Job so KubeJobFailed does not re-fire. See design/decisions/backups.md.
     ignore-check.kube-linter.io/job-ttl-seconds-after-finished: "deliberate - see comment"
 spec:
   schedule: "30 7 * * *"

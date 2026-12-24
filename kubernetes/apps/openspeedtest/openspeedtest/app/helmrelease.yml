@@ -26,7 +26,6 @@ spec:
     defaultPodOptions:
       automountServiceAccountToken: false
       securityContext:
-        # The image is nginx-unprivileged: it already runs as uid/gid 101.
         runAsNonRoot: true
         runAsUser: 101
         runAsGroup: 101
@@ -55,8 +54,7 @@ spec:
               readiness: *probes
             securityContext:
               allowPrivilegeEscalation: false
-              # Not read-only: the entrypoint rewrites its nginx config with
-              # `sed -i` at every start (server_name, IPv4/IPv6 listen lines).
+              # Keep false: the entrypoint rewrites its nginx config at every start.
               readOnlyRootFilesystem: false
               capabilities:
                 drop: ["ALL"]
@@ -71,9 +69,5 @@ spec:
       app:
         controller: app
         ports:
-          # Plain HTTP; Envoy on the shared Gateway terminates TLS. The image's
-          # own TLS port 3001 (self-signed) is left unexposed. No appProtocol, so
-          # Envoy talks HTTP/1.1 upstream, which OpenSpeedTest needs for honest
-          # upload numbers (over h2 nginx answers before reading the body).
           http:
             port: 3000

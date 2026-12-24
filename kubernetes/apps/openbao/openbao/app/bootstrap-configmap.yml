@@ -1,23 +1,10 @@
 ---
-# One-time self-initialization. OpenBao runs it once, on empty storage, then revokes the
-# root token. Editing it later changes nothing on a running cluster.
-#
-# It is NOT part of the main config on purpose: OpenBao joins Raft in the background and
-# self-initializes at once, so every replica that carries these blocks on an empty disk
-# starts a cluster of its own. `select.sh` hands them to openbao-0 only, and only when
-# `allow-init` is on and no other replica exists. See design/decisions/openbao.md, "Bootstrap".
-#
-# Flux substitutes this path: write shell variables as $VAR, never with braces.
 apiVersion: v1
 kind: ConfigMap
 metadata:
   name: openbao-bootstrap
   namespace: openbao
 data:
-  # "true" only while a NEW, EMPTY OpenBao is wanted: the first start and a deliberate wipe.
-  # Set it back to "false" in git right after. While it is "true", an openbao-0 that lost its
-  # disk during a full outage starts an empty cluster next to the real data.
-  # Read at pod start and while waiting; changing it restarts nothing.
   allow-init: "false"
   select.sh: |
     #!/bin/sh

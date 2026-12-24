@@ -1,14 +1,4 @@
 ---
-# CouchDB settings required by Obsidian Self-hosted LiveSync. Values match the
-# plugin's own provisioner (utils/couchdb/provision.ts upstream), which writes
-# these through the _node/_local/_config API; putting them in a local.d drop-in
-# makes them declarative instead of a one-shot imperative bootstrap.
-#
-# NOT mounted into the pod directly. An initContainer copies this onto an
-# emptyDir that becomes /opt/couchdb/etc/default.d -- mounting a ConfigMap
-# anywhere under /opt/couchdb makes the entrypoint's recursive `chown -f` fail
-# (read-only mount), and `set -e` then kills it with exit 1 and no log output.
-# See the initContainer comment in helmrelease.yml.
 apiVersion: v1
 kind: ConfigMap
 metadata:

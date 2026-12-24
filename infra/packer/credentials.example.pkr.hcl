@@ -13,5 +13,4 @@ ssh_username = "iacuser"
 ssh_password = "iacpassword"
 ssh_public_key = ""
 
-# void user password — SHA-512: mkpasswd --method=SHA-512 --rounds=4096
 hashed_password = ""

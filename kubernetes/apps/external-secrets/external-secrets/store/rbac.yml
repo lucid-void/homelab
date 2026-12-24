@@ -1,5 +1,4 @@
 ---
-# The identity OpenBao's `external-secrets` role is bound to. It has no Kubernetes rights.
 apiVersion: v1
 kind: ServiceAccount
 metadata:
@@ -7,7 +6,6 @@ metadata:
   namespace: external-secrets
 automountServiceAccountToken: false
 ---
-# Lets the ESO controller request tokens for that one account.
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:

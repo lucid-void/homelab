@@ -25,7 +25,6 @@ spec:
     controllers:
       server:
         annotations:
-          # immich-oidc-config is mounted as a file, so a change only applies on restart.
           reloader.stakater.com/auto: "true"
         containers:
           app:
@@ -42,17 +41,10 @@ spec:
                   secretKeyRef:
                     name: immich-role-secret
                     key: password
-              # DB_VECTOR_EXTENSION intentionally unset: on v3 Immich auto-detects the
-              # vector extension, preferring VectorChord (vchord) over pgvector. Immich
-              # blocks *changing* this value but migrates when it is absent — this is the
-              # documented pgvector→VectorChord path for external Postgres. vchord + pgvector
-              # are both present in the CNPG image and shared_preload_libraries.
               REDIS_HOSTNAME: immich-valkey
               REDIS_PORT: "6379"
               MACHINE_LEARNING_URL: http://immich-machine-learning:3003
               UPLOAD_LOCATION: /usr/src/app/upload
-              # v4 name; IMMICH_LOG_LEVEL is deprecated on the server (the ML container
-              # still uses IMMICH_LOG_LEVEL, but it is unset there).
               IMMICH_CONFIG_LOGGING_LEVEL: log
               IMMICH_CONFIG_FILE: /immich-config/immich.json
             envFrom:
@@ -137,8 +129,6 @@ spec:
             app:
               - path: /cache
       server-cache:
-        # v4 recommends /cache on the server (reverse-geocoding data will move here).
-        # Ephemeral and on fast node-local disk, never NFS; rebuilt on restart.
         type: emptyDir
         sizeLimit: 2Gi
         advancedMounts:

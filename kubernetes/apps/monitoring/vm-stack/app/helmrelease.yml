@@ -24,9 +24,6 @@ spec:
     remediation:
       retries: 3
   values:
-    # ---------------------------------------------------------------------------
-    # VictoriaMetrics Single — TSDB (replaces Prometheus)
-    # ---------------------------------------------------------------------------
     vmsingle:
       enabled: true
       spec:
@@ -36,8 +33,6 @@ spec:
           resources:
             requests:
               storage: 30Gi
-        # 30d p90 1286 MiB (part page cache), peak 1489 MiB. Long-range queries were
-        # enough to OOM-kill it at the old 1500Mi limit.
         resources:
           requests:
             memory: 1300Mi
@@ -45,13 +40,9 @@ spec:
           limits:
             memory: 3Gi
 
-    # VMCluster not needed — single-node is sufficient for homelab
     vmcluster:
       enabled: false
 
-    # ---------------------------------------------------------------------------
-    # VMAgent — metrics scraping
-    # ---------------------------------------------------------------------------
     vmagent:
       enabled: true
       spec:
@@ -67,9 +58,6 @@ spec:
             cpu: 250m
             memory: 512Mi
 
-    # ---------------------------------------------------------------------------
-    # VMAlert — alert rule evaluation
-    # ---------------------------------------------------------------------------
     vmalert:
       enabled: true
       spec:
@@ -80,17 +68,9 @@ spec:
           limits:
             memory: 256Mi
 
-    # ---------------------------------------------------------------------------
-    # AlertManager — routes vmalert → am-gotify-bridge → Gotify
-    # ---------------------------------------------------------------------------
     alertmanager:
       enabled: true
       spec:
-        # Sized from VictoriaMetrics, 30d window (request p90, limit ~2x peak).
-        # Was 64Mi/128Mi: OOMKilled 2026-09-14 with a 7d peak of 125.1Mi against
-        # the 128Mi limit — pinned at 97% of the ceiling. Alertmanager is the
-        # single delivery path for every Gotify notification and runs one
-        # replica, so each OOM is a window where alerts are silently lost.
         resources:
           requests:
             memory: 112Mi
@@ -119,27 +99,11 @@ spec:
               receiver: blackhole
         receivers:
           - name: gotify
-            # Re-enabled 2026-06-18: the control-plane flapping that caused the
-            # original alert storm was resolved by the Proxmox XFS/LVM reinstall.
-            # Alerts now flow again (needed so the Proxmox host/disk alerts
-            # actually deliver). To silence, comment out webhook_configs.
             webhook_configs:
               - url: http://am-gotify-bridge.monitoring.svc.cluster.local:5000/webhook
                 send_resolved: false
           - name: blackhole
 
-    # ---------------------------------------------------------------------------
-    # Grafana datasources
-    # The chart default ships a second datasource of type
-    # `victoriametrics-metrics-datasource`, which requires a Grafana plugin that
-    # is NOT installed here (only the logs plugin is, see `grafana.plugins`).
-    # Grafana 13+ treats a provisioned datasource whose plugin is missing as a
-    # FATAL provisioning error ("data source not found") and crash-loops. We drop
-    # that datasource and keep only the Prometheus-compatible one — VictoriaMetrics
-    # speaks the Prometheus API, so every dashboard works, with no boot-time
-    # dependency on grafana.com plugin downloads. (Alertmanager datasource is a
-    # separate key and stays at chart default.)
-    # ---------------------------------------------------------------------------
     defaultDatasources:
       victoriametrics:
         datasources:
@@ -148,8 +112,6 @@ spec:
             access: proxy
             uid: VictoriaMetrics
             isDefault: true
-      # Needs the plugin in `grafana.plugins`: remove both together, or Grafana
-      # crash-loops for the reason above.
       extra:
         - name: VictoriaLogs
           type: victoriametrics-logs-datasource
@@ -157,16 +119,9 @@ spec:
           uid: VictoriaLogs
           url: http://vlsingle-victorialogs.monitoring.svc.cluster.local:9428
 
-    # ---------------------------------------------------------------------------
-    # Grafana — dashboards (Keycloak OIDC, credentials from grafana-oidc-secret)
-    # ---------------------------------------------------------------------------
     grafana:
       enabled: true
       envFromSecret: grafana-oidc-secret
-      # VictoriaLogs has no Prometheus or Loki query API, so its datasource needs this
-      # plugin. Grafana installs it from grafana.com before it starts, onto the PVC, so
-      # it is downloaded once per version; if that download fails, Grafana does not start.
-      # Renovate does not track this pin.
       plugins:
         - victoriametrics-logs-datasource@0.36.1
       persistence:
@@ -190,29 +145,18 @@ spec:
           auth_url: https://sso.${CLUSTER_DOMAIN}/realms/homelab/protocol/openid-connect/auth
           token_url: https://sso.${CLUSTER_DOMAIN}/realms/homelab/protocol/openid-connect/token
           api_url: https://sso.${CLUSTER_DOMAIN}/realms/homelab/protocol/openid-connect/userinfo
-          # A flat claim from the keycloak-entitlements Job. Keycloak's default
-          # resource_access.<clientId>.roles only reaches the access token, and Grafana
-          # reads the ID token and userinfo. Strict refuses a login whose role cannot be
-          # read, where non-strict would fall back to auto_assign_org_role.
           role_attribute_path: "contains(grafana_roles[*], 'admin') && 'Admin' || contains(grafana_roles[*], 'editor') && 'Editor' || 'Viewer'"
           role_attribute_strict: "true"
           use_pkce: "true"
           auto_login: "false"
       service:
         port: 3000
-      # 30 days to 2026-12-23: median 365 MiB, peak 995 MiB, just under the old 1Gi
-      # limit. Keep headroom: near its limit, opening a large dashboard hits
-      # GOMEMLIMIT, pegs the CPU in garbage collection, and ends in an OOM kill.
       resources:
         requests:
           memory: 448Mi
           cpu: 50m
         limits:
           memory: 1344Mi
-      # The two dashboard/datasource sidecars are separate containers from
-      # grafana itself and inherit nothing from the block above -- they ran with
-      # no requests at all. One `sidecar.resources` covers both.
-      # 30d window: sc-dashboard p90 101/peak 103, sc-datasources p90 89/peak 91.
       sidecar:
         resources:
           requests:
@@ -221,17 +165,9 @@ spec:
           limits:
             memory: 256Mi
 
-    # ---------------------------------------------------------------------------
-    # VictoriaLogs — runs from monitoring/victorialogs, not from this chart. Leave
-    # vlsingle off here: with vmsingle also on, the chart adds an internal VMAuth and
-    # sends vmalert's metric queries through it, so all alerting would depend on it.
-    # ---------------------------------------------------------------------------
     vlsingle:
       enabled: false
 
-    # ---------------------------------------------------------------------------
-    # Bundled exporters
-    # ---------------------------------------------------------------------------
     kube-state-metrics:
       enabled: true
       collectors:
@@ -256,8 +192,6 @@ spec:
 
     prometheus-node-exporter:
       enabled: true
-      # Sized from a 30d VictoriaMetrics window: p90 33, peak 35 MiB. Flat by
-      # nature -- it reads /proc and /sys per scrape and holds nothing.
       resources:
         requests:
           cpu: 10m
@@ -265,15 +199,11 @@ spec:
         limits:
           memory: 96Mi
 
-    # Kubelet / API server / etcd scraping
     kubelet:
       enabled: true
 
     kubeApiServer:
       enabled: true
-      # The apiserver /metrics endpoint is the single highest-cardinality scrape and
-      # lands CPU on the control plane that is already under leader-election pressure.
-      # Scrape it less often (3m) and drop the heaviest histogram buckets.
       vmScrape:
         spec:
           endpoints:
@@ -297,12 +227,6 @@ spec:
               component: apiserver
               provider: kubernetes
 
-    # Control-plane component metrics.
-    # cm + scheduler are reachable: --bind-address=0.0.0.0 is set via Talos
-    # extraArgs (must also be added to talconfig.yaml so it survives a
-    # talhelper regen — applied imperatively 2026-06-03).
-    # Talos serves cm/scheduler metrics with a cert valid only for localhost,
-    # but vmagent scrapes them by node IP — so skip TLS verification.
     kubeControllerManager:
       enabled: true
       vmScrape:
@@ -325,12 +249,6 @@ spec:
               tlsConfig:
                 insecureSkipVerify: true
 
-    # etcd metrics: Talos serves them plaintext on :2381 via the
-    # etcd.extraArgs.listen-metrics-urls set in talconfig.yaml. That arg took
-    # effect after a node reboot — verified reachable on all 3 CPs 2026-06-18.
-    # Unlike cm/scheduler, etcd runs outside the kubelet on Talos (no static
-    # mirror pod), so the chart's pod selector finds nothing — list the
-    # control-plane IPs explicitly and scrape :2381 over http (no auth/TLS).
     kubeEtcd:
       enabled: true
       endpoints:
@@ -351,25 +269,7 @@ spec:
       enabled: true
 
     defaultRules:
-      # Disable whole built-in rule groups. Keys must match the upstream group
-      # name exactly (dots included) — the chart forwards this map to the
-      # sync-job, which renders the VMRules and prunes (syncJob.prune defaults
-      # to true) any group turned off here.
       groups:
-        # Every rule in these four groups is built on
-        # apiserver_request_sli_duration_seconds_bucket, which the kubeApiServer
-        # scrape above deliberately drops as the single highest-cardinality
-        # series on the control plane. The rules therefore evaluate to zero
-        # samples forever, and each one fires an (info) RecordingRulesNoData —
-        # 13 permanently-firing alerts since the stack was installed, drowning
-        # the real ones. kube-apiserver-slos holds KubeAPIErrorBudgetBurn, which
-        # reads the (empty) burnrate recordings, so it can never fire: a dead
-        # alert is worse than no alert. Re-enable these only together with
-        # un-dropping the bucket metric.
-        # Cost of turning them off: the chart's `apiserver` Grafana dashboard —
-        # already empty on every latency/availability panel for the same reason
-        # — also loses its request-rate panel (raw apiserver_request_total is
-        # still scraped, so the panel is reconstructable).
         kube-apiserver-availability.rules:
           enabled: false
         kube-apiserver-burnrate.rules:
@@ -378,49 +278,16 @@ spec:
           enabled: false
         kube-apiserver-slos:
           enabled: false
-        # count:up1 / count:up0 only. count:up0 = `count(up == 0)`, which is
-        # empty whenever every scrape target is healthy — so a fully-green
-        # cluster permanently fires RecordingRulesNoData on it (it did from
-        # 2026-08-13). Nothing here consumes either recording (no dashboard, no
-        # rule), so the group is pure alert noise.
         kube-prometheus-general.rules:
           enabled: false
 
-      # Disable specific built-in alerts. This chart keys overrides under
-      # rules.<AlertName>.enabled — it has NO `disabled:` map (that field is
-      # silently ignored, leaving the built-in live alongside the replacement).
-      # Both are replaced by tuned custom VMRules in vmrules.yml.
       rules:
-        # Built-in has no device exclusions; wt0 (Cilium WireGuard) reports
-        # expected TX errors — replaced by node-network-custom.
         NodeNetworkTransmitErrs:
           enabled: false
-        # Built-in guards only on in-use bytes > 100 MiB, which flaps at our
-        # scale — replaced by size-aware etcd-custom (fires at 1.5 GiB file).
         etcdDatabaseHighFragmentationRatio:
           enabled: false
         KubeMemoryOvercommit:
           spec:
-            # Upstream asks "if the largest node dies, do all pod requests still
-            # fit?" — it subtracts llm-1's 68.2Gi of capacity while leaving the
-            # requests of the pods pinned there (Clef, the Tdarr node) in the
-            # numerator. Those tolerate workload=llm:NoSchedule and are pinned by
-            # nodeSelector, so if llm-1 dies they stay Pending by design and never
-            # use cp capacity. Counting them made the alert fire continuously
-            # 2026-09-01..09-13.
-            #
-            # Excluding llm-1 from BOTH sides asks the question that actually
-            # matters: can cp-1/2/3 absorb the loss of one cp node? Measured
-            # 2026-09-17: 40.2Gi of requests into 57.4Gi surviving allocatable,
-            # 17.3Gi spare. Verified against live data with a negative control —
-            # the same expression without the node filter still fires at 15.5Gi.
-            #
-            # Requests mirror the upstream recording rule
-            # namespace_memory:kube_pod_container_resource_requests:sum
-            # (including its phase=~"Pending|Running" filter, worth 0.7Gi of
-            # completed Job pods) because that rule aggregates away `node` and
-            # so cannot be filtered. Keep the two in sync if the chart changes.
-            # Revisit if llm-1 ever gains a peer its pods could fail over to, or if any other workload is pinned to a single large node.
             expr: >-
               (((sum(max(kube_pod_container_resource_requests{resource="memory",job="kube-state-metrics",node!="llm-1"})
               by(namespace,pod,container,cluster) * on(namespace,pod,cluster)
@@ -440,19 +307,6 @@ spec:
               by(cluster)) > 0)) > 0)
         ScrapePoolHasNoTargets:
           spec:
-            # Upstream fires on any scrape pool with 0 discovered targets. The
-            # minecraft-world-size pool scrapes a sidecar inside the matcha and
-            # vanilla game pods, so when both servers are scaled to 0 on purpose
-            # (design/decisions/minecraft.md) the pool is empty by design, not
-            # misconfigured. Drop exactly that pool, and only while the summed
-            # spec replicas of both Deployments is 0: with either server up an
-            # empty pool is a real fault again and fires. If kube-state-metrics
-            # is missing, the right-hand side is empty and nothing is dropped
-            # (fails loud). The scrape_job value is
-            # serviceScrape/<namespace>/<VMServiceScrape name>/<endpoint index>;
-            # keep it in sync if the VMServiceScrape in minecraft-monitoring is
-            # renamed. Same MinecraftServerDown pattern: a server scaled to 0
-            # is not an outage.
             expr: >-
               (sum(vm_promscrape_scrape_pool_targets) without(status,instance,pod) == 0)
               unless on(scrape_job)
@@ -460,13 +314,9 @@ spec:
               sum(kube_deployment_spec_replicas{job="kube-state-metrics",namespace="media",deployment=~"matcha|vanilla"}) == 0,
               "scrape_job", "serviceScrape/monitoring/minecraft-world-size/0", "", "")
 
-    # Disable admission webhooks — operator validates CRs in-process without
-    # webhooks; disabling avoids the chicken-and-egg where the webhook server
-    # isn't ready when the operator CRs are first applied during install.
     victoria-metrics-operator:
       admissionWebhooks:
         enabled: false
-      # Sized from a 30d VictoriaMetrics window: p90 138, peak 145 MiB.
       resources:
         requests:
           cpu: 10m

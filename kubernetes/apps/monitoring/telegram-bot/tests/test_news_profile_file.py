@@ -6,7 +6,6 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "app"))
 import interests  # noqa: E402
 
 PATH = os.path.join(os.path.dirname(__file__), "..", "app", "news-profile.json")
-# Category names created by the OPML import (docs: the owner's FreshRSS).
 OPML_CATEGORIES = {
     "T1 HPC/AI infra", "T1 Linux desktop", "T1 Homelab", "T1 Local AI / agents", "T1 Keyboards/electronics",
     "T1 3D printing", "T2 Mobile privacy", "T2 Gaming", "T2 Pokemon TCG", "T2 EU compliance/business",
@@ -32,7 +31,7 @@ class NewsProfileFileTests(unittest.TestCase):
     def verdict(self, a):
         return interests.assess(self.p, a, Quiet())
 
-    def release_verdict(self, a):  # the pure-feed rules, with release-feed skipping switched off
+    def release_verdict(self, a):
         return interests.assess(dict(self.p, skip_release_feeds=False), a, Quiet())
 
     def test_release_feeds_are_skipped(self):
@@ -49,7 +48,7 @@ class NewsProfileFileTests(unittest.TestCase):
     def test_headlines_scan_every_category_except_the_forum_and_filings_one(self):
         h = self.p["headlines"]
         self.assertEqual((h["at"], h["max"], sorted(h["questions"])), (0.6, 5, ["h_stir", "h_tech", "h_world"]))
-        self.assertTrue(h["skip"] <= OPML_CATEGORIES)  # a renamed category would silently be scanned again
+        self.assertTrue(h["skip"] <= OPML_CATEGORIES)
         asked = []
 
         class Big(Quiet):
@@ -106,7 +105,6 @@ class NewsProfileFileTests(unittest.TestCase):
         class Serious(Quiet):
             def noul(self, state, questions):
                 return {q: 0.9 if q in ("serious", "substantive") else 0.1 for q in questions}
-        # Both real Tweakers titles; they match Investing through "AMD" and "Nvidia".
         amd = art("Driver-update - AMD Radeon Software Adrenalin Edition 26.11.1 Optional", ["T2 Shopping/hardware"])
         nvidia = art("Driver-update - GeForce Game Ready Driver 621.24 WHQL", ["T2 Shopping/hardware"],
                      summary="Nvidia heeft nieuwe stabiele GeForce-drivers uitgebracht.")

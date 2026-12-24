@@ -1,9 +1,4 @@
 ---
-# Proxmox host & disk-health dashboard.
-# Auto-loaded by the Grafana sidecar (label grafana_dashboard: "1"), same as
-# the control-plane dashboard. Visualises every metric the proxmox-monitoring
-# scrapes collect: SMART, NVMe wear, disk latency, LVM-thin fill, kernel
-# corruption counter, host resources, and PVE guest/storage state.
 apiVersion: v1
 kind: ConfigMap
 metadata:

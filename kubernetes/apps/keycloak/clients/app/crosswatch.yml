@@ -2,8 +2,6 @@
 apiVersion: k8s.keycloak.org/v2alpha1
 kind: KeycloakOIDCClient
 metadata:
-  # There is no `clientId` field on this CRD — the apiserver prunes one in silence.
-  # metadata.name IS the client id.
   name: crosswatch
   namespace: keycloak
 spec:
@@ -14,14 +12,9 @@ spec:
     enabled: true
     loginFlows: [STANDARD]
     redirectUris:
-      # Read from the running image: api/authOidcAPI.py builds this as
-      # `{origin}/api/app-auth/oidc/callback` (_callback_url, and the router is
-      # mounted under /api/app-auth). The app never reports the path in its UI,
-      # so take it from the source, not from a guess.
       - https://crosswatch.${CLUSTER_DOMAIN}/api/app-auth/oidc/callback
     webOrigins:
       - https://crosswatch.${CLUSTER_DOMAIN}
-    # CrossWatch is admin-only, so `admin` is both its only role and its login gate.
     roles: [admin]
     auth:
       method: client-secret

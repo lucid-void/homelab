@@ -9,7 +9,6 @@ spec:
   commonMetadata:
     labels:
       app.kubernetes.io/name: *app
-  # The VictoriaMetrics operator and its CRDs come from vm-stack.
   dependsOn:
     - name: vm-stack
   path: ./kubernetes/apps/monitoring/victorialogs/app

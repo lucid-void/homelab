@@ -1,14 +1,4 @@
 ---
-# Minecraft server dashboard. Auto-loaded by the Grafana sidecar
-# (label grafana_dashboard: "1"), same as the proxmox and control-plane boards.
-#
-# Layout follows the triage order: is it up → are players on → is it lagging →
-# is it running out of something.
-#
-# NOTE: the mc_router_* series in the last panel are the one unverified part —
-# Velocity publishes no Prometheus metrics, so every panel here is fed by
-# mc-monitor's protocol-level pings. Confirm metric names after deploy and
-# correct the exprs if they differ; an empty panel is the only failure mode.
 apiVersion: v1
 kind: ConfigMap
 metadata:

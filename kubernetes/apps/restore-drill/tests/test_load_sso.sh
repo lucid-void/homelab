@@ -1,6 +1,4 @@
 #!/usr/bin/env bash
-# Tests for scripts/load-sso.sh with the Postgres client tools and curl stubbed.
-# Run: bash kubernetes/apps/restore-drill/tests/test_load_sso.sh
 set -uo pipefail
 
 HERE=$(cd "$(dirname "$0")" && pwd)

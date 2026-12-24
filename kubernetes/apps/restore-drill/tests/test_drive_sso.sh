@@ -1,6 +1,4 @@
 #!/usr/bin/env bash
-# Tests for scripts/drive-sso.sh with curl and psql stubbed.
-# Run: bash kubernetes/apps/restore-drill/tests/test_drive_sso.sh
 set -uo pipefail
 
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -25,7 +23,6 @@ FSCK_RC=0
 FSCK_COMMITS=120
 EOF
 
-  # curl stub: answers by URL, honours -o and the two -w formats the script uses.
   cat > "$T/bin/curl" <<'EOF'
 #!/usr/bin/env bash
 out="" fmt="" url="" prev=""
@@ -69,7 +66,7 @@ case "$*" in
   *repository*) echo "${STUB_REPOS-7}" ;;
 esac
 EOF
-  printf '#!/usr/bin/env bash\nexit 2\n' > "$T/bin/getent"   # no cluster DNS
+  printf '#!/usr/bin/env bash\nexit 2\n' > "$T/bin/getent"
   chmod +x "$T/bin/"*
   export STUB_DIR="$T"
   : > "$T/curl.urls"; : > "$T/gotify.args"; : > "$T/login.args"
@@ -90,7 +87,7 @@ test_isolation_broken_fails_before_any_login() {
   contains "$g" '"title":"Restore drill: sso ✗"'
   contains "$g" "ISOLATION BROKEN"
   contains "$g" "the internet"
-  eq "$(cat "$T/login.args")" ""     # the drill password never left the pod
+  eq "$(cat "$T/login.args")" ""
 }
 
 test_isolation_ok_is_logged() {
@@ -117,7 +114,6 @@ test_login_posts_the_drill_credentials_to_the_form_action() {
   setup
   yes run_script
   local l; l=$(cat "$T/login.args")
-  # &amp; in the HTML attribute must be decoded before use
   contains "$l" "https://sso.example.com/realms/homelab/login-actions/authenticate?session_code=abc&tab_id=xyz"
   contains "$l" "username=restore-drill"
   contains "$l" "password=p@ss word"

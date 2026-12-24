@@ -1,6 +1,4 @@
 #!/usr/bin/env bash
-# Unit tests for scripts/lib.sh. Run: bash kubernetes/apps/restore-drill/tests/test_lib.sh
-# Needs bash, jq, awk and shuf — the same tools the backup-tools image carries.
 set -uo pipefail
 
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -12,13 +10,13 @@ test_check_subset() {
   eq "$(check_subset 1)" "1/52"
   eq "$(check_subset 52)" "52/52"
   eq "$(check_subset 53)" "1/52"
-  eq "$(check_subset 08)" "8/52"   # date +%V zero-pads; must not be read as octal
+  eq "$(check_subset 08)" "8/52"
 }
 
 test_snapshot_fresh() {
-  local now=1795255200   # 2026-11-21T10:00:00Z
+  local now=1795255200
   yes snapshot_fresh "2026-11-20T05:00:10Z" "$now"
-  yes snapshot_fresh "2026-11-20T05:00:10.123456789Z" "$now"   # restic prints nanoseconds
+  yes snapshot_fresh "2026-11-20T05:00:10.123456789Z" "$now"
   no  snapshot_fresh "2026-11-19T09:59:00Z" "$now"
   no  snapshot_fresh "not-a-date" "$now"
   no  snapshot_fresh "" "$now"
@@ -70,8 +68,6 @@ test_pick_sample_folder_filter() {
 }
 
 test_pick_sample_large_listing_under_pipefail() {
-  # A real library lists far more files than the sample takes. Stopping early
-  # must not kill the upstream stage (SIGPIPE -> exit 141 under pipefail).
   local i
   for i in $(seq 1 60000); do
     printf '{"struct_type":"node","type":"file","size":1,"path":"/library/upload/u1/aa/bb/file-with-a-long-name-%06d.jpg"}\n' "$i"
@@ -83,17 +79,16 @@ test_pick_sample_large_listing_under_pipefail() {
 }
 
 test_glob_escape() {
-  # restic --include-file lines are patterns; a literal path must survive as itself
   eq "$(echo '/library/library/u/trip [2024]/a*b?.jpg' | glob_escape)" '/library/library/u/trip \[2024\]/a\*b\?.jpg'
   eq "$(echo '/library/upload/u/aa/plain.jpg' | glob_escape)" '/library/upload/u/aa/plain.jpg'
 }
 
 test_version_older() {
   yes version_older 26.3.1 26.4.0
-  yes version_older 3.3.5 3.10.0     # numeric, not string, comparison
+  yes version_older 3.3.5 3.10.0
   no  version_older v3.3.5 3.3.5
   no  version_older 26.4.0 26.3.9
-  no  version_older 26.4.0 ""        # unknown data version is not "stale"
+  no  version_older 26.4.0 ""
 }
 
 test_fail_body_is_valid_json() {
@@ -111,8 +106,6 @@ test_fail_body_keeps_only_the_tail() {
 }
 
 test_fail_body_drops_restored_row_data() {
-  # pg_restore prints the offending row of a failed COPY; from Keycloak's
-  # credential table that is a password hash. It must never reach Gotify.
   cat > "$T/log" <<'EOF'
 pg_restore: error: COPY failed for table "credential": ERROR:  invalid input syntax
 CONTEXT:  COPY credential, line 3, column secret_data: "{"value":"hash$abc","salt":"s4lt"}"
@@ -127,8 +120,6 @@ EOF
   contains "$body" "load FAILED"
 }
 
-# egress stubs: curl reaches only the URLs listed in $T/open; getent resolves
-# only when $T/dns exists. Probes use the default probe IP and the injected API env.
 egress_stubs() {
   mkdir -p "$T/bin"; : > "$T/open"
   cat > "$T/bin/curl" <<EOF

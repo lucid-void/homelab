@@ -1,16 +1,4 @@
 ---
-# Stage 3 (last) of the weekly restore drill: boot the real Immich server on the
-# restored database and prove that a sample of restored photos matches the
-# checksums that database holds. One pod, Gotify-only egress (label
-# drill/role: boot). Pass or fail, the driver empties the scratch PVC.
-#
-# Not a full library restore — that is 100Gi. drill-restore pulls the database
-# dump plus about 200 originals; `restic check` slices cover the rest over a year.
-#
-# Postgres here is the production image run standalone, so the vector
-# extensions the dump needs are exactly the versions production has. Keep its
-# tag equal to kubernetes/apps/postgres/cluster/app/imagecatalog.yml and move
-# both by hand together; Renovate is told to leave this one alone.
 apiVersion: batch/v1
 kind: CronJob
 metadata:
@@ -28,7 +16,6 @@ spec:
     spec:
       activeDeadlineSeconds: 2700
       backoffLimit: 0
-      # a week: a failed Saturday run stays readable until the next one
       ttlSecondsAfterFinished: 604800
       template:
         metadata:
@@ -64,9 +51,6 @@ spec:
             - name: tmp-driver
               emptyDir: {}
           initContainers:
-            # Throwaway Postgres: loopback only, trust auth, data on emptyDir.
-            # A CNPG image has no entrypoint of its own, hence initdb by hand;
-            # uid 26 is its postgres user (initdb needs a passwd entry).
             - name: postgres
               image: ghcr.io/lucid-void/postgres-cnpg-immich:v2.0.0
               restartPolicy: Always
@@ -92,7 +76,6 @@ spec:
               image: ghcr.io/lucid-void/backup-tools:v1.3.0
               command: ["/bin/bash", "/scripts/load-immich.sh"]
               env:
-                # must equal the immich-server container's image tag below
                 - name: IMMICH_IMAGE_VERSION
                   value: v4.0.1
                 - name: HOME
@@ -104,7 +87,6 @@ spec:
                       key: GOTIFY_TOKEN
                       optional: true
               volumeMounts:
-                # read-write: a failed load empties the volume (last drill stage)
                 - name: scratch
                   mountPath: /scratch
                 - name: script
@@ -136,8 +118,6 @@ spec:
               resources:
                 requests: {cpu: 10m, memory: 32Mi}
                 limits: {memory: 128Mi}
-            # The real server, same tag as production. No machine-learning
-            # container and no config file: nothing here needs OIDC or ML.
             - name: immich-server
               image: ghcr.io/immich-app/immich-server:v4.0.1
               restartPolicy: Always
@@ -146,17 +126,14 @@ spec:
                 - {name: DB_HOSTNAME, value: 127.0.0.1}
                 - {name: DB_PORT, value: "5432"}
                 - {name: DB_USERNAME, value: postgres}
-                # not a credential: the pod-local Postgres uses trust auth
                 - {name: DB_PASSWORD, value: unused}
                 - {name: DB_DATABASE_NAME, value: immich}
                 - {name: REDIS_HOSTNAME, value: 127.0.0.1}
                 - {name: REDIS_PORT, value: "6379"}
                 - {name: UPLOAD_LOCATION, value: /usr/src/app/upload}
-                # only a sample of the library is here; do not refuse to start over it
                 - {name: IMMICH_IGNORE_MOUNT_CHECK_ERRORS, value: "true"}
                 - {name: IMMICH_LOG_LEVEL, value: log}
               volumeMounts:
-                # same path production mounts immich-library at
                 - name: scratch
                   mountPath: /usr/src/app/upload
                   subPath: immich/library
@@ -174,11 +151,8 @@ spec:
               env:
                 - name: HOME
                   value: /tmp
-                # Floor against a backup that restores cleanly but is empty.
-                # Keep near half of what a passing run reports.
                 - name: MIN_IMMICH_ASSETS
                   value: "6000"
-                # of the ~200 sampled originals, how many must match the database
                 - name: MIN_SAMPLE_MATCHED
                   value: "150"
                 - name: GOTIFY_TOKEN
@@ -188,7 +162,6 @@ spec:
                       key: GOTIFY_TOKEN
                       optional: true
               volumeMounts:
-                # read-write: the driver empties the volume when it is done
                 - name: scratch
                   mountPath: /scratch
                 - name: script

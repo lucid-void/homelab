@@ -5,8 +5,6 @@ metadata:
   name: coverage-audit
   namespace: monitoring
 ---
-# Read-only, and no Secrets: routes, PVCs and CronJobs cluster-wide, plus the two
-# ConfigMaps named below.
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata:
@@ -60,7 +58,6 @@ subjects:
     name: coverage-audit
     namespace: monitoring
 ---
-# The Homepage chart renders services.yaml into the `homepage` ConfigMap.
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:

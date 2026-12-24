@@ -1,7 +1,4 @@
 #!/usr/bin/env bash
-# Tests for scripts/load-immich.sh and scripts/drive-immich.sh with the
-# Postgres tools and curl stubbed. sha1sum is real, on real temp files.
-# Run: bash kubernetes/apps/restore-drill/tests/test_immich.sh
 set -uo pipefail
 
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -10,7 +7,6 @@ source "$HERE/harness.sh"
 LOAD="$SCRIPTS/load-immich.sh"
 DRIVE="$SCRIPTS/drive-immich.sh"
 
-# setup <files sampled> <files that have a database row>
 setup() {
   local sampled=${1:-6} with_row=${2:-6} i p
   mkdir -p "$T/bin" "$T/scratch/immich/db" "$T/scratch/immich/library/upload/u/aa" "$T/run" "$T/tmp"
@@ -26,7 +22,6 @@ EOF
     echo "content $i" > "$T/scratch/immich$p"
     echo "$p" >> "$T/scratch/immich/sample.txt"
     if (( i <= with_row )); then
-      # database path -> hex sha1, as the asset table would hold it
       printf '%s\t%s\n' "/usr/src/app/upload/upload/u/aa/f$i.jpg" "$(sha1sum "$T/scratch/immich$p" | cut -d' ' -f1)" >> "$T/checksums.tsv"
     fi
   done
@@ -35,7 +30,6 @@ EOF
     printf '#!/usr/bin/env bash\necho "%s $*" >> "%s/pg.log"\n[[ "%s" == "${STUB_FAIL_TOOL:-}" ]] && { echo "%s: stub failure"; exit 1; }\nexit 0\n' \
       "$tool" "$T" "$tool" "$tool" > "$T/bin/$tool"
   done
-  # psql stub: version query, asset count, or a checksum lookup by -v p=<path>
   cat > "$T/bin/psql" <<'EOF'
 #!/usr/bin/env bash
 sql=$(cat 2>/dev/null </dev/stdin || true); all="$* $sql" path=""
@@ -57,7 +51,7 @@ case "$url" in
   */api/server/ping) [[ "${STUB_PING:-ok}" == "ok" ]] && printf '{"res":"pong"}' || exit 7 ;;
 esac
 EOF
-  printf '#!/usr/bin/env bash\nexit 2\n' > "$T/bin/getent"   # no cluster DNS
+  printf '#!/usr/bin/env bash\nexit 2\n' > "$T/bin/getent"
   chmod +x "$T/bin/"*
   export STUB_DIR="$T"
   : > "$T/pg.log"; : > "$T/gotify.args"
@@ -72,8 +66,6 @@ env_run() {
 run_load() { env_run "$LOAD"; }
 run_drive() { env_run "$DRIVE"; }
 scratch_is_empty() { [[ -z "$(ls -A "$T/scratch")" ]]; }
-
-# --- load-immich.sh -----------------------------------------------------------
 
 test_load_restores_the_dump() {
   setup
@@ -105,8 +97,6 @@ test_load_writes_stale_for_an_older_image() {
   yes run_load
   contains "$(cat "$T/run/STALE")" "immich image v3.3.5 is older than the restored data (3.4.0)"
 }
-
-# --- drive-immich.sh ----------------------------------------------------------
 
 test_isolation_broken_fails_and_wipes() {
   setup 6 6

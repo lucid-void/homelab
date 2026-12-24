@@ -1,24 +1,17 @@
-# Talos cluster definition — edit before running `talhelper genconfig`
-# See design/kubernetes.md for full rationale
-
 clusterName: homelab-k8s
-endpoint: https://172.16.20.10:6443    # API VIP — floats between control planes
+endpoint: https://172.16.20.10:6443
 talosVersion: v1.13.2
 kubernetesVersion: v1.36.1
 
 cniConfig:
-  name: none                            # Cilium installed post-bootstrap (Phase 9)
+  name: none
 
 additionalApiServerCertSans:
-  - 172.16.20.10                        # API VIP
-  - 172.16.20.11                        # cp-1
-  - 172.16.20.12                        # cp-2
-  - 172.16.20.13                        # cp-3
+  - 172.16.20.10
+  - 172.16.20.11
+  - 172.16.20.12
+  - 172.16.20.13
 
-# ---------------------------------------------------------------------------
-# Patches applied to EVERY node — control planes and the llm-1 worker alike.
-# Only genuinely role-specific config belongs under `controlPlane:` below.
-# ---------------------------------------------------------------------------
 patches:
   - |-
     machine:
@@ -158,7 +151,7 @@ nodes:
             gateway: 172.16.20.254
         dhcp: false
         vip:
-          ip: 172.16.20.10              # shared API VIP — held by whichever CP wins leader election
+          ip: 172.16.20.10
 
   - hostname: cp-2
     ipAddress: 172.16.20.12
@@ -180,9 +173,6 @@ nodes:
             - siderolabs/netbird
             - siderolabs/nut-client
             - siderolabs/qemu-guest-agent
-            # Intel iGPU driver for Jellyfin Quick Sync — cp-2 ONLY, matching
-            # the hostpci passthrough in infra/terraform/kubernetes.tf (only
-            # cp-2's VM has the device). See design/decisions/jellyfin.md.
             - siderolabs/i915
     networkInterfaces:
       - interface: ens18
@@ -226,12 +216,6 @@ nodes:
         vip:
           ip: 172.16.20.10
 
-  # Dedicated LLM inference worker — see design/llm-inference.md.
-  # Deliberately NOT a control plane: model inference must not share a node with
-  # an etcd member (page-cache eviction → fsync latency → leader-election churn),
-  # and 100 GB with image GC at 70% does not fit model weights. Tainted so the
-  # rest of the cluster stays off it; the matching `workload: llm` node label is
-  # what llama.cpp's nodeSelector targets. An OOM here costs the LLM, not etcd.
   - hostname: llm-1
     ipAddress: 172.16.20.14
     installDisk: /dev/sda
@@ -245,12 +229,6 @@ nodes:
                 - key: workload
                   value: llm
                   effect: NoSchedule
-    # NOTE: node-level on every node, NOT under networkInterfaces[]. talhelper's
-    # `Device` schema has no `nameservers` key and genconfig drops unknown keys
-    # instead of erroring, so the interface-level setting is a silent no-op; the
-    # control planes ran on Talos's default 1.1.1.1/8.8.8.8 because of it.
-    # Never add the in-cluster resolver (172.16.20.53) here: nodes need DNS to
-    # start the cluster that serves it. See design/decisions/dns.md.
     nameservers: *nodeNameservers
     schematic:
       customization:
@@ -263,9 +241,8 @@ nodes:
     networkInterfaces:
       - interface: ens18
         addresses: [172.16.20.14/24]
-        mtu: 9000                       # must match the CPs — Cilium MTU is pinned to 9000
+        mtu: 9000
         routes:
           - network: 0.0.0.0/0
             gateway: 172.16.20.254
         dhcp: false
-        # No `vip:` — the API VIP is held by control planes only.

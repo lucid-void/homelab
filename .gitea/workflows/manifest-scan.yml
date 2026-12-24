@@ -1,21 +1,5 @@
 name: Manifest Scan
 
-# Runs on Gitea Actions (the in-cluster gitea-runner, host mode, non-root):
-# see design/decisions/gitea-actions.md. Runs on every PR — no paths filter,
-# because a required check that never reports blocks the merge — and skips
-# its work inside the job when the PR touches none of the scanned paths.
-#
-# Validates Kubernetes manifests on any PR touching kubernetes/.
-# Two checks:
-#
-#   kubeconform — hard gate: any schema validation error fails the PR.
-#   kube-linter — delta gate: fails only if the PR *introduces* new
-#                 misconfiguration violations vs. the base branch.
-#                 Existing violations are shown in the PR comment but
-#                 do not block merging.
-#
-# Required status check name for branch protection: "Manifest Scan Passed"
-
 on:
   pull_request:
     types: [opened, synchronize, reopened]
@@ -26,7 +10,6 @@ env:
   KUBERNETES_VERSION: "1.36.0"
 
 jobs:
-  # ── Job 1: schema validation + misconfiguration scan ─────────────────────
   scan:
     name: Scan manifests
     runs-on: ubuntu-latest
@@ -56,11 +39,6 @@ jobs:
             echo "No scanned paths changed — nothing to scan."
           fi
 
-      # ── Install tools ────────────────────────────────────────────────────
-      # kubeconform's archive is cached, and re-verified against its upstream
-      # CHECKSUMS on every run (any PR can write the cache). kube-linter
-      # publishes no checksum file, so it is downloaded fresh each time. Tools
-      # go into a per-job bin directory: the root filesystem is read-only.
       - uses: actions/cache@v4
         if: steps.changes.outputs.relevant == 'true'
         with:
@@ -79,7 +57,6 @@ jobs:
             | tar -xz -C "$bin" kube-linter
           chmod +x "$bin/kubeconform" "$bin/kube-linter"
 
-      # ── kubeconform ──────────────────────────────────────────────────────
       - name: Run kubeconform
         id: kubeconform
         if: steps.changes.outputs.relevant == 'true'
@@ -139,7 +116,6 @@ jobs:
             '.resources[] | select(.status == "statusError" or .status == "statusInvalid") | "\(.filename):\(.status): \(.msg // .err)"' \
             > $RUNNER_TEMP/kubeconform-errors.txt 2>/dev/null || true
 
-      # ── kube-linter on base branch ───────────────────────────────────────
       - name: Run kube-linter on base branch
         id: linter-base
         if: steps.changes.outputs.relevant == 'true'
@@ -156,7 +132,6 @@ jobs:
           git checkout HEAD -- kubernetes/ 2>/dev/null || true
           git stash pop 2>/dev/null || true
 
-      # ── kube-linter on PR branch ─────────────────────────────────────────
       - name: Run kube-linter on PR branch
         id: linter-pr
         if: steps.changes.outputs.relevant == 'true'
@@ -174,7 +149,6 @@ jobs:
 
           comm -23 $RUNNER_TEMP/linter-pr-issues.txt $RUNNER_TEMP/linter-base-issues.txt > $RUNNER_TEMP/linter-new-issues.txt || true
 
-      # ── Compute delta ─────────────────────────────────────────────────────
       - name: Compute delta
         id: delta
         if: steps.changes.outputs.relevant == 'true'
@@ -192,7 +166,6 @@ jobs:
             echo 'EOF'
           } >> "$GITHUB_OUTPUT"
 
-      # ── Upload artifacts ─────────────────────────────────────────────────
       - name: Upload scan artifacts
         if: always() && steps.changes.outputs.relevant == 'true'
         uses: actions/upload-artifact@v4
@@ -206,7 +179,6 @@ jobs:
             ${{ runner.temp }}/linter-pr.json
             ${{ runner.temp }}/linter-new-issues.txt
 
-  # ── Job 2: gate + PR comment ──────────────────────────────────────────────
   manifest-scan-passed:
     name: Manifest Scan Passed
     needs: scan

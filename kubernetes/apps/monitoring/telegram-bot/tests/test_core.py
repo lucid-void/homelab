@@ -92,7 +92,7 @@ class TelegramTests(unittest.TestCase):
     def test_send_failure_is_swallowed(self):
         tg = core.Telegram("TOKEN", "123")
         with mock.patch.object(tg, "_call", side_effect=OSError("down")):
-            tg.send("hi")  # must not raise
+            tg.send("hi")
 
     def test_send_returns_true_on_success(self):
         tg = core.Telegram("TOKEN", "123")

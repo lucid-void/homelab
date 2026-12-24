@@ -1,6 +1,4 @@
 ---
-# Its own Flux Kustomization, so the Nix runner can be added, broken or removed
-# without touching the PR-check runners in ./runner.
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
 metadata:

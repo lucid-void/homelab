@@ -5,15 +5,6 @@ metadata:
   name: &app keycloak-operator
   namespace: flux-system
 spec:
-  # Deliberately NO targetNamespace. The upstream kustomization.yml already pins
-  # `namespace: keycloak` and runs a NamespaceTransformer with
-  # `setRoleBindingSubjects: allServiceAccounts`, so the ServiceAccount subjects in
-  # its RoleBindings and ClusterRoleBinding are rewritten correctly on its own.
-  # Setting targetNamespace here would fight that transformer, which is why this
-  # path carries its own namespace rather than being retargeted.
-  #
-  # Also no commonMetadata: this path installs upstream CRDs, and relabelling
-  # them buys nothing while making a future upstream diff noisier.
   interval: 1h
   path: ./kubernetes
   prune: true
@@ -22,8 +13,6 @@ spec:
     name: keycloak-operator
   wait: true
   timeout: 5m
-  # Upstream ships 450Mi for both, and the peak sits on that limit (446 MiB; median
-  # 301 MiB, 30 days to 2026-12-23).
   patches:
     - patch: |
         apiVersion: apps/v1

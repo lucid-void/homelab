@@ -31,10 +31,8 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 CONFIG = ".github/scripts/image-detect.toml"
 
-# These always run a container, so finding no image in one is itself suspicious.
 RUNS_IMAGES = {"Deployment", "StatefulSet", "DaemonSet", "ReplicaSet", "Job", "CronJob",
                "Pod", "HelmRelease"}
-# Flux sources: `ref.tag` is a git tag or a chart artifact, never a container.
 SOURCES = {"GitRepository", "OCIRepository"}
 
 VALUE = r"""["']?\s*(?::(?=\s)|(?<=["']):|=)\s*(?:[&!]\S+\s+)*(\S+)"""
@@ -89,10 +87,8 @@ def signs(text):
                 continue
             for m in pattern.finditer(body):
                 value = m[1].strip("\"',}]")
-                # A nested map or list: its own keys are looked at instead.
                 if value in NOT_A_VALUE or m[1][0] in "{[" or m[1].endswith(":") or value == "-":
                     continue
-                # An alias of something under an image key: checked where it is defined.
                 if value[0] == "*" and re.search(
                         r"[iI]mage[\"']?\s*:\s+&" + re.escape(value[1:]) + r"(?!\S)", body):
                     continue
@@ -116,7 +112,6 @@ def missed(text, found):
             used[line].append(ref)
     out = [(rule, line, value) for rule, line, value in signs(text)
            if not any(value in ref for ref in used.get(line, []))]
-    # A document that already has a missed sign above needs no second finding.
     known = used.keys() | {line for _, line, _ in out}
     for start, end, kind, name in documents(text.splitlines()):
         if kind in RUNS_IMAGES and not any(start <= line < end for line in known):
@@ -202,7 +197,6 @@ def main():
     if args.all:
         paths = git("ls-files", "-z", "kubernetes").split("\0")
     else:
-        # d: a deleted file has nothing left to scan
         paths = git("diff", "--name-only", "-z", "--diff-filter=d",
                     f"{args.base}...{args.head}", "--", "kubernetes").split("\0")
     paths = [p for p in paths if p.lower().endswith((".yml", ".yaml"))]

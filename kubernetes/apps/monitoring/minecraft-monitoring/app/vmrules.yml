@@ -1,14 +1,4 @@
 ---
-# Minecraft alerts. Route through Alertmanager → am-gotify-bridge → Gotify,
-# same path as proxmox-host.
-#
-# Metric sources:
-#   minecraft_status_*  → mc-monitor (:8080), protocol-level server ping
-#   (Velocity exports no metrics; proxy health comes from mc-monitor
-#    pinging minecraft-proxy, see mc-monitor.yml)
-#   container_*         → cAdvisor via kubelet scrape
-#   kube_*              → kube-state-metrics (vm-stack)
-#   kubelet_volume_*    → kubelet, PVC capacity
 apiVersion: operator.victoriametrics.com/v1beta1
 kind: VMRule
 metadata:
@@ -16,19 +6,9 @@ metadata:
   namespace: monitoring
 spec:
   groups:
-    # -----------------------------------------------------------------------
-    # Availability
-    # -----------------------------------------------------------------------
     - name: minecraft-availability
       rules:
         - alert: MinecraftServerDown
-          # Protocol-level: the server is not answering a Server List Ping, which
-          # is exactly what a player's client sees. Catches a wedged JVM that the
-          # pod's own probes might still call alive.
-          #
-          # Only for servers meant to be running: a backend scaled to 0 on
-          # purpose (replicas: 0 in its HelmRelease) is not an outage. The
-          # server_host `<name>-app.media...` maps to Deployment `<name>`.
           expr: >
             label_replace(minecraft_status_healthy{server_host!~".*minecraft-proxy.*"} == 0,
               "deployment", "$1", "server_host", "(.+)-app[.].*")
@@ -57,11 +37,6 @@ spec:
               themselves may still be fine.
 
         - alert: MinecraftProxyDown
-          # Velocity is a single point of failure for BOTH servers: it owns
-          # 172.16.20.52:25565 and every client connection passes through it.
-          # It publishes no metrics, so this is a protocol-level ping of the
-          # proxy itself — if this fires while MinecraftServerDown is quiet, the
-          # backends are healthy and the proxy is the fault.
           expr: minecraft_status_healthy{server_host=~".*minecraft-proxy.*"} == 0
           for: 5m
           labels:
@@ -74,17 +49,9 @@ spec:
               connection is proxied through it. Backends can still be reached
               in-cluster at {matcha,vanilla}-app.media.svc for triage.
 
-    # -----------------------------------------------------------------------
-    # Performance — the closest proxies for tick health available without a
-    # server-side plugin (see mc-monitor.yml for why there isn't one).
-    # -----------------------------------------------------------------------
     - name: minecraft-performance
       rules:
         - alert: MinecraftServerSlowPing
-          # The ping is answered on the main thread, so a sustained slow reply
-          # means the tick loop is behind — the symptom players experience as
-          # rubber-banding. Cross-check against MinecraftWorldVolumeAlmostFull
-          # and container CPU before blaming the world.
           expr: minecraft_status_response_time_seconds > 1
           for: 10m
           labels:
@@ -98,14 +65,6 @@ spec:
               chunk-loading event (new player exploring, worldgen) is in progress.
 
         - alert: MinecraftMemoryNearLimit
-          # The JVM heap is fixed by MEMORY; this watches the container ceiling,
-          # which must stay above heap + metaspace/GC/direct buffers. Crossing it
-          # means an OOMKill, not a GC pause.
-          # metrics_path is load-bearing: the kubelet exports
-          # container_memory_working_set_bytes from BOTH /metrics/cadvisor and
-          # /metrics/resource, so an unfiltered selector matches two identical
-          # series per pod and every alert is delivered twice (seen in Gotify
-          # 2026-08-03/04 as near-simultaneous duplicate pairs).
           expr: >
             container_memory_working_set_bytes{namespace="media",pod=~"matcha-.*|vanilla-.*",container="app",metrics_path="/metrics/cadvisor"}
             / on(pod) group_left
@@ -122,39 +81,9 @@ spec:
               it crosses. Either lower MEMORY (heap) or raise the container limit —
               the limit must exceed the heap by roughly 1.5Gi.
 
-    # -----------------------------------------------------------------------
-    # Storage
-    #
-    # These alerts deliberately do NOT use kubelet_volume_stats_*. That metric
-    # family is meaningless for both of this stack's volume types:
-    #
-    #   * matcha-data / vanilla-data are openebs-hostpath -- a plain directory on
-    #     the node EPHEMERAL partition with no quota, so the kubelet reports the
-    #     NODE filesystem. Both PVCs report identical numbers (~97Gi capacity),
-    #     which is cp-N's /var shared with containerd, etcd and logs.
-    #   * mc-backups is nfs-client, so it reports the whole ~21TiB Synology
-    #     volume, not the backup directory.
-    #
-    # The previous MinecraftWorldVolumeAlmostFull/MinecraftBackupVolumeAlmostFull
-    # pair alerted on those numbers under Minecraft names. They fired on causes
-    # that had nothing to do with Minecraft (the one real investigation traced a
-    # firing alert to ~30GB of unused container images against ~1.4GB of world)
-    # and could never have caught a world growing on its own. Worse, because both
-    # world PVCs resolve to the same node filesystem, one full node produced two
-    # identical alerts.
-    #
-    # World size now comes from a real `du` in the world-size sidecar, and node
-    # disk has its own honest alert in the vm-stack rules. Note there is no
-    # "world exceeded its claim" alert, because there is no claim to exceed --
-    # the 20Gi in pvc.yml is advisory, unenforced by openebs-hostpath.
-    # -----------------------------------------------------------------------
     - name: minecraft-storage
       rules:
         - alert: MinecraftWorldGrowingFast
-          # Worlds grow with exploration, not playtime, so a sudden climb means
-          # someone is running a chunk-generating trip (elytra, new dimension) or
-          # a chunk-loader is stuck. Catching the RATE is what gives useful
-          # warning; the absolute-size alert below is the backstop.
           expr: >
             increase(minecraft_server_data_size_bytes[6h]) > 2 * 1024 * 1024 * 1024
           for: 30m
@@ -171,9 +100,6 @@ spec:
               a stuck chunk-loader.
 
         - alert: MinecraftWorldLarge
-          # Absolute backstop. 20Gi is the (unenforced) claim in pvc.yml, so
-          # crossing 15Gi means the advisory number is about to stop being a
-          # useful description of reality.
           expr: minecraft_server_data_size_bytes > 15 * 1024 * 1024 * 1024
           for: 1h
           labels:
@@ -188,9 +114,6 @@ spec:
               /worldborder trim or a world reset.
 
         - alert: MinecraftWorldSizeExporterStale
-          # The whole point of the rules above is that they use a real
-          # measurement, so a silently dead exporter must not read as "no growth".
-          # The sidecar scans every 300s; 30m of staleness is six missed scans.
           expr: >
             time() - minecraft_world_size_last_scan_timestamp_seconds > 1800
           for: 15m

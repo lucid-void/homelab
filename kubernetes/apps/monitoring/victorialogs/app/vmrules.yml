@@ -9,7 +9,6 @@ spec:
     - name: victorialogs
       rules:
         - alert: VictoriaLogsDown
-          # absent() also covers a missing pod, Service or scrape.
           expr: |
             absent(up{job="vlsingle-victorialogs"} == 1)
           for: 15m
@@ -19,7 +18,6 @@ spec:
             summary: "VictoriaLogs has been down for 15m"
             description: "Logs wait in a 1 GB buffer on each node; once that is full the oldest are lost. Its data is on the Synology, so check the NAS first. See design/decisions/monitoring.md."
         - alert: VictoriaLogsNotReceiving
-          # Only when VictoriaLogs itself is up; otherwise VictoriaLogsDown fires.
           expr: |
             sum(rate(vl_rows_ingested_total{job="vlsingle-victorialogs"}[15m])) == 0
           for: 15m
@@ -29,9 +27,6 @@ spec:
             summary: "VictoriaLogs is up but has stored no new logs for 15m"
             description: "The cluster always logs something, so the collectors are not delivering. Check the vlagent-victorialogs DaemonSet in monitoring."
         - alert: VictoriaLogsNodeNotCollected
-          # The operator scrapes the collectors through a VMPodScrape, so their job is
-          # "<namespace>/<name>". Uses `up`, not the row rate: a healthy node can be quiet.
-          # `or vector(0)` keeps this working when no collector reports at all.
           expr: |
             (count(up{job="monitoring/vlagent-victorialogs"} == 1) or vector(0))
               < count(kube_node_info)

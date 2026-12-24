@@ -9,9 +9,6 @@ spec:
   commonMetadata:
     labels:
       app.kubernetes.io/name: *app
-  # Needs the VictoriaMetrics operator CRDs (VMServiceScrape / VMRule) from
-  # vm-stack. minecraft is not a hard dependency — mc-monitor simply reports the
-  # servers unhealthy until they exist, which is the correct behaviour.
   dependsOn:
     - name: vm-stack
   path: ./kubernetes/apps/monitoring/minecraft-monitoring/app

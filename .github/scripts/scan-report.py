@@ -42,13 +42,10 @@ import re
 import sys
 from collections import Counter, defaultdict
 
-# Standard CVSS v3.1 qualitative severity ranges.
 CVSS_BANDS = [(9.0, "Critical"), (7.0, "High"), (4.0, "Medium"), (0.0, "Low")]
 
 GATING = ("Critical", "High", "Unknown")
 
-# Package types installed by the distribution's package manager. Their file is only
-# the package database, so the package name alone says where the finding is.
 OS_PACKAGES = {"deb", "apk", "rpm", "alpm", "portage"}
 
 
@@ -69,12 +66,12 @@ class Finding:
 
     def __init__(self, vid, package, version, severity, ecosystem, place=""):
         self.vid = vid
-        self.ids = [vid]  # every advisory ID on this row; osv-scanner groups some
+        self.ids = [vid]
         self.package = package
         self.version = version
         self.severity = severity
         self.ecosystem = ecosystem
-        self.place = place  # the file the package was found in
+        self.place = place
 
     def as_row(self):
         return [self.package, self.version, self.vid, self.severity, self.ecosystem]
@@ -100,11 +97,9 @@ def parse_grype(path):
         artifact = match.get("artifact") or {}
         kind = artifact.get("type", "?")
         locations = artifact.get("locations") or []
-        # Supporting evidence (a copyright file, say) is not where the package lives.
         primary = [loc for loc in locations
                    if (loc.get("annotations") or {}).get("evidence") == "primary"]
         paths = sorted({loc.get("path", "?") for loc in primary or locations})
-        # grype's "Negligible" is a known severity: a low one, not an unknown one.
         severity = (vuln.get("severity") or "Unknown").capitalize()
         findings.append(
             Finding(
@@ -123,10 +118,7 @@ class OsvFormatError(ValueError):
     """osv-scanner's gh-annotations output is not in the shape parsed here."""
 
 
-# The vulnerability table osv-scanner renders per source file. Any other table
-# header means the format changed: fail loudly rather than count zero.
 OSV_HEADER = ["PACKAGE", "VULNERABILITY ID", "CVSS", "CURRENT VERSION", "FIXED VERSION"]
-# Only with --x-flag-deprecated-packages, which the workflow does not pass.
 OSV_DEPRECATION_HEADER = ["PACKAGE", "CURRENT VERSION", "DEPRECATED"]
 
 _GH_UNESCAPE = {"%25": "%", "%0D": "\r", "%0A": "\n"}
@@ -141,8 +133,6 @@ def _preferred_id(ids):
 
 
 def _source_path(path):
-    # osv-scanner prints the source relative to the job's working directory
-    # (`../../../../var/lib/dpkg/status`); image paths are absolute.
     while path.startswith("../"):
         path = path[3:]
     return path if path.startswith("/") else "/" + path
@@ -164,14 +154,14 @@ def parse_osv(path):
     with open(path, errors="replace") as fh:
         for line in fh:
             if not line.startswith("::error file="):
-                continue  # osv-scanner's own log lines share the stream
+                continue
             data = line.rstrip("\n").split("::", 2)[2]
             lines = re.sub("%25|%0D|%0A", lambda m: _GH_UNESCAPE[m.group(0)], data).split("\n")
             source = _source_path(lines[0])
             header, current, ids = None, None, None
             for row in lines[1:]:
                 if not row.startswith("|"):
-                    continue  # +----+ borders
+                    continue
                 cells = [c.strip() for c in row.strip().strip("|").split("|")]
                 if header is None:
                     header = cells
@@ -194,7 +184,7 @@ def parse_osv(path):
                     findings.append(current)
                 elif current is None:
                     raise OsvFormatError(f"continuation row before any package: {cells}")
-                elif vid:  # a multi-line FIXED VERSION cell leaves the ID blank
+                elif vid:
                     ids.append(vid)
                 current.vid = _preferred_id(ids)
                 current.ids = ids or ["?"]
@@ -276,7 +266,6 @@ def new_findings(old, new):
         matched = []
         for vid in finding.ids:
             candidates = available[vid, finding.package, place]
-            # Prefer an equal severity, so a Critical is left for another Critical.
             match = min((o for o in candidates if _covers(o, finding)),
                         key=lambda o: o.severity != finding.severity, default=None)
             matched.append((candidates, match))
@@ -458,8 +447,6 @@ def comment(args):
         if data:
             metas.append(data)
 
-    # A scan job that dies (OOM, runner restart) uploads no meta.json, so the
-    # matrix -- not the artifacts -- says which images should have a result.
     expected = []
     if args.matrix:
         expected = [e.get("new", "") for e in json.loads(args.matrix).get("include") or []]

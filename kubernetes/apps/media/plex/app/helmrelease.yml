@@ -36,7 +36,6 @@ spec:
               PGID: "2200"
               VERSION: docker
               ADVERTISE_IP: "https://plex.${CLUSTER_DOMAIN}:443,http://172.16.20.51:32400"
-              # PLEX_CLAIM: ""  # set once on first deploy if claiming a new server
             probes:
               liveness: &probes
                 enabled: true
@@ -55,10 +54,6 @@ spec:
                 memory: 512Mi
                 cpu: 100m
               limits:
-                # The owner's choice, as an experiment: the loudness analysis stays on and
-                # runs three jobs at once, and what those need is unmeasured (more than
-                # 8Gi). This is the most cp-1 can take, so do not raise it again. If kills
-                # continue, use the fallback in design/decisions/plex.md.
                 memory: 14Gi
 
     service:
@@ -73,18 +68,7 @@ spec:
         labels:
           lbpool: pool-b
         annotations:
-          # Pinned, because ADVERTISE_IP above hardcodes 172.16.20.51 — letting
-          # LB-IPAM pick freely could hand this Service .52 on a reconcile and
-          # silently break direct/GDM clients.
-          # This used to carry lbipam.cilium.io/sharing-key to share .51 with
-          # mc-router; that made two nodes announce one IP (one Lease per
-          # Service, leaders elected independently) and reset any long-lived
-          # connection whose ARP entry flipped. minecraft-proxy now owns .52.
           lbipam.cilium.io/ips: "172.16.20.51"
-        # Local: only the node running Plex announces .51 and takes the traffic, so
-        # LAN client -> .51 never hops to another node unencrypted. Plex now sees
-        # the real client IP instead of a node IP. Issue #207, see
-        # design/decisions/cilium-gateway.md.
         externalTrafficPolicy: Local
         ports:
           plex:

@@ -1,6 +1,4 @@
 ---
-# grype-db-refresh downloads grype from GitHub and the DB from Anchore's CDN.
-# DNS and the public internet only; no cluster, no LAN.
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:

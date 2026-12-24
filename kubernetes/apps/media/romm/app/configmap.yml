@@ -1,7 +1,4 @@
 ---
-# RomM's config.yml, mounted read-only over the (previously empty) file on the
-# romm-config PVC. Read-only means RomM's UI can no longer change exclusions or
-# platform bindings; manage those here instead.
 apiVersion: v1
 kind: ConfigMap
 metadata:

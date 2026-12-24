@@ -1,6 +1,4 @@
 ---
-# SQLite (tautulli.db) on nfs-client, like seerr and kavita: one writer, light load.
-# media-config-backup scales tautulli to 0 before it copies this claim.
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:

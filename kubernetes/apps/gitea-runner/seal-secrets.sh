@@ -1,14 +1,4 @@
 #!/usr/bin/env bash
-# Seals a runner registration token. Run from the repo root:
-#   seal-secrets.sh            -> runner/app/gitea-runner-sealed.yml
-#                                 token from lucid-void/homelab
-#   seal-secrets.sh runner-nix -> runner-nix/app/gitea-runner-nix-sealed.yml
-#                                 token from lucid-void/nixos-dotfiles
-# Prompts (input hidden) for the token: Gitea -> <repo> -> Settings -> Actions
-# -> Runners -> Create new runner (a repository-level token, so each runner
-# serves its own repo only).
-# Plaintext lives only in a mktemp dir that is shredded on exit.
-# See design/decisions/gitea-actions.md.
 set -euo pipefail
 
 repo_root=$(git rev-parse --show-toplevel)

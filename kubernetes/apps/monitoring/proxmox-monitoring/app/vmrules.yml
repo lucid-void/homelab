@@ -1,14 +1,4 @@
 ---
-# Alerts for the Proxmox host + its disks. All route through Alertmanager →
-# am-gotify-bridge → Gotify (the gotify webhook must be enabled in the vm-stack
-# HelmRelease — it was re-enabled alongside this work).
-#
-# Metric sources:
-#   smartctl_*  → smartctl_exporter (:9633)
-#   node_*      → node_exporter (:9100), incl. textfile metrics:
-#                   node_lvm_thinpool_data_percent / _metadata_percent
-#                   node_disk_corruption_events_total
-#   pve_*       → prometheus-pve-exporter (:9221)
 apiVersion: operator.victoriametrics.com/v1beta1
 kind: VMRule
 metadata:
@@ -16,9 +6,6 @@ metadata:
   namespace: monitoring
 spec:
   groups:
-    # -----------------------------------------------------------------------
-    # Host reachability + filesystem + disk latency
-    # -----------------------------------------------------------------------
     - name: proxmox-host
       rules:
         - alert: ProxmoxExporterDown
@@ -49,10 +36,6 @@ spec:
               ({{ $value | humanizePercentage }} available).
 
         - alert: ProxmoxHostMemoryHigh
-          # The host sits at about 81% from steady VM allocation (2026-11), so
-          # 90% stays quiet today and fires before the host starts swapping
-          # guests. MemAvailable is honest here: XFS/LVM, no ZFS ARC to inflate
-          # "used".
           expr: >
             1 - node_memory_MemAvailable_bytes{job="proxmox-node"}
             / node_memory_MemTotal_bytes{job="proxmox-node"}
@@ -69,9 +52,6 @@ spec:
               allocations before resizing or adding one (design/runbook/operations.md).
 
         - alert: ProxmoxDiskWriteLatencyHigh
-          # Mean write service time per I/O. Sustained high write latency on the
-          # host disk is exactly the condition that stalled etcd's WAL fsync
-          # before the migration — watch this one closely.
           expr: >
             rate(node_disk_write_time_seconds_total{job="proxmox-node"}[5m])
             / rate(node_disk_writes_completed_total{job="proxmox-node"}[5m])
@@ -86,9 +66,6 @@ spec:
               {{ $value | humanizeDuration }} (>100ms) over 10m. This is the
               host-side I/O stall pattern that previously destabilised etcd.
 
-    # -----------------------------------------------------------------------
-    # SMART — physical disk health / predictive failure
-    # -----------------------------------------------------------------------
     - name: proxmox-smart
       rules:
         - alert: SmartDeviceHealthFailed
@@ -151,10 +128,7 @@ spec:
               over-temperature.
 
         - alert: NvmeWearHigh
-          # smartctl_exporter reports percentage_used as a RAW INTEGER percent
-          # (1 = 1%, 100 = 100%), not a 0-1 fraction. So the threshold is on the
-          # 0-100 scale and the value is printed with a literal % — do NOT use
-          # humanizePercentage here (it would multiply by 100, e.g. 1 → "100%").
+          # percentage_used is 0-100, not a 0-1 fraction: do not use humanizePercentage.
           expr: smartctl_device_percentage_used > 80
           for: 1h
           labels:
@@ -175,9 +149,6 @@ spec:
             description: >
               {{ $labels.device }} is at {{ $value }}°C (>70°C) for 15m.
 
-    # -----------------------------------------------------------------------
-    # LVM-thin pool — exhaustion causes I/O errors / corruption
-    # -----------------------------------------------------------------------
     - name: proxmox-lvm-thin
       rules:
         - alert: LvmThinPoolDataHigh
@@ -204,9 +175,6 @@ spec:
               {{ $value }}%. Metadata exhaustion corrupts the pool and is far
               harder to recover from than data exhaustion.
 
-    # -----------------------------------------------------------------------
-    # Kernel-logged disk corruption / I/O errors (textfile collector)
-    # -----------------------------------------------------------------------
     - name: proxmox-corruption
       rules:
         - alert: DiskCorruptionDetected
@@ -222,9 +190,6 @@ spec:
               {{ $labels.pattern }}). Inspect /var/log/disk-corruption.log on
               172.16.20.3 and run a filesystem check.
 
-    # -----------------------------------------------------------------------
-    # Proxmox VE storage usage (pve-exporter)
-    # -----------------------------------------------------------------------
     - name: proxmox-pve
       rules:
         - alert: ProxmoxStorageAlmostFull

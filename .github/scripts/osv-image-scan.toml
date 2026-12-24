@@ -1,14 +1,3 @@
-# osv-scanner exceptions for the image-scan gate (.gitea/workflows/image-scan.yml),
-# passed with --config to both the new and the baseline scan.
-#
-# One entry per advisory, by exact ID, with the reason and links. Use the ID
-# osv-scanner prints (DEBIAN-CVE-..., not CVE-...): the bare CVE ID matches
-# nothing. No PackageOverrides: they would hide every finding on a package.
-# When to add or remove an entry: design/decisions/images.md.
-
-# glibc in every Debian image, CVSS 9.8, approved by the owner on 2026-12-15.
-# https://security-tracker.debian.org/tracker/CVE-2019-1010022
-# https://sourceware.org/bugzilla/show_bug.cgi?id=22850
 [[IgnoredVulns]]
 id = "DEBIAN-CVE-2019-1010022"
 reason = "Debian rates it unimportant and lists no fix; glibc upstream does not treat it as a security issue"

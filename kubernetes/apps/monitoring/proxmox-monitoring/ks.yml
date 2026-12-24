@@ -9,7 +9,6 @@ spec:
   commonMetadata:
     labels:
       app.kubernetes.io/name: *app
-  # Needs the VictoriaMetrics operator CRDs (VMStaticScrape / VMRule) from vm-stack.
   dependsOn:
     - name: vm-stack
   path: ./kubernetes/apps/monitoring/proxmox-monitoring/app

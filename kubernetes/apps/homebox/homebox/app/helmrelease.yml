@@ -36,10 +36,6 @@ spec:
               HBOX_MODE: production
               HBOX_STORAGE_DATA: /data
               HBOX_LOG_LEVEL: info
-              # Required since homebox 0.26.x — ≥32-byte pepper for hashing API
-              # keys; app panics on startup without it. Stable secret (rotating
-              # it invalidates all issued API keys). ../ks.yml patches the Secret name to
-              # homebox-openbao (OpenBao pilot); this one is the rollback value.
               HBOX_AUTH_API_KEY_PEPPER:
                 valueFrom:
                   secretKeyRef:

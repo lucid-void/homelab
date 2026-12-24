@@ -1,7 +1,4 @@
 ---
-# Third-party exporter (github.com/homeylab/tdarr-exporter); Tdarr has no native
-# Prometheus endpoint. Config is env-only: TDARR_URL, PROMETHEUS_PORT (9090),
-# PROMETHEUS_PATH (/metrics).
 apiVersion: apps/v1
 kind: Deployment
 metadata:

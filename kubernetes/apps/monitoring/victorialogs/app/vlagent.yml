@@ -1,5 +1,4 @@
 ---
-# Log collector, one pod per node (the operator makes a DaemonSet for k8sCollector).
 apiVersion: operator.victoriametrics.com/v1
 kind: VLAgent
 metadata:
@@ -8,26 +7,14 @@ metadata:
 spec:
   remoteWrite:
     - url: http://vlsingle-victorialogs.monitoring.svc.cluster.local:9428/insert/native
-  # On-node buffer for when VictoriaLogs or the NAS is down. When it is full the oldest
-  # logs are dropped. The default is unlimited.
   remoteWriteSettings:
     maxDiskUsagePerURL: 1GB
   k8sCollector:
     enabled: true
-    # These apps print credentials, so their log files are never opened: Proton Mail
-    # Bridge logs failed IMAP LOGINs with the password, the *arr apps log their Postgres
-    # connection string at startup. Add any new *arr app here before deploying it.
-    # The last clause is noise, not secrets: Trivy scan pods print their whole report,
-    # which the operator reads from the pod and stores as VulnerabilityReport objects.
     excludeFilter: >-
       kubernetes.pod_name:~"^(protonmail-bridge|sonarr|radarr|prowlarr)-"
       or (kubernetes.pod_namespace:=security kubernetes.pod_name:~"^scan-vulnerabilityreport-")
-    # Not the default /var/log/containers on purpose. With the default the operator
-    # mounts the node's whole /var/log and /var/lib, and /var/lib holds the kubelet's
-    # copy of every Secret on the node.
     logsPath: /logs/containers
-  # Read positions and the buffer. Setting it stops the operator adding its own volume,
-  # so it is declared below.
   tmpDataPath: /var/lib/vlagent-data
   volumes:
     - name: containers
@@ -36,8 +23,6 @@ spec:
     - name: pods
       hostPath:
         path: /var/log/pods
-    # No `type`: containerd creates the directory on the node. A `type` is checked by
-    # the Talos kubelet inside its own mount namespace, where the path does not exist.
     - name: data
       hostPath:
         path: /var/lib/vlagent-data
@@ -45,7 +30,6 @@ spec:
     - name: containers
       mountPath: /logs/containers
       readOnly: true
-    # Same path as on the node: the files above are absolute symlinks into it.
     - name: pods
       mountPath: /var/log/pods
       readOnly: true
@@ -56,10 +40,7 @@ spec:
       operator: Equal
       value: llm
       effect: NoSchedule
-  # Stays root, to read log files owned by root (0640), but with every capability
-  # dropped and a read-only root filesystem.
   useStrictSecurity: true
-  # Estimates (2026-12-23), not measured: resize from cAdvisor history.
   resources:
     requests:
       memory: 64Mi

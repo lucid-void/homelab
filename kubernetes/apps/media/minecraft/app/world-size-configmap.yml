@@ -1,26 +1,4 @@
 ---
-# Real per-world disk usage.
-#
-# Why this exists: `kubelet_volume_stats_*` is useless for these PVCs. An
-# openebs-hostpath volume is a plain directory on the node's EPHEMERAL partition
-# with NO quota, so the kubelet reports the *node filesystem* for every hostpath
-# claim -- matcha-data and vanilla-data both report ~97Gi capacity and identical
-# usage, which is cp-N's /var, not the world. (The same is true the other way for
-# nfs-client claims, which all report the whole 21TiB Synology volume.) That made
-# the old MinecraftWorldVolumeAlmostFull alert fire on unrelated node disk growth
-# -- container image accumulation, mostly -- while naming Minecraft as the cause,
-# and it could never have caught a world growing on its own.
-#
-# `du` is the only honest source here. It is I/O-heavy on a large world, so the
-# scan runs on a timer in a background thread and the HTTP handler only ever
-# serves the last completed result -- a scrape never blocks on the filesystem.
-#
-# Sizes use st_blocks*512 (actual allocated blocks, what `du` reports) rather
-# than st_size, so sparse region files are not overstated.
-#
-# NOTE: this is a separate ConfigMap key holding a real .py file rather than
-# Python inlined into a shell block scalar -- 0-indent Python inside a YAML `|`
-# breaks the kustomize parser (see .claude/CLAUDE.md).
 apiVersion: v1
 kind: ConfigMap
 metadata:

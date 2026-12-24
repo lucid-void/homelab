@@ -35,7 +35,6 @@ spec:
 
     controllers:
       app:
-        # The app migrates the schema at startup: never run the old version against it.
         strategy: Recreate
         annotations:
           reloader.stakater.com/auto: "true"
@@ -43,7 +42,6 @@ spec:
           app:
             image:
               repository: ghcr.io/reactive-resume/reactive-resume
-              # Full tag only: upstream moves `v6` and `v6.1`.
               tag: v6.1.3
             env:
               TZ: Europe/Brussels
@@ -55,13 +53,10 @@ spec:
                     key: password
               DATABASE_URL:
                 value: postgresql://reactiveresume:$(DB_PASSWORD)@postgres-rw.postgres.svc.cluster.local:5432/reactiveresume
-                # Kubernetes expands $(DB_PASSWORD) only if it is listed first.
                 dependsOn: DB_PASSWORD
-              # Pod CIDR: the Gateway's Envoy connects from a Cilium address in it.
               TRUSTED_PROXIES: 10.244.0.0/16
               OAUTH_PROVIDER_NAME: Keycloak
               OAUTH_DISCOVERY_URL: https://sso.${CLUSTER_DOMAIN}/realms/homelab/.well-known/openid-configuration
-              # Do not add FLAG_DISABLE_SIGNUPS: it also blocks a first SSO login.
               FLAG_DISABLE_EMAIL_AUTH: "true"
             envFrom:
               - secretRef:
@@ -75,8 +70,6 @@ spec:
                     port: 3000
                   periodSeconds: 5
                   failureThreshold: 60
-              # TCP, not /api/health: that one checks Postgres, and a database outage
-              # must not restart the app.
               liveness:
                 enabled: true
                 custom: true
@@ -99,7 +92,6 @@ spec:
               capabilities:
                 drop: ["ALL"]
             resources:
-              # Upstream asks for 1 GB; 30 days to 2026-12-23 showed median 198, peak 254 MiB.
               requests:
                 cpu: 50m
                 memory: 256Mi

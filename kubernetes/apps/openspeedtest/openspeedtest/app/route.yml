@@ -17,8 +17,5 @@ spec:
     - backendRefs:
         - name: openspeedtest
           port: 3000
-      # Cilium leaves Envoy's 15s route timeout in place when a route sets
-      # none. One upload POST is up to ~35 MB (the image's client_max_body_size),
-      # which a slow Wi-Fi client can take longer than 15s to send.
       timeouts:
         request: 60s

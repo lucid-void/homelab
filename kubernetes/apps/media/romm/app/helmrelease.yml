@@ -23,16 +23,9 @@ spec:
       retries: 3
   values:
     controllers:
-      # ROM manager: scans a library, fetches box art/metadata (IGDB/ScreenScraper/
-      # Hasheous), serves a web UI, and exposes the library to Tinfoil/DBI on a
-      # modded Switch. Single controller "app" → Deployment/Service named "romm".
-      # The image runs as root and ignores PUID/PGID (rommapp/romm#1302), so no
-      # securityContext override — it primarily *reads* the media share.
       app:
         replicas: 1
         annotations:
-          # Restart when the sealed OIDC secret is (re)created so RomM picks up
-          # the Keycloak credentials. Absent secret => OIDC simply off.
           reloader.stakater.com/auto: "true"
         containers:
           app:
@@ -41,7 +34,6 @@ spec:
               tag: "5.5.2"
             env:
               TZ: Europe/Brussels
-              # --- Database (external CNPG Postgres) ---
               ROMM_DB_DRIVER: postgresql
               DB_HOST: postgres-rw.postgres.svc.cluster.local
               DB_PORT: "5432"
@@ -52,83 +44,24 @@ spec:
                   secretKeyRef:
                     name: romm-role-secret
                     key: password
-              # Session/JWT signing key — must stay stable (openssl rand -hex 32).
               ROMM_AUTH_SECRET_KEY:
                 valueFrom:
                   secretKeyRef:
                     name: romm-secret
                     key: ROMM_AUTH_SECRET_KEY
-              # Keyless metadata source. Hash-based only, so it can never match
-              # switch/switch-2 — both are in RomM's NON_HASHABLE_PLATFORMS
-              # (backend/handler/filesystem/roms_handler.py), meaning no md5/sha1/
-              # crc is ever computed for them on any scan type. Kept on for the
-              # hashable platforms.
               HASHEOUS_API_ENABLED: "true"
-              # Switch titledb import is OFF: while its store exists, the Tinfoil
-              # feed carries a `titledb` block, and CyberFoil lists every entry
-              # of it as its own row with no download URL, an unselectable
-              # duplicate next to each real file row. Turning the schedule off
-              # is not enough: the store file under /romm/resources/metadata/
-              # must also be deleted once (owner does that by hand). Never run
-              # "Update Switch TitleDB" from Administration → Tasks, or the
-              # duplicates return. RomM's startup only re-queues the import when
-              # it drops a store left by an older release, so a missing store
-              # stays missing.
               ENABLE_SCHEDULED_UPDATE_SWITCH_TITLEDB: "false"
-              # Tinfoil/CyberFoil authenticate the feed fetch with basic auth but
-              # do not carry those credentials to the per-ROM download URLs the
-              # feed returns, so the endpoints must be reachable unauthenticated.
-              # Scope is wider than the name suggests: this drops the auth
-              # requirement from the feed, ROM read/download AND firmware
-              # endpoints (endpoints/feeds.py, roms/__init__.py, roms/files.py,
-              # firmware.py) — anyone who can reach the Gateway can enumerate and
-              # download the library without logging in. Acceptable here because
-              # romm.${CLUSTER_DOMAIN} resolves to an internal IP with no port forward
-              # and is reachable only from the LAN or over Netbird; it would not
-              # be if RomM were ever published.
               DISABLE_DOWNLOAD_ENDPOINT_AUTH: "true"
-              # rom-converto reads Switch title ids out of encrypted NSP/XCI files
-              # at scan time. It needs the owner's prod.keys in the switch
-              # firmware folder (<library>/bios/switch/prod.keys, i.e.
-              # Games/bios/switch on the Media share); RomM runs the CLI from that
-              # folder and it finds the file there. Without keys it reads nothing
-              # and the scan carries on as before.
               ROM_CONVERTO_ENABLED: "true"
-              # v5 gate on OIDC auto-registration. Upstream defaults to "true";
-              # pinned here so a future default flip can't silently close (or
-              # open) self-registration. True is required for first login —
-              # Keycloak is the only user store, so a RomM account only exists
-              # once its Keycloak user has signed in once. Set here rather than
-              # in the sealed secret, so this does not fight romm-oidc-secret.
               OIDC_ALLOW_REGISTRATION: "true"
-              # Applied on every login. RomM refuses a token that carries this claim
-              # without a matching role.
               OIDC_CLAIM_ROLES: romm_roles
               OIDC_ROLE_ADMIN: admin
               OIDC_ROLE_VIEWER: user
-              # 5.4 narrowed the default from "*" to loopback only. The Gateway
-              # (Cilium Envoy) is not loopback, so without this RomM ignores
-              # X-Forwarded-Proto/For: redirects come back as http:// behind
-              # the https hostname and the audit log records the proxy IP.
-              # "*" restores the pre-5.4 behaviour; safe because the pod is
-              # only reachable through the Gateway.
               FORWARDED_ALLOW_IPS: "*"
             envFrom:
-              # OIDC_ENABLED/PROVIDER/CLIENT_ID/CLIENT_SECRET/REDIRECT_URI/
-              # SERVER_APPLICATION_URL — all from romm-oidc-sealed.yml.
-              # optional: on a fresh cluster RomM boots with OIDC disabled (local
-              # admin via the first-run setup wizard) until the secret appears.
               - secretRef:
                   name: romm-oidc-secret
                   optional: true
-              # IGDB_CLIENT_ID/IGDB_CLIENT_SECRET from a Twitch developer app
-              # (igdb-sealed.yml). Name-based matching — the only source that can
-              # identify switch/switch-2 titles, since those platforms are never
-              # hashed and Hasheous is hash-only. NOTE: app-template v3.7.3 strips
-              # `optional` from envFrom.secretRef on regular containers as well as
-              # initContainers, so this reference is effectively mandatory — the
-              # SealedSecret must exist or the pod sits in
-              # CreateContainerConfigError. Keep both in the same commit.
               - secretRef:
                   name: romm-igdb-secret
                   optional: true
@@ -159,7 +92,6 @@ spec:
             port: 8080
 
     persistence:
-      # config.yml, IGDB/ScreenScraper artwork cache, uploaded saves & states.
       config:
         existingClaim: romm-config
         globalMounts:
@@ -169,8 +101,6 @@ spec:
             subPath: resources
           - path: /romm/assets
             subPath: assets
-      # config.yml from the romm-configfile ConfigMap, read-only (RomM handles a
-      # read-only config.yml: UI config edits are refused, the rest works).
       configfile:
         type: configMap
         name: romm-configfile
@@ -178,14 +108,10 @@ spec:
           - path: /romm/config/config.yml
             subPath: config.yml
             readOnly: true
-      # Embedded Valkey job queue/cache — ephemeral, regenerated on restart.
-      # Kept off NFS to avoid AOF/fsync locking issues over the share.
       redis:
         type: emptyDir
         globalMounts:
           - path: /redis-data
-      # ROM library on the Synology Media share (Games/). RomM expects the roms
-      # under <library>/roms/<platform>/ — e.g. Games/roms/switch/*.nsp.
       library:
         existingClaim: media-nfs
         globalMounts:

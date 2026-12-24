@@ -5,10 +5,6 @@ metadata:
   name: kubent-script
   namespace: security
 data:
-  # The kubent initContainer wrote its findings to /work/kubent.out (text, or
-  # absent/empty when the cluster is clean). This container only reads that file
-  # and reports the result to Gotify. It also echoes the findings to stdout so
-  # `kubectl logs -c notify` still shows them for manual pre-upgrade prechecks.
   notify.sh: |
     #!/bin/sh
     GOTIFY_URL="http://gotify.monitoring.svc.cluster.local"

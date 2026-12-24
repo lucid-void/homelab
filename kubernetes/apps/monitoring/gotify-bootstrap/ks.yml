@@ -5,8 +5,6 @@ metadata:
   name: &app gotify-bootstrap
   namespace: flux-system
 spec:
-  # No targetNamespace: it would move the Roles for the other namespaces into
-  # monitoring. Every resource in ./app sets its own namespace.
   commonMetadata:
     labels:
       app.kubernetes.io/name: *app
@@ -14,11 +12,6 @@ spec:
     - name: gotify
   path: ./kubernetes/apps/monitoring/gotify-bootstrap/app
   prune: true
-  # Editing bootstrap.sh changes the generated ConfigMap's hash, which changes the
-  # Job's pod spec — and a Job spec is immutable. Without force, that apply fails
-  # with `field is immutable` and the Kustomization sits NotReady until someone
-  # deletes the Job by hand. With it, Flux recreates the Job, which is exactly the
-  # "re-run on change" behaviour.
   force: true
   sourceRef:
     kind: GitRepository

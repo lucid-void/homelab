@@ -1,13 +1,7 @@
 #!/usr/bin/env bash
-# Tests for block-destructive.sh: feed it hook JSON, check block (exit 2) vs
-# allow (exit 0). Nothing here runs the commands themselves.
-# Usage: .claude/hooks/block-destructive.test.sh   (exit 1 on any failure)
 set -uo pipefail
 HOOK="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/block-destructive.sh"
 
-# Two throwaway repos, one on main and one on a feature branch, with a Gitea
-# and a GitHub remote. Kept out of /tmp so "outside the worktree" stays
-# outside the /tmp exception.
 FX=$(mktemp -d "${XDG_CACHE_HOME:-$HOME/.cache}/block-destructive-test.XXXXXX")
 trap 'rm -rf "$FX"' EXIT
 for b in main feat; do
@@ -20,11 +14,11 @@ done
 git -C "$FX/feat" checkout -q -b feature
 git -C "$FX/feat" checkout -q -b no-upstream
 git -C "$FX/feat" checkout -q feature
-git -C "$FX/feat" config branch.feature.remote gitea          # as after git push -u gitea feature
+git -C "$FX/feat" config branch.feature.remote gitea
 git -C "$FX/feat" config branch.feature.merge refs/heads/feature
 
 pass=0 fail=0
-check() {   # check block|allow main|feat COMMAND
+check() {
   local want=$1 where=$2 cmd=$3 got rc
   jq -n --arg c "$cmd" --arg d "$FX/$where" '{tool_name:"Bash",cwd:$d,tool_input:{command:$c}}' \
     | (cd "$FX/$where" && "$HOOK") >/dev/null 2>&1
@@ -33,7 +27,6 @@ check() {   # check block|allow main|feat COMMAND
   if [[ $got == "$want" ]]; then ((pass++)); else ((fail++)); printf 'FAIL want %-5s got %-6s [%s] %s\n' "$want" "$got" "$where" "$cmd"; fi
 }
 
-# --- git push
 check block feat 'git push gitea main'
 check block feat 'git push --force gitea main'
 check block feat 'git push -f gitea main'
@@ -52,7 +45,7 @@ check block feat 'git -C ../main push'
 check block feat 'git -c push.default=current push gitea main'
 check block feat 'cd ../main && git push'
 check block feat 'git push origin feature'
-git -C "$FX/feat" checkout -q no-upstream    # no upstream: a bare push defaults to origin = GitHub
+git -C "$FX/feat" checkout -q no-upstream
 check block feat 'git push'
 git -C "$FX/feat" checkout -q feature
 check block feat 'git push git@github.com:o/r.git feature'
@@ -74,7 +67,6 @@ check allow feat $'(( x = 1<<2 ))\ngit push gitea feature'
 check block feat $'git -C\ngit push gitea main'
 check allow feat 'git -C'
 check allow feat 'git -c'
-# --- other git
 check block feat 'git reset --hard'
 check block feat 'git reset --hard HEAD~1'
 check block feat 'git clean -f'
@@ -104,7 +96,6 @@ check allow feat 'git checkout -- file.txt'
 check allow feat 'git restore --staged .'
 check allow feat 'git restore file.txt'
 check allow feat 'git status && git log --oneline -5'
-# --- rm
 check block feat 'rm -rf /'
 check block feat 'rm -rf ~'
 check block feat 'rm -rf ~/'
@@ -130,7 +121,6 @@ check allow feat 'rm -rf sub/*'
 check allow feat 'rm -rf /tmp/scratch/build'
 check allow feat 'rm -f /etc/not-recursive-so-not-checked'
 check allow feat 'rm file.txt'
-# --- kubectl / flux / talosctl / tofu
 check block feat 'kubectl delete namespace media'
 check block feat 'kubectl delete ns media'
 check block feat 'kubectl -n x delete ns y'
@@ -173,7 +163,6 @@ check allow feat 'talosctl upgrade-k8s --to 1.34.0 --dry-run'
 check allow feat 'talosctl -n 172.16.20.11 etcd status'
 check allow feat 'talosctl -n 172.16.20.11 dmesg'
 check allow feat 'tofu plan'
-# --- compound commands, wrappers, substitutions
 check block feat 'echo ok; git push gitea main'
 check block feat 'true | git reset --hard'
 check block feat $'ls\ngit clean -fd'
@@ -189,7 +178,6 @@ check block feat '{ git branch -D x; }'
 check block feat 'git status && rm -rf / 2>/dev/null'
 check block feat 'git branch | xargs git branch -D'
 check block feat 'git push gitea main 2>&1 | tail -5'
-# --- text that only mentions a command
 check allow feat 'git commit -m "never git push gitea main or git reset --hard"'
 check allow feat "echo 'kubectl delete ns media'"
 check allow feat 'grep -rn "rm -rf /" .'
@@ -198,7 +186,6 @@ check allow feat $'cat > notes.md <<\'EOF\'\ngit push gitea main\nrm -rf /\nEOF\
 check allow feat 'gh pr view 1 --json body | jq -r .body'
 check allow feat $'git commit -m "$(cat <<\'EOF\'\nfix: don\'t git reset --hard, it\'s bad\nEOF\n)"'
 check block feat $'git commit -m "$(cat <<\'EOF\'\nfix: it\'s fine\nEOF\n)" && git push gitea main'
-# --- input handling
 out=$(printf 'not json' | "$HOOK" 2>&1); rc=$?
 [[ $rc == 2 ]] && ((pass++)) || { ((fail++)); echo "FAIL unparseable input: exit $rc"; }
 out=$(printf '{"tool_input":{}}' | "$HOOK" 2>&1); rc=$?

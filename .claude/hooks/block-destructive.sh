@@ -1,41 +1,15 @@
 #!/usr/bin/env bash
-# Claude Code PreToolUse hook (Bash): refuse shell commands that destroy work
-# or state in a way git and Flux cannot undo. Exit 2 with the reason on stderr
-# blocks the call and feeds that reason back to the agent; exit 0 allows it.
 #
-# A GUARD AGAINST MISTAKES, NOT A SECURITY BOUNDARY. It reads the command the
-# way a shell would only roughly. It cannot see:
-#   - commands inside a script file, a Makefile/justfile recipe, a git alias,
-#     a shell function, or `ssh host '...'`
-#   - a variable's value (`git push gitea "$BR"`), except that rm refuses a
-#     target it cannot resolve
-#   - `bash <<EOF` heredoc bodies (heredocs are skipped so their text does not
-#     trigger false blocks), and `find -delete`, `dd`, `mv`, `shred`, etc.
-#   - the effect of a manifest (`kubectl delete -f ns.yaml`, `helm uninstall`)
-#   - a `git checkout`/`switch` earlier in the same command: the branch is
-#     read before the command runs (a `cd` is followed, `git -C` too)
-# Anyone determined, or a command built at runtime, gets past it.
 #
-# FAILS CLOSED: if jq is missing or the hook input is not valid JSON, every
-# Bash call is blocked with a message saying why, and so is a command too
-# large to lex within 20 s (settings.json gives the hook 30 s; a hook that
-# times out is a non-blocking error, so the command would run). A guard that
-# silently turns itself off is worse than a loud one. An input with no
-# command is allowed. Speed: ~0.2 s for a 140 KB heredoc, ~1 s per 25 KB of
-# dense shell, and an early exit when no guarded tool is named at all.
 #
-# What it blocks, and why each rule exists, is in block() calls below; the
-# cases are pinned by .claude/hooks/block-destructive.test.sh. The owner runs
-# anything blocked here from their own terminal.
 #
 # Parts adapted from mattpocock/skills misc/git-guardrails-claude-code
 # (block-dangerous-git.sh), MIT License, Copyright (c) Matt Pocock.
 set -uo pipefail
-# Claude Code runs the command on any exit other than 2, so a crash in this
-# script would let it through: turn every unexpected exit code into a block.
+# Any exit code other than 2 lets the command run, so turn a crash into a block.
 # shellcheck disable=SC2154  # rc is assigned inside the trap string
 trap 'rc=$?; (( rc == 0 || rc == 2 )) || { echo "hook error $rc, blocking" >&2; exit 2; }' EXIT
-export LC_ALL=C   # byte-indexed string slicing: fast and predictable
+export LC_ALL=C
 shopt -s extglob
 
 PROTECTED_BRANCH_RE='^(main|master)$'
@@ -46,33 +20,21 @@ block() {
   exit 2
 }
 
-# ---------------------------------------------------------------- input
 command -v jq >/dev/null 2>&1 \
   || block "jq is not installed, so the hook cannot read the command and blocks every Bash call. Install jq (apt install jq / mise use -g jq)."
 INPUT=$(cat)
 COMMAND=$(jq -er '.tool_input.command // ""' <<<"$INPUT" 2>/dev/null) \
   || block "the hook input could not be parsed as JSON, so the command was not checked."
 [[ -z "${COMMAND//[[:space:]]/}" ]] && exit 0
-# Fast path: no guarded tool named anywhere, nothing to parse.
 [[ $COMMAND =~ (^|[^A-Za-z0-9_-])(git|rm|kubectl|flux2?|talosctl|tofu|terraform|just)([^A-Za-z0-9_-]|$) ]] || exit 0
 CWD=$(jq -r '.cwd // empty' <<<"$INPUT" 2>/dev/null)
 [[ -d "$CWD" ]] || CWD=$PWD
 
-# ---------------------------------------------------------------- lexer
-# lex STRING -> global array TOKS. Words are unquoted; a command boundary
-# (; & && || | |& newline ( ) { }-groups, backticks) is the token $SEP.
-# The body of every $(...) / `...` / <(...) is also pushed onto SUBCMDS to be
-# checked as a command of its own, and stays in the word as literal text.
-# Comments and heredoc bodies are dropped; redirect targets are dropped.
 SEP=$'\x1f'
 SUBCMDS=()
 
-# Speed: bash's ${s:i:n} costs O(length of s), so a char-by-char lexer over a
-# 100 KB command takes minutes. Every slice is taken from W, an 8 KB window of
-# s starting at WB, and runs of ordinary characters are taken with one regex.
-# The lexer's string is $s (dynamic scope: scan_paren and span read lex's).
 win() { (( $1 >= WB && $1 + 1024 <= WB + 8192 )) || { WB=$1; W=${s:$1:8192}; }; }
-sl() {   # sl OFFSET LEN -> R = that slice of $s
+sl() {
   if (( $2 > 4096 )); then R=${s:$1:$2}; return; fi
   (( $1 >= WB && $1 + $2 <= WB + 8192 )) || { WB=$1; W=${s:$1:8192}; }
   R=${W:$1-WB:$2}
@@ -83,15 +45,13 @@ RE_BT='^[^`]*'
 RE_NL=$'^[^\n]*'
 RE_PAREN=$'^[^\'"\\\\()<\n]*'
 RE_WORD=$'^[^\'"\\\\$`# \t\n;(){}|&<>]*'
-span() {   # span OFFSET RE -> SPAN = length of the run matching RE at OFFSET
+span() {
   local k=0 m
   while :; do
     win $(( $1+k )); [[ ${W:$1+k-WB:512} =~ $2 ]]; m=${#BASH_REMATCH[0]}; ((k+=m)); (( m < 512 )) && break
   done
   SPAN=$k
 }
-# scan_paren I -> END = index just after the ')' matching the '(' before I.
-# Skips heredoc bodies, so an apostrophe in one does not open a quote.
 scan_paren() {
   local i=$1 depth=1 q='' c hdd='' line
   while (( i < n )); do
@@ -139,7 +99,7 @@ lex() {
     word=''; inword=0
   }
   sep() { emit; (( ${#TOKS[@]} )) && [[ ${TOKS[-1]} == "$SEP" ]] || TOKS+=("$SEP"); }
-  subst() {   # subst START BODY_START : $(...) / <(...) from START, body from BODY_START
+  subst() {
     scan_paren $2
     sl $2 $(( END-$2-1 )); SUBCMDS+=("$R")
     sl $1 $(( END-$1 )); word+=$R; inword=1; i=$END
@@ -176,7 +136,7 @@ lex() {
         word+=$c1; inword=1; ((i+=2)); continue ;;
       '$')
         if [[ $c1 == '(' ]]; then subst $i $((i+2)); continue
-        elif [[ $c1 == "'" ]]; then ((i++)); continue   # $'...' ~ '...'
+        elif [[ $c1 == "'" ]]; then ((i++)); continue
         fi
         word+=$c; inword=1; ((i++)); continue ;;
       '`')
@@ -190,7 +150,7 @@ lex() {
       ' '|$'\t') emit; ((i++)); continue ;;
       $'\n')
         emit
-        if [[ -n $hd && $hd != '?' ]]; then   # skip the heredoc body
+        if [[ -n $hd && $hd != '?' ]]; then
           delim=$hd; hd=''
           while (( i < n )); do
             ((i++)); span $i "$RE_NL"; j=$((i+SPAN))
@@ -203,11 +163,10 @@ lex() {
         sep; ((i++)); continue ;;
       ';'|'('|')'|'{'|'}')
         if [[ $c == '(' && $c1 == '(' ]] && (( ! inword )); then
-          # (( arithmetic )): skip it whole, so 1<<2 is not read as a heredoc
           sep; scan_paren $((i+1)); i=$END; sep; continue
         fi
         if [[ $c == [{}] ]] && { (( inword )) || [[ $c == '{' && $c1 != [[:space:]] ]]; }; then
-          word+=$c; inword=1; ((i++)); continue   # brace expansion / ${...}, not a group
+          word+=$c; inword=1; ((i++)); continue
         fi
         sep; ((i++)); continue ;;
       '|') sep; ((i++)); [[ $c1 == [\|\&] ]] && ((i++)); continue ;;
@@ -216,20 +175,20 @@ lex() {
         else sep; ((i++)); [[ $c1 == '&' ]] && ((i++)); continue
         fi ;&
       '<'|'>')
-        if [[ $c1 == '(' ]]; then subst $i $((i+2)); continue; fi   # <(...) >(...)
-        [[ $word =~ ^[0-9]*$ ]] && { word=''; inword=0; }   # 2> : drop the fd
+        if [[ $c1 == '(' ]]; then subst $i $((i+2)); continue; fi
+        [[ $word =~ ^[0-9]*$ ]] && { word=''; inword=0; }
         emit
         win $i
-        if [[ ${W:i-WB:3} == '<<<' ]]; then ((i+=3)); continue   # here-string: a plain word
+        if [[ ${W:i-WB:3} == '<<<' ]]; then ((i+=3)); continue
         elif [[ ${W:i-WB:2} == '<<' ]]; then
           ((i+=2)); hd_strip=0; [[ ${W:i-WB:1} == '-' ]] && { hd_strip=1; ((i++)); }
-          hd='?'; continue                                     # next word = delimiter
+          hd='?'; continue
         fi
         while (( i < n )) && [[ ${W:i-WB:1} == [\<\>\&\|] ]]; do ((i++)); done
         if [[ ${W:i-WB:1} == [0-9-] && ${W:i-WB-1:1} == '&' ]]; then
           while (( i < n )) && [[ ${W:i-WB:1} == [0-9-] ]]; do ((i++)); done
         else
-          skipnext=1                                           # the redirect target
+          skipnext=1
         fi
         continue ;;
     esac
@@ -238,12 +197,11 @@ lex() {
   emit
 }
 
-# ---------------------------------------------------------------- helpers
 SEGMENT_CWD=$CWD
 
 git_in() { git -C "$1" "${@:2}" 2>/dev/null; }
 
-resolve_path() {   # resolve_path RAW BASE -> absolute path, or "" if it has an unknown variable
+resolve_path() {
   local p=$1 base=$2
   # shellcheck disable=SC2088  # matching a literal ~/ the shell did not expand
   case $p in
@@ -258,7 +216,6 @@ resolve_path() {   # resolve_path RAW BASE -> absolute path, or "" if it has an 
   realpath -m -- "$p"
 }
 
-# ---------------------------------------------------------------- git
 check_git() {
   local dir=$SEGMENT_CWD args=() a sub
   while (( $# )); do
@@ -313,9 +270,6 @@ check_git() {
   esac
 }
 
-# git push: allowed for feature branches; blocked if any destination is a
-# protected branch, if it pushes everything, or if it targets GitHub (a
-# force-pushing mirror of Gitea main: anything pushed there is wiped).
 check_git_push() {
   local dir=$1; shift
   local remote='' refspecs=() a dry=0 all=0
@@ -359,7 +313,6 @@ check_git_push() {
   done
 }
 
-# ---------------------------------------------------------------- rm
 check_rm() {
   local recursive=0 targets=() a opts=1
   for a in "$@"; do
@@ -370,7 +323,6 @@ check_rm() {
   done
   (( recursive )) || return 0
 
-  # "The worktree" is the session's (its cwd), not wherever a `cd` went.
   local top main_root tmp_ok
   top=$(git_in "$CWD" rev-parse --show-toplevel || echo "${CLAUDE_PROJECT_DIR:-$CWD}")
   top=$(realpath -m -- "$top")
@@ -381,7 +333,7 @@ check_rm() {
     p=$(resolve_path "$t" "$SEGMENT_CWD")
     [[ -n $p ]] || block "rm -r on '$t': the hook cannot resolve that variable or substitution, and an empty one can turn it into rm -rf /. Spell the path out."
     chk=$p
-    [[ $(basename -- "$t") == *[\*\?\[]* ]] && chk=$(dirname -- "$p")   # a glob: judge the directory it empties
+    [[ $(basename -- "$t") == *[\*\?\[]* ]] && chk=$(dirname -- "$p")
     [[ $(basename -- "$p") == .git ]] && block "rm -r on a .git directory destroys the repository history."
     case $chk in
       /|"$HOME"|"$top"|"$main_root") block "rm -r on '$t' ($chk): /, home, the repo root or the worktree root." ;;
@@ -395,10 +347,9 @@ check_rm() {
   done
 }
 
-# ---------------------------------------------------------------- k8s / talos / flux / tofu
 has_flag() { local f=$1 a; shift; for a in "$@"; do [[ $a == "$f" || $a == "$f="* ]] && return 0; done; return 1; }
 
-positionals() {   # positionals VALUE_FLAG_RE ARGS... -> global array POS
+positionals() {
   local re=$1 a; shift; POS=()
   while (( $# )); do
     a=$1; shift
@@ -450,8 +401,6 @@ check_tofu() {
   return 0
 }
 
-# just is how this repo runs OpenTofu: `just apply` applies the saved plan
-# without prompting, `just destroy` destroys.
 check_just() {
   local a
   for a in "$@"; do
@@ -460,8 +409,6 @@ check_just() {
   return 0
 }
 
-# ---------------------------------------------------------------- dispatch
-# check_cmd WORDS... : strip wrappers, then route on the program name.
 check_cmd() {
   local -a w=("$@")
   while (( ${#w[@]} )); do
@@ -479,7 +426,7 @@ check_cmd() {
       nice|ionice) w=("${w[@]:1}"); while [[ ${w[0]-} == -* ]]; do [[ ${w[0]} == -n || ${w[0]} == -c ]] && w=("${w[@]:1}"); w=("${w[@]:1}"); done ;;
       timeout)
         w=("${w[@]:1}"); while [[ ${w[0]-} == -* ]]; do [[ ${w[0]} == -s || ${w[0]} == -k ]] && w=("${w[@]:1}"); w=("${w[@]:1}"); done
-        w=("${w[@]:1}") ;;   # the duration
+        w=("${w[@]:1}") ;;
       xargs)
         w=("${w[@]:1}")
         while [[ ${w[0]-} == -* ]]; do [[ ${w[0]} =~ ^-[IndPLEsa]$ ]] && w=("${w[@]:1}"); w=("${w[@]:1}"); done ;;
@@ -501,7 +448,7 @@ check_cmd() {
         done
         return 0 ;;
       eval) check_string "${w[*]:1}"; return 0 ;;
-      sops)   # sops exec-env|exec-file FILE 'command': the last argument is a shell command
+      sops)
         [[ ${w[1]-} == exec-env || ${w[1]-} == exec-file ]] && (( ${#w[@]} > 3 )) && check_string "${w[-1]}"
         return 0 ;;
       *) break ;;

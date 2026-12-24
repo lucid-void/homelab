@@ -1,5 +1,3 @@
-# Static PV binding the existing Synology Media share at 172.16.20.2:/volume2/Media.
-# Not provisioned by democratic-csi — this is an existing NFS export, not a k8s-managed subdirectory.
 ---
 apiVersion: v1
 kind: PersistentVolume

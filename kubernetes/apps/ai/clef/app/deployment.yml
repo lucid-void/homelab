@@ -6,12 +6,11 @@ metadata:
   namespace: ai
   annotations:
     reloader.stakater.com/auto: "true"
-    # Root so the files on the openebs-hostpath volume (created root-owned) are writable.
     ignore-check.kube-linter.io/run-as-non-root: "hostpath volume is root-owned"
 spec:
   replicas: 1
   strategy:
-    type: Recreate   # RWO node-local volume: a rolling update would hang on the second pod
+    type: Recreate
   selector:
     matchLabels:
       app.kubernetes.io/name: clef
@@ -20,7 +19,7 @@ spec:
       labels:
         app.kubernetes.io/name: clef
     spec:
-      priorityClassName: clef-low   # kubelet evicts Clef first under node memory pressure
+      priorityClassName: clef-low
       nodeSelector:
         kubernetes.io/hostname: llm-1
       tolerations:
@@ -109,8 +108,5 @@ spec:
             - {name: scripts, mountPath: /scripts, readOnly: true}
             - {name: tmp, mountPath: /tmp}
           resources:
-            # 30 days to 2026-12-23: median 3.5 GiB, RSS peak 5 GiB. The rest of the
-            # 19.3 GiB peak is page cache of the mmapped weights, which the kernel can
-            # reclaim, so only the limit has to leave room for it.
             requests: {cpu: "2", memory: 6Gi}
             limits: {memory: 24Gi}

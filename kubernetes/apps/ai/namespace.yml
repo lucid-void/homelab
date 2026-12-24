@@ -1,6 +1,4 @@
 ---
-# No pod-security label: this namespace inherits the cluster-default `baseline`
-# enforcement, which is all the LLM stack needs.
 apiVersion: v1
 kind: Namespace
 metadata:

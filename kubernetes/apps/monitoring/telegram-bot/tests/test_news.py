@@ -332,12 +332,12 @@ class DigestTests(unittest.TestCase):
         h = Harness()
         self.pending(h, 2)
         h.news.maybe_digest()
-        h.now = T0 + timedelta(hours=1)  # 08:00 UTC
+        h.now = T0 + timedelta(hours=1)
         self.assertTrue(h.news.maybe_digest())
         self.assertIn("News digest: 2 matches", h.sent[-1])
         self.assertIn("https://x/2", h.sent[-1])
         self.assertEqual(h.state()["pending"], [])
-        self.assertFalse(h.news.maybe_digest())  # same slot: once only
+        self.assertFalse(h.news.maybe_digest())
 
     def test_empty_digest_sends_nothing_but_closes_the_slot(self):
         h = Harness()
@@ -353,7 +353,7 @@ class DigestTests(unittest.TestCase):
         h.now = T0 + timedelta(hours=1)
         h.news.maybe_digest()
         h.poll([art(9, "rust again")])
-        h.now = T0 + timedelta(hours=11)  # 18:00
+        h.now = T0 + timedelta(hours=11)
         self.assertTrue(h.news.maybe_digest())
         self.assertEqual(h.state()["last_slot"], "2026-10-06T18")
 
@@ -361,7 +361,7 @@ class DigestTests(unittest.TestCase):
         h = Harness()
         self.pending(h)
         h.news.maybe_digest()
-        h.now = T0 + timedelta(hours=4)  # 11:00, slot 08 opened earlier
+        h.now = T0 + timedelta(hours=4)
         self.assertTrue(h.news.maybe_digest())
 
     def test_long_digest_is_split_and_the_rest_stays_pending(self):
@@ -416,7 +416,7 @@ class DigestTests(unittest.TestCase):
         h = Harness()
         self.pending(h, 2)
         h.news.maybe_digest()
-        h.now = T0 + timedelta(hours=1)  # 08:00 UTC
+        h.now = T0 + timedelta(hours=1)
         pending_before = h.state()["pending"]
         last_slot_before = h.state()["last_slot"]
         h.send_ok = False
@@ -487,7 +487,7 @@ class ProfileTests(unittest.TestCase):
         self.assertEqual(len(h.clef.calls), calls)
         self.assertEqual((st["profile_version"], st["since"]), (4, int(h.now.timestamp())))
         self.assertIn("a3", st["seen"])
-        self.assertEqual(len(st["pending"]), 1)  # the earlier match is kept, the backlog is not scored
+        self.assertEqual(len(st["pending"]), 1)
 
     def test_pure_release_article_is_queued_with_tier_score_and_group_and_no_clef_call(self):
         h = ProfileHarness().started()
@@ -689,7 +689,7 @@ class ProfileDigestTests(unittest.TestCase):
 
 
 class HeadlineHarness(ProfileHarness):
-    extra = {"headlines": test_interests.HEADLINES, "same_story": test_interests.SAME_STORY}  # at most 2 headlines
+    extra = {"headlines": test_interests.HEADLINES, "same_story": test_interests.SAME_STORY}
 
 
 class NoSameStory(ProfileClef):
@@ -753,7 +753,7 @@ class HeadlineTests(unittest.TestCase):
     def test_a_second_article_on_the_same_story_joins_it(self):
         h = HeadlineHarness(same0=0.9).started()
         h.poll([part(2, "Cilium 2.0 released", ["T1 Homelab"])])
-        self.assertEqual(len(h.clef.calls), 2)  # scoring and importance; nothing pending, so no same-story question
+        self.assertEqual(len(h.clef.calls), 2)
         h.poll([part(3, "Cilium 2.0 is out", ["T1 Homelab"])])
         self.assertEqual([i["story"] for i in h.state()["pending"]], ["a2", "a2"])
         state, questions = h.clef.calls[-1]
@@ -772,7 +772,7 @@ class HeadlineTests(unittest.TestCase):
         calls = len(h.clef.calls)
         h.poll([part(4, "Proxmox 9 ships", ["T1 Homelab"])])
         self.assertEqual([i["story"] for i in h.state()["pending"]], ["a2", "a3", "a4"])
-        self.assertEqual(len(h.clef.calls), calls + 2)  # the Proxmox title shares no word: no same-story call
+        self.assertEqual(len(h.clef.calls), calls + 2)
 
     def test_one_candidate_per_story_is_asked(self):
         h = HeadlineHarness().started()

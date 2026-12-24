@@ -5,13 +5,10 @@ metadata:
   name: kubent
   namespace: security
   annotations:
-    # deliberate: ttlSecondsAfterFinished lets a failed Job self-clean instead
-    # of lingering and re-tripping KubeJobFailed every ~12h
+    # deliberate: the TTL clears a failed Job so KubeJobFailed does not re-fire. See design/decisions/backups.md.
     ignore-check.kube-linter.io/job-ttl-seconds-after-finished: "deliberate - see comment"
     # DEBT: not hardened yet
     ignore-check.kube-linter.io/no-read-only-root-fs: "not hardened yet - see comment"
-    # the kube-no-trouble scan image is a scratch image with no non-root USER,
-    # so runAsNonRoot:true would block startup
     ignore-check.kube-linter.io/run-as-non-root: "scratch image has no non-root USER"
 spec:
   schedule: "0 8 * * 1"
@@ -20,15 +17,8 @@ spec:
   failedJobsHistoryLimit: 3
   jobTemplate:
     spec:
-      # 900, not 300. Observed runtimes range 23s to 4m53s (293s) -- the old
-      # 300s ceiling left a 7-second margin, and the 2026-08-24 run blew
-      # through it. That failure then self-deleted via the TTL below, which
-      # cleared the alert and the evidence with it, so the weekly scan was
-      # silently missing from 2026-08-17 until this was found on 08-28.
       activeDeadlineSeconds: 900
       backoffLimit: 0
-      # Self-clean finished (incl. failed) jobs after a day so a genuine kubent
-      # error doesn't linger as a failed Job object re-tripping KubeJobFailed.
       ttlSecondsAfterFinished: 86400
       template:
         spec:
@@ -41,26 +31,16 @@ spec:
                 defaultMode: 0755
             - name: work
               emptyDir: {}
-          # Run the official kubent binary from its published (scratch) image —
-          # no runtime apk/GitHub download. Findings are written to a shared
-          # file; no --exit-error so "deprecated APIs found" doesn't fail the
-          # job (that's a Gotify message, not a job failure). A real kubent
-          # error still exits non-zero and surfaces as a failed job.
           initContainers:
             - name: scan
               image: ghcr.io/doitintl/kube-no-trouble:0.7.3
               args:
-                # The Helm v3 collector reads every Secret in the cluster (release
-                # storage). Off on purpose; the role in rbac.yml cannot read them either.
                 - --helm3=false
                 - --output=text
                 - --output-file=/work/kubent.out
               volumeMounts:
                 - name: work
                   mountPath: /work
-              # OOMKilled (exit 137) at the old 128Mi limit on 2026-10-26: the
-              # collector lists every resource kind cluster-wide. backoffLimit 0
-              # made that one kill fail the whole weekly Job.
               resources:
                 requests:
                   cpu: 50m

@@ -5,18 +5,6 @@ metadata:
   name: kubent
   namespace: security
 ---
-# `list` on exactly the resources kubent's Cluster collector asks for (the list in
-# pkg/collector/cluster.go at the image tag in cronjob.yml). No Secrets and no
-# ConfigMaps: only the Helm v3 collector reads those, and it is off (--helm3=false).
-# RBAC has no deny rule, so never widen this back to "*".
-#
-# Re-check the list when the image tag moves: kubent logs a refused list at debug
-# level only, so a missing resource looks like a clean result.
-#
-# Queried by the collector but left out, because this API server cannot list them:
-# podsecuritypolicies and flowcontrol v1beta2/v1beta3 (no longer served), and the
-# *accessreviews/tokenreviews kinds (create-only).
-# Discovery and /version come from the built-in system:discovery role.
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata:

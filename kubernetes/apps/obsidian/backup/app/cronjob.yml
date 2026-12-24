@@ -5,16 +5,10 @@ metadata:
   name: obsidian-backup
   namespace: obsidian
   annotations:
-    # deliberate: the TTL and the history limits are complementary here, not
-    # conflicting. Whichever fires first removes the Job, and three runs of a
-    # daily job cannot accumulate inside 24h -- so the TTL always wins and the
-    # limits remain a cap. Without it a failed Job lingers until three MORE
-    # failures evict it, re-firing KubeJobFailed indefinitely.
+    # deliberate: the TTL clears a failed Job so KubeJobFailed does not re-fire. See design/decisions/backups.md.
     ignore-check.kube-linter.io/job-ttl-seconds-after-finished: "deliberate - see comment"
-    # restic and rclone need a writable HOME for their cache
     ignore-check.kube-linter.io/no-read-only-root-fs: "restic/rclone cache"
 spec:
-  # 02:30 -- a free slot between homebox (02:00) and immich (03:00).
   schedule: "30 2 * * *"
   concurrencyPolicy: Forbid
   successfulJobsHistoryLimit: 3
@@ -23,19 +17,11 @@ spec:
     spec:
       activeDeadlineSeconds: 7200
       backoffLimit: 0
-      # Self-clean after 24h; see the annotation above.
       ttlSecondsAfterFinished: 86400
       template:
         spec:
           serviceAccountName: obsidian-backup
           restartPolicy: Never
-          # Deliberately NO podAffinity, unlike homebox. That one mounts an
-          # nfs-client PVC, which can bind anywhere, so it must be pinned to
-          # the app's node by hand. couchdb-data is openebs-hostpath: its PV
-          # carries nodeAffinity from first bind, so the scheduler already has
-          # to place this pod on the right node. Adding podAffinity on the app
-          # pod would make the job UNSCHEDULABLE whenever couchdb is already at
-          # 0 replicas -- exactly the state a previous failed run leaves behind.
           securityContext:
             runAsNonRoot: true
             runAsUser: 65534
@@ -53,10 +39,6 @@ spec:
               configMap:
                 name: obsidian-backup-script
                 defaultMode: 0755
-            # restic needs a writable cache dir. With no HOME set it falls back
-            # to /.cache, which uid 65534 cannot create; restic in backup-tools
-            # v1.2.0 then fails outright (v1.1.0 only warned). Scratch space
-            # only: every run starts cold, which costs time but loses nothing.
             - name: restic-cache
               emptyDir:
                 sizeLimit: 2Gi
@@ -73,8 +55,6 @@ spec:
               env:
                 - name: RESTIC_CACHE_DIR
                   value: /cache
-                # rclone also keeps its cache under HOME; point it at the same
-                # writable emptyDir.
                 - name: HOME
                   value: /cache
                 - name: RCLONE_CONFIG

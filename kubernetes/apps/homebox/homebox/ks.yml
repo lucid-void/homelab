@@ -1,6 +1,4 @@
 ---
-# Not ready until ESO has synced the value from OpenBao (kv/homebox/app). Until then Flux
-# holds back every change to `homebox`, so a running Homebox stays as it is.
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
 metadata:
@@ -19,8 +17,6 @@ spec:
     kind: GitRepository
     name: home-kubernetes
   wait: true
-  # Without this, an ExternalSecret that ESO has not looked at yet counts as healthy.
-  # See design/decisions/flux.md, "Rules".
   healthCheckExprs:
     - apiVersion: external-secrets.io/v1
       kind: ExternalSecret
@@ -57,10 +53,6 @@ spec:
       - kind: Secret
         name: cluster-secrets
         optional: false
-  # OpenBao pilot: read the pepper from the Secret ESO writes. It is a patch here, not an
-  # edit in app/, so that it arrives in the same object as the dependsOn above. An edit in
-  # app/ could be applied by the old Kustomization before it learned to wait, leaving
-  # Homebox without its Secret. Rollback: delete this patch and that dependsOn line.
   patches:
     - target:
         kind: HelmRelease

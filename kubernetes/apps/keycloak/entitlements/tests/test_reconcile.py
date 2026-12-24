@@ -230,8 +230,6 @@ class NewClient(unittest.TestCase):
         self.assertEqual(names, ["crosswatch-authenticate", "crosswatch-gate"])
 
     def test_required_and_alternative_never_share_a_login_level(self):
-        # Conditional sub-flows legitimately mix a REQUIRED condition with ALTERNATIVE
-        # actions, so the trap only applies to these two levels.
         authenticate = tree(self.fake, "crosswatch-authenticate")
         self.assertEqual({n[1] for n in authenticate}, {"ALTERNATIVE"})
         self.assertEqual({n[1] for n in tree(self.fake, "browser-crosswatch")}, {"REQUIRED", "CONDITIONAL"})

@@ -1,12 +1,6 @@
 #!/usr/bin/env bash
-# Keeps the Pi's Blocky identical to what git says: the config is the same file the
-# cluster mounts, and the version is the image tag in the cluster's HelmRelease.
 #
-# A new config or version is validated before it is installed, and rolled back if
-# Blocky doesn't answer afterwards. If GitHub is unreachable nothing changes.
 #
-# Also restarts Blocky once the log database is back if it started without it,
-# because Blocky only connects its query log at startup.
 set -euo pipefail
 
 BASE_URL="${BLOCKY_BASE_URL:-https://raw.githubusercontent.com/lucid-void/Homelab/main}"
@@ -16,7 +10,6 @@ APP_PATH=kubernetes/apps/network/blocky/app
 OPT="$ROOT/opt/blocky"
 ETC="$ROOT/etc/blocky"
 
-# Port 4000 is an unauthenticated API, so never run without the firewall on it.
 if ! nft list table inet blocky >/dev/null 2>&1; then
   echo "blocky-sync: nftables table 'blocky' is missing, re-run install.sh" >&2
   exit 1

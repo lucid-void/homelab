@@ -25,29 +25,10 @@ spec:
     controllers:
       app:
         replicas: 1
-        # On the controller, NOT pod.annotations -- Reloader reads the
-        # Deployment's own metadata and a template-level annotation is a silent
-        # no-op (see the minecraft-events incident in .claude/CLAUDE.md).
         annotations:
           reloader.stakater.com/auto: "true"
-        # RWO PVC on openebs-hostpath: a RollingUpdate would leave the new pod
-        # Pending forever on a volume the old pod still holds.
         strategy: Recreate
         initContainers:
-          # Stages the CouchDB config onto a WRITABLE volume. This exists
-          # because of a hard failure, not for tidiness: the entrypoint runs
-          # `find /opt/couchdb ! -user couchdb -exec chown -f couchdb:couchdb`
-          # under `set -e` (docker-entrypoint.sh:14,43). `chown -f` suppresses
-          # the error *message* but still returns 1 on a read-only mount, and
-          # `find -exec +` propagates that -- so a ConfigMap mounted anywhere
-          # under /opt/couchdb kills the entrypoint instantly with exit 1 and
-          # ZERO log output. ConfigMap volumes are always read-only in k8s, so
-          # dropping `readOnly: true` does not help; the file has to be copied
-          # onto a writable volume. Upstream's chart does the same thing.
-          #
-          # Uses the couchdb image (not alpine) so it copies the *matching*
-          # version's stock default.d drop-ins alongside ours -- the emptyDir
-          # shadows the image's default.d, and this keeps them in step on bump.
           config:
             image:
               repository: couchdb
@@ -71,41 +52,13 @@ spec:
             image:
               repository: couchdb
               tag: "3.5.4"
-            # Deliberately NO securityContext / runAsNonRoot here. The image
-            # ships with no USER and its entrypoint expects to start as root:
-            # it chowns /opt/couchdb to couchdb:couchdb (uid 5984) before
-            # dropping privileges itself. That chown is what makes a fresh,
-            # root-owned openebs-hostpath directory writable. Forcing
-            # runAsUser/runAsNonRoot skips it and CouchDB fails on its data dir.
-            # Upstream's own chart leaves the securityContext empty for the same
-            # reason. Root is permitted under the cluster-default PSA `baseline`.
             env:
               TZ: Europe/Brussels
-              # LOAD-BEARING. CouchDB keys its shard paths by the erlang node
-              # name. The image's shipped vm.args deliberately carries NO
-              # `-name` line, so the entrypoint appends `-name couchdb@$NODENAME`
-              # (docker-entrypoint.sh:62) -- and with NODENAME unset the VM falls
-              # back to a name derived from the container hostname. On a
-              # Deployment that hostname changes every rollout, so CouchDB would
-              # come back under a DIFFERENT node identity and report an EMPTY
-              # database while the real shards sit untouched on disk.
-              #
-              # 127.0.0.1 rather than the Service FQDN: this node never clusters,
-              # and a long erlang node name must resolve at VM boot -- pinning a
-              # literal removes a DNS dependency from the startup path. It also
-              # matches upstream CouchDB's own stock vm.args default, so the
-              # on-disk shard layout is the conventional one.
-              # NEVER change this once data exists.
               NODENAME: 127.0.0.1
             envFrom:
               - secretRef:
                   name: couchdb-admin-secret
             probes:
-              # Authenticated exec rather than httpGet: chttpd.require_valid_user
-              # gates /_up too, so a plain httpGet gets 401 and the kubelet
-              # restart-loops a perfectly healthy pod. This mirrors what the
-              # official apache/couchdb-helm chart does under the same setting.
-              # Credentials come from the env, never the manifest.
               liveness: &probes
                 enabled: true
                 custom: true
@@ -122,12 +75,6 @@ spec:
                   timeoutSeconds: 5
                   failureThreshold: 5
               readiness: *probes
-            # Starting estimates only -- there is no 30d VictoriaMetrics history
-            # for a service that does not exist yet. Re-ground these once it has
-            # run a month, per the platform-requests convention:
-            #   quantile_over_time(0.90, container_memory_working_set_bytes{
-            #     namespace="obsidian", metrics_path="/metrics/cadvisor",
-            #     container!=""}[30d])
             resources:
               requests:
                 memory: 256Mi
@@ -147,8 +94,6 @@ spec:
         existingClaim: couchdb-data
         globalMounts:
           - path: /opt/couchdb/data
-      # Raw ConfigMap goes ONLY to the initContainer, on a path outside
-      # /opt/couchdb so the entrypoint's recursive chown never sees it.
       config:
         type: configMap
         name: couchdb-config
@@ -157,12 +102,6 @@ spec:
             config:
               - path: /cfg
                 readOnly: true
-      # Writable staging volume that becomes the real default.d. Deliberately
-      # default.d rather than local.d: the entrypoint writes the [admins] block
-      # into local.d/docker.ini, and CouchDB reads default.d BEFORE local.d, so
-      # our declarative settings load first and the generated admin credentials
-      # still win. Shadowing local.d instead would discard the admin file (and
-      # any runtime config change) on every restart.
       default-d:
         type: emptyDir
         advancedMounts:

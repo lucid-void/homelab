@@ -1,7 +1,4 @@
 ---
-# The Web UI is its own unit on purpose: its HelmRelease needs the Keycloak client
-# Secret and the domain, and a missing Secret here must never block flux-operator
-# or flux-instance. If flux-web is NotReady, only the UI is down.
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
 metadata:
@@ -12,7 +9,6 @@ spec:
   commonMetadata:
     labels:
       app.kubernetes.io/name: *app
-  # The chart's OCIRepository and the FluxReport CRD come from flux-operator.
   dependsOn:
     - name: flux-operator
   path: ./kubernetes/apps/flux-system/flux-web/app

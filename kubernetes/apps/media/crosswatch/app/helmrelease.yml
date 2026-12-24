@@ -25,8 +25,6 @@ spec:
     controllers:
       app:
         replicas: 1
-        # config.json is a single SQLite-adjacent JSON document on an RWO NFS
-        # volume; two replicas would interleave writes and lose pair definitions.
         strategy: Recreate
         pod:
           securityContext:
@@ -38,21 +36,11 @@ spec:
           app:
             image:
               repository: ghcr.io/cenodude/crosswatch
-              # Pre-1.0 with eight releases in the month before this pin — pin
-              # exactly, never auto-merge a bump.
-              #
-              # The image tag carries NO `v` prefix, unlike the GitHub release
-              # it corresponds to. Release "v0.12.3" publishes as tag "0.12.3";
-              # `v0.12.3` does not exist and fails as ImagePullBackOff with
-              # "not found", which reads like a missing image rather than a
-              # malformed tag.
               tag: "0.17.1"
             env:
               TZ: Europe/Brussels
             envFrom:
-              # No `optional: true` — chart 3.7.3 strips it silently, so a missing
-              # secret would surface as an unexplained runtime failure instead of a
-              # Flux error.
+              # No `optional: true`: chart 3.7.3 strips it silently.
               - secretRef:
                   name: crosswatch-config-key
             probes:
@@ -60,10 +48,6 @@ spec:
                 enabled: true
                 custom: true
                 spec:
-                  # tcpSocket, not httpGet: crosswatch will sit behind its own OIDC
-                  # gate, so no unauthenticated HTTP path is guaranteed to stay
-                  # 200/302 — an httpGet probe would CrashLoop the Deployment the
-                  # moment / starts answering 401/403.
                   tcpSocket:
                     port: 8787
                   initialDelaySeconds: 30

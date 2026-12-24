@@ -5,10 +5,8 @@ metadata:
   name: media-config-backup
   namespace: media
   annotations:
-    # deliberate: the TTL always wins for a daily job, and the history limits remain a
-    # cap. See design/decisions/backups.md.
+    # deliberate: the TTL clears a failed Job so KubeJobFailed does not re-fire. See design/decisions/backups.md.
     ignore-check.kube-linter.io/job-ttl-seconds-after-finished: "deliberate - see comment"
-    # restic and rclone need a writable HOME for their cache
     ignore-check.kube-linter.io/no-read-only-root-fs: "restic/rclone cache"
 spec:
   schedule: "30 4 * * *"
@@ -24,8 +22,6 @@ spec:
         spec:
           serviceAccountName: media-config-backup
           restartPolicy: Never
-          # No podAffinity: the eleven apps run on different nodes. The nfs-client CSI driver has
-          # attachRequired: false, so an RWO claim is not pinned to one node.
           securityContext:
             runAsNonRoot: true
             runAsUser: 2202
@@ -92,8 +88,6 @@ spec:
                 - secretRef:
                     name: restic-secret
               env:
-                # Overrides the RESTIC_REPOSITORY inside restic-secret, which is the
-                # Minecraft repo: the secret is shared, the repository is not.
                 - name: RESTIC_REPOSITORY
                   value: rclone:filen:backups/restic/media-config-backup
                 - name: BACKUP_NAME

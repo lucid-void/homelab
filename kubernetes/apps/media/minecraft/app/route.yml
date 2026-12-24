@@ -1,9 +1,4 @@
 ---
-# The Minecraft ports themselves are not routed here — they're raw TCP through
-# the Velocity proxy on 172.16.20.52:25565. These routes only expose the web maps.
-#
-# squaremap's live web maps. Read-only and unauthenticated (squaremap has no auth
-# of its own) — consistent with the rest of the VPN-gated media stack.
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
 metadata:

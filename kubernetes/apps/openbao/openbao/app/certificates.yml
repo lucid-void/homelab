@@ -1,6 +1,4 @@
 ---
-# A private CA for OpenBao's own listener. It needs no ACME, DNS or internet, so OpenBao
-# can start while all of those are down.
 apiVersion: cert-manager.io/v1
 kind: Issuer
 metadata:
@@ -18,7 +16,7 @@ spec:
   isCA: true
   commonName: openbao-ca
   secretName: openbao-ca
-  duration: 87600h # 10 years
+  duration: 87600h
   privateKey:
     algorithm: ECDSA
     size: 256
@@ -35,7 +33,6 @@ spec:
   ca:
     secretName: openbao-ca
 ---
-# Renewed by cert-manager and picked up by `tls_auto_reload` without a restart.
 apiVersion: cert-manager.io/v1
 kind: Certificate
 metadata:
@@ -43,7 +40,7 @@ metadata:
   namespace: openbao
 spec:
   secretName: openbao-tls
-  duration: 2160h # 90 days
+  duration: 2160h
   renewBefore: 720h
   privateKey:
     algorithm: ECDSA

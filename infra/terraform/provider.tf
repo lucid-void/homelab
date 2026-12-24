@@ -1,8 +1,4 @@
 terraform {
-  # backend "pg" {
-  #   conn_str = "postgres://user:pass@db.example.com/terraform_backend"
-  # }
-
   required_providers {
     proxmox = {
       source  = "bpg/proxmox"

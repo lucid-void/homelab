@@ -10,8 +10,6 @@ spec:
     labels:
       app.kubernetes.io/name: *app
   dependsOn:
-    # gotify-bootstrap writes the `flux-gotify` Secret (X-Gotify-Key header) the
-    # Provider authenticates with. Without it the Provider stays NotReady.
     - name: gotify-bootstrap
   path: ./kubernetes/apps/monitoring/flux-notifications/app
   prune: true

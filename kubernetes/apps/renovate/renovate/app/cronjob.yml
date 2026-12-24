@@ -5,11 +5,8 @@ metadata:
   name: renovate
   namespace: renovate
   annotations:
-    # containerbase installs tools at run time under /opt/containerbase and the
-    # user's home, so the root filesystem has to stay writable.
     ignore-check.kube-linter.io/no-read-only-root-fs: "containerbase installs tools at run time"
 spec:
-  # Hourly; the repo's `schedule: every weekend` still decides when PRs open.
   schedule: "17 * * * *"
   concurrencyPolicy: Forbid
   successfulJobsHistoryLimit: 1
@@ -37,7 +34,6 @@ spec:
                   value: info
                 - name: RENOVATE_PLATFORM
                   value: gitea
-                # In-cluster Service: API and git both bypass the Gateway.
                 - name: RENOVATE_ENDPOINT
                   value: http://gitea-http.gitea.svc.cluster.local:3000/api/v1
                 - name: RENOVATE_GIT_URL
@@ -50,9 +46,6 @@ spec:
                   value: "false"
                 - name: RENOVATE_REQUIRE_CONFIG
                   value: required
-                # Commits reach public GitHub through the push mirror. Gitea's
-                # default no-reply address carries the private domain, so the
-                # author is pinned to an address that cannot.
                 - name: RENOVATE_GIT_AUTHOR
                   value: "Renovate <renovate@homelab.invalid>"
                 - name: RENOVATE_BASE_DIR
@@ -62,8 +55,6 @@ spec:
                     secretKeyRef:
                       name: renovate-secret
                       key: RENOVATE_TOKEN
-                # Public GitHub lookups (changelogs, github-releases); unauthenticated
-                # is 60 requests/hour. Both names: older and newer Renovate read one each.
                 - name: RENOVATE_GITHUB_COM_TOKEN
                   valueFrom:
                     secretKeyRef:

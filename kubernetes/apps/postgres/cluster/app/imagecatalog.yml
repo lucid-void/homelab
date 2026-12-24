@@ -5,22 +5,6 @@ metadata:
   name: postgres-cnpg-immich
 spec:
   images:
-    # Deliberately behind the image built by .github/workflows/postgres-cnpg-immich.yml
-    # (IMAGE_VERSION there is the newest built tag, not the deployed one). Changing this
-    # line triggers a CNPG rolling update of the Postgres pods — replica first, then the
-    # primary restarts in place — so move it only when you actually want that, not to
-    # chase the build. See CLAUDE.md → "CNPG operator upgrades roll the DB".
-    #
-    # v1.1.1 is a broken build: its pgvector was compiled with AVX-512 and SIGILLs on
-    # this cluster's CPUs. Never deploy it. Builds from v1.1.2 on pin pgvector's
-    # OPTFLAGS to -march=x86-64-v3; check any new tag with the AVX-512 symbol gate in
-    # design/decisions/immich.md first. Renovate is blocked from bumping this file;
-    # move it by hand.
-    #
-    # Both clusters using this catalog (postgres, and blocky-logs in network) run 19.
-    # PostgreSQL 19, pgvector 1.0.0, VectorChord 1.5.0. Selecting it (cluster.yml
-    # imageCatalogRef.major) runs CNPG's offline pg_upgrade --link: every app on this
-    # cluster is down for its duration. design/runbook/operations.md, "Upgrade
-    # Postgres to a new major version".
+    # Deploy trigger: changing a tag rolls the Postgres pods. Move it by hand only; never v1.1.1 (design/decisions/immich.md).
     - major: 19
       image: ghcr.io/lucid-void/postgres-cnpg-immich:v2.0.0

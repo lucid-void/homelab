@@ -1,5 +1,4 @@
 ---
-# https://docs.cilium.io/en/latest/network/servicemesh/gateway-api/gateway-api/
 apiVersion: gateway.networking.k8s.io/v1
 kind: GatewayClass
 metadata:

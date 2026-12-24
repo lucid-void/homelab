@@ -1,8 +1,4 @@
 #!/usr/bin/env bash
-# Tiny test harness shared by the restore-drill test files. Source it, define
-# test_* functions, then call run_tests. Each test runs in its own subshell with
-# its own temp dir in $T. Assertions exit the subshell on failure — `set -e` is
-# not relied on, because bash never trips it for `! cmd`.
 
 fail() { echo "    assertion failed: $*" >&2; exit 1; }
 eq() { [[ "$1" == "$2" ]] || fail "expected [$2], got [$1]"; }
@@ -11,9 +7,6 @@ lacks() { [[ "$1" != *"$2"* ]] || fail "expected NOT to contain [$2], got [$1]";
 yes() { "$@" >/dev/null 2>&1 || fail "expected success: $*"; }
 no() { if "$@" >/dev/null 2>&1; then fail "expected failure: $*"; fi; }
 
-# The scripts in ../app/scripts are Flux-substituted: every shell `${VAR}` is
-# written `$${VAR}`, and the domain is `${CLUSTER_DOMAIN}`. Render them the way
-# Flux does (domain -> example.com) into $SCRIPTS, and test those copies.
 SCRIPTS=$(mktemp -d)
 trap 'rm -rf "$SCRIPTS"' EXIT
 for _s in "$(dirname "${BASH_SOURCE[0]}")"/../app/scripts/*.sh; do

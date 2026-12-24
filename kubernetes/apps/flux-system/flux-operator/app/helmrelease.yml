@@ -4,12 +4,9 @@ kind: HelmRelease
 metadata:
   name: flux-operator
   annotations:
-    # Never garbage-collected by Flux: uninstalling the operator would leave Flux unmanaged.
     kustomize.toolkit.fluxcd.io/prune: disabled
 spec:
   interval: 30m
-  # The chart comes from a cosign-verified OCIRepository
-  # (kubernetes/flux/repositories/oci/flux-operator.yml).
   chartRef:
     kind: OCIRepository
     name: flux-operator

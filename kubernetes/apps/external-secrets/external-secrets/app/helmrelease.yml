@@ -24,17 +24,13 @@ spec:
       name: RetryOnFailure
       retryInterval: 5m
   values:
-    # The chart templates its CRDs, so Helm upgrades them with the release.
     installCRDs: true
-    # The pilot needs ExternalSecret and ClusterSecretStore only. Off here also means the
-    # RBAC for them is not granted.
     processClusterExternalSecret: false
     processPushSecret: false
     processClusterPushSecret: false
     processClusterGenerator: false
     rbac:
-      # By default ESO may mint a token for ANY service account in the cluster, which is
-      # cluster-admin by another name. store/rbac.yml grants it for one account instead.
+      # Keep false: true lets ESO mint a token for any service account in the cluster.
       serviceAccountTokenCreate: false
       servicebindings:
         create: false

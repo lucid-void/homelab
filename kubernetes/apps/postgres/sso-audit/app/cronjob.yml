@@ -5,8 +5,7 @@ metadata:
   name: sso-audit
   namespace: postgres
   annotations:
-    # deliberate: the TTL always wins for a daily job, and the history limits remain a
-    # cap. Same reasoning as postgres-backup.
+    # deliberate: the TTL clears a failed Job so KubeJobFailed does not re-fire. See design/decisions/backups.md.
     ignore-check.kube-linter.io/job-ttl-seconds-after-finished: "deliberate - see comment"
 spec:
   schedule: "15 7 * * *"
@@ -21,7 +20,6 @@ spec:
       template:
         metadata:
           labels:
-            # ../../cluster/app/networkpolicy.yml matches this label.
             app.kubernetes.io/name: sso-audit
         spec:
           restartPolicy: Never
@@ -61,7 +59,6 @@ spec:
                 - name: script
                   mountPath: /scripts
                   readOnly: true
-                # bash writes here-strings to a temp file on the root filesystem's /tmp.
                 - name: tmp
                   mountPath: /tmp
               resources:

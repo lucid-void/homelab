@@ -34,8 +34,6 @@ class EnsureMarkerTest(unittest.TestCase):
 
 class ListCommentsTest(unittest.TestCase):
     def test_returns_once_when_the_api_ignores_paging(self):
-        # Gitea's issue-comments endpoint has no paging: every call returns
-        # the full list. Listing must still terminate, with each comment once.
         calls = []
         full = [{"id": 1, "body": "a"}, {"id": 2, "body": "b"}]
 

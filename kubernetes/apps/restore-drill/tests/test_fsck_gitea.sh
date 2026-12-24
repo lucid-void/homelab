@@ -1,6 +1,4 @@
 #!/usr/bin/env bash
-# Tests for scripts/fsck-gitea.sh against real throwaway bare repositories.
-# Run: bash kubernetes/apps/restore-drill/tests/test_fsck_gitea.sh
 set -uo pipefail
 
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -10,7 +8,6 @@ SCRIPT="$SCRIPTS/fsck-gitea.sh"
 
 g() { git -c user.name=t -c user.email=t@example.invalid -c init.defaultBranch=main "$@" >/dev/null 2>&1; }
 
-# make_repo <bare path> <commit count> <commit time epoch>
 make_repo() {
   local bare=$1 n=$2 when=$3 work i
   mkdir -p "$(dirname "$bare")"
@@ -30,7 +27,7 @@ setup() {
   mkdir -p "$T/root" "$T/run"
   make_repo "$T/root/owner/old.git" 2 1700000000
   make_repo "$T/root/owner/new.git" 3 1790000000
-  make_repo "$T/root/owner/new.wiki.git" 1 1795000000   # wikis are not repository rows
+  make_repo "$T/root/owner/new.wiki.git" 1 1795000000
   make_repo "$T/root/other/empty.git" 0 0
 }
 
@@ -53,7 +50,6 @@ test_checks_the_repository_with_the_newest_commit() {
 
 test_reports_a_corrupt_repository() {
   setup
-  # truncate every loose object of the newest repository
   find "$T/root/owner/new.git/objects" -type f ! -name '*.pack' ! -name '*.idx' -exec sh -c 'chmod u+w "$1"; : > "$1"' _ {} \;
   yes run_script
   local e; e=$(cat "$T/run/fsck.env")

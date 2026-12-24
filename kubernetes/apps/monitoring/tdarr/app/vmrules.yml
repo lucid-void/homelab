@@ -1,11 +1,4 @@
 ---
-# Tdarr alerts. Route through Alertmanager -> am-gotify-bridge -> Gotify,
-# same path as the minecraft rules.
-#
-# Availability rules need only kube-state-metrics. Queue/error rules use the
-# homeylab/tdarr-exporter series: tdarr_library_transcodes{status} is a gauge
-# of items per status (error, queued, success, not required, ...), and
-# tdarr_node_paused is 1 while the node is paused in the UI.
 apiVersion: operator.victoriametrics.com/v1beta1
 kind: VMRule
 metadata:
@@ -31,8 +24,6 @@ spec:
             summary: Tdarr node has no available replica
     - name: tdarr-queue
       rules:
-        # A verify failure or refused swap exits non-zero and lands as status=error.
-        # The original is untouched; read the job report in the UI.
         - alert: TdarrTranscodeFailed
           expr: |
             sum(tdarr_library_transcodes{status="error"})
@@ -41,8 +32,6 @@ spec:
             severity: warning
           annotations:
             summary: "Tdarr: {{ $value }} new failed item(s) in the last hour (original kept)"
-        # Work is queued, the node is not paused, and nothing finished for 12 h.
-        # The longest single encode (a 3 h film at 0.4x realtime) is about 8 h.
         - alert: TdarrQueueStalled
           expr: |
             sum(tdarr_library_transcodes{status="queued"}) > 0

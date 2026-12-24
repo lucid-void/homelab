@@ -67,7 +67,6 @@ class EvidenceTest(unittest.TestCase):
                 self.assertIn(rule, [r for r, _ in missed(text)])
 
     def test_a_broken_extractor_cannot_hide_an_image(self):
-        # The bug fixed in PR 304: a tag below a long comment was not found.
         text = RELEASE + "    image:\n      repository: a/b\n" + COMMENT + '      tag: "1.2"\n'
         self.assertEqual(missed(text, found=[]), [("tag", "1.2"), ("repository", "a/b")])
 

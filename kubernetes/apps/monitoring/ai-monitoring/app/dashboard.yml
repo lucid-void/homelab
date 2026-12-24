@@ -1,11 +1,4 @@
 ---
-# LLM stack dashboard: the ai namespace and its worker llm-1. Auto-loaded by the
-# Grafana sidecar (label grafana_dashboard: "1"), same as the minecraft and
-# proxmox boards.
-#
-# Every expression here was checked against live VictoriaMetrics before being
-# written. Panel order follows triage: does it have room -> what is it doing -> is
-# it flapping.
 apiVersion: v1
 kind: ConfigMap
 metadata:

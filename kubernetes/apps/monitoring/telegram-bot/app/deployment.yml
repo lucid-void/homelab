@@ -9,7 +9,7 @@ metadata:
 spec:
   replicas: 1
   strategy:
-    type: Recreate   # one getUpdates consumer at a time; RWO PVC
+    type: Recreate
   selector:
     matchLabels:
       app.kubernetes.io/name: telegram-bot
@@ -60,7 +60,7 @@ spec:
                 name: gotify-client-secret
             - secretRef:
                 name: freshrss-api-secret
-                optional: true   # news module stays off until this is sealed; plain Deployment, so optional is honoured
+                optional: true
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true

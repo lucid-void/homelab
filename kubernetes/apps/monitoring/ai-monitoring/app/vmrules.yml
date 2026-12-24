@@ -1,13 +1,4 @@
 ---
-# LLM stack alerts. Route through Alertmanager → am-gotify-bridge → Gotify, same
-# path as minecraft and proxmox-host.
-#
-# Metric sources (every name below was checked against live VictoriaMetrics
-# before this file was written — an alert on a metric that does not exist is
-# indistinguishable from an alert that never fires):
-#   kube_*              → kube-state-metrics (vm-stack)
-#   container_*         → cAdvisor via kubelet scrape
-#   node_*              → node-exporter DaemonSet
 apiVersion: operator.victoriametrics.com/v1beta1
 kind: VMRule
 metadata:
@@ -15,9 +6,6 @@ metadata:
   namespace: monitoring
 spec:
   groups:
-    # -----------------------------------------------------------------------
-    # Availability
-    # -----------------------------------------------------------------------
     - name: ai-availability
       rules:
         - alert: LiteLLMNotReady
@@ -32,16 +20,9 @@ spec:
               for 15m. llm.${CLUSTER_DOMAIN} is down and every client — opencode,
               DeepSeek Harness — has lost its endpoint.
 
-    # -----------------------------------------------------------------------
-    # Capacity on llm-1, shared by Clef and the Tdarr node
-    # -----------------------------------------------------------------------
     - name: ai-capacity
       rules:
         - alert: LlmNodeMemoryLow
-          # Pinned by instance because node-exporter series carry no `node`
-          # label — only instance=IP:9100. 172.16.20.14 is llm-1. An unpinned
-          # selector would also sweep in the Proxmox host, which reports under
-          # job="proxmox-node" with a completely different baseline.
           expr: node_memory_MemAvailable_bytes{instance="172.16.20.14:9100"} < 4e9
           for: 15m
           labels:

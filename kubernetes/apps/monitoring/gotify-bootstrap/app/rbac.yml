@@ -5,19 +5,6 @@ metadata:
   name: gotify-bootstrap
   namespace: monitoring
 ---
-# One Role + RoleBinding per namespace that bootstrap.sh writes a token Secret to.
-# There is no cluster-wide grant, so every new `ensure_*_token` line in bootstrap.sh
-# needs its namespace and Secret name here in the same change. Without it the Job
-# fails before it touches that token in Gotify.
-#
-# `kubectl apply` needs get + create + patch. `create` cannot be restricted by
-# resourceName, so it is its own rule: this account can create a Secret of any name
-# in these namespaces, but can read and change only the named ones.
-#
-# The namespaces come from kubernetes/apps/<ns>/namespace.yml, applied by the
-# cluster-apps Kustomization that also creates this app's Kustomization, so they
-# exist first. When an app's namespace goes away, delete its Role and its
-# `ensure_*_token` line in the same change, or this whole Kustomization stops applying.
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:
@@ -493,9 +480,6 @@ subjects:
     name: gotify-bootstrap
     namespace: monitoring
 ---
-# The run-classification state (script hash + last run) lives in a ConfigMap that
-# this Job writes itself, so it gets its own Role rather than a rule in the Secret
-# Role for this namespace.
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:
@@ -506,7 +490,6 @@ rules:
     resources: ["configmaps"]
     resourceNames: ["gotify-bootstrap-state"]
     verbs: ["get", "update", "patch"]
-  # `create` cannot be restricted by resourceName — the object does not exist yet.
   - apiGroups: [""]
     resources: ["configmaps"]
     verbs: ["create"]

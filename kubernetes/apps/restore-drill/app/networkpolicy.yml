@@ -1,9 +1,4 @@
 ---
-# The isolation boundary of the restore drill. A policy applies to a whole pod,
-# which is why restoring (needs the internet) and booting a restored app (must
-# reach nothing) are separate pods. See design/decisions/backups.md.
-#
-# Deny everything in and out for every pod in the namespace.
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
@@ -16,7 +11,6 @@ spec:
   egress:
     - {}
 ---
-# drill-restore: DNS, Filen over HTTPS, and Gotify for the failure report.
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
@@ -52,8 +46,6 @@ spec:
             - port: "80"
               protocol: TCP
 ---
-# Boot pods run restored copies of real apps: Gotify only. No DNS — everything
-# they talk to is on localhost, and Gotify's IP comes from the marker file.
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:

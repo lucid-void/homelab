@@ -1,6 +1,4 @@
 ---
-# Selects on monitoring.${CLUSTER_DOMAIN}/scrape rather than app.kubernetes.io/name,
-# because Flux commonMetadata rewrites the latter on every resource.
 apiVersion: operator.victoriametrics.com/v1beta1
 kind: VMServiceScrape
 metadata:
@@ -14,6 +12,4 @@ spec:
     - port: metrics
       path: /metrics
       interval: 60s
-      # The exporter calls Tdarr live on every scrape; the 10s default times out
-      # whenever the Tdarr API is slow (its DB is on NFS).
       scrapeTimeout: 50s

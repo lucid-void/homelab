@@ -13,12 +13,9 @@ spec:
     loginFlows: [STANDARD]
     redirectUris:
       - https://openbao.${CLUSTER_DOMAIN}/ui/vault/auth/oidc/oidc/callback
-      # `bao login -method=oidc` on a workstation.
       - http://localhost:8250/oidc/callback
     webOrigins:
       - https://openbao.${CLUSTER_DOMAIN}
-    # Admin-only: the login gate (entitlements.conf) and OpenBao's own OIDC role both
-    # require it, through the openbao_roles claim.
     roles: [admin]
     auth:
       method: client-secret

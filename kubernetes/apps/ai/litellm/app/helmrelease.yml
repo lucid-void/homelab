@@ -27,16 +27,10 @@ spec:
       app:
         replicas: 1
         annotations:
-          # On the CONTROLLER's metadata, not pod.annotations: Reloader reads the
-          # Deployment object, and under spec.template this is a silent no-op.
-          # Restarts on config or credential rotation.
           reloader.stakater.com/auto: "true"
         containers:
           app:
             image:
-              # The `-stable` suffix is part of the tag, not a channel alias:
-              # BerriAI publish no plain vX.Y.Z tags, only `-stable` releases and
-              # `main-*` builds. Renovate must track the `-stable` line.
               repository: ghcr.io/berriai/litellm
               tag: "v1.83.14-stable"
             args:
@@ -45,37 +39,20 @@ spec:
               - --port
               - "4000"
             envFrom:
-              # oidc-sealed.yml in this directory: GENERIC_CLIENT_ID and
-              # GENERIC_CLIENT_SECRET for the `litellm` Keycloak client. Not
-              # optional — app-template 3.7.3 strips `optional` from envFrom.
               - secretRef:
                   name: litellm-oidc-secret
             env:
               TZ: Europe/Brussels
-              # -- SSO (admin UI) ------------------------------------------
-              # Free on the OSS image for up to 5 users (v1.76.0+). The
-              # Keycloak gate admits only /litellm/admin, so that cap is moot.
-              # The redirect_uri is <PROXY_BASE_URL>/sso/callback and must match
-              # the client in kubernetes/apps/keycloak/clients/app/litellm.yml.
               PROXY_BASE_URL: https://llm.${CLUSTER_DOMAIN}
               GENERIC_AUTHORIZATION_ENDPOINT: https://sso.${CLUSTER_DOMAIN}/realms/homelab/protocol/openid-connect/auth
               GENERIC_TOKEN_ENDPOINT: https://sso.${CLUSTER_DOMAIN}/realms/homelab/protocol/openid-connect/token
               GENERIC_USERINFO_ENDPOINT: https://sso.${CLUSTER_DOMAIN}/realms/homelab/protocol/openid-connect/userinfo
               GENERIC_SCOPE: openid email profile
-              # Defaults: id=preferred_username (kept: survives an IdP change,
-              # unlike `sub`), display name=`sub` (a UUID, so overridden).
               GENERIC_USER_ID_ATTRIBUTE: preferred_username
               GENERIC_USER_DISPLAY_NAME_ATTRIBUTE: name
               GENERIC_USER_FIRST_NAME_ATTRIBUTE: given_name
               GENERIC_USER_LAST_NAME_ATTRIBUTE: family_name
-              # The entitlements Job's mapper emits ["proxy_admin"]; LiteLLM takes
-              # the first element as its role. Absent, a new SSO user lands as
-              # internal_user_viewer.
               GENERIC_USER_ROLE_ATTRIBUTE: litellm_roles
-              # LiteLLM assembles DATABASE_URL from these four itself, quoting
-              # each component — which is what lets the CNPG-managed password
-              # arrive by reference rather than embedded in a URL string.
-              # Note DATABASE_USERNAME, not DATABASE_USER.
               DATABASE_HOST: postgres-rw.postgres.svc.cluster.local
               DATABASE_NAME: litellm
               DATABASE_USERNAME:
@@ -98,11 +75,6 @@ spec:
                   secretKeyRef:
                     name: litellm-secret
                     key: LITELLM_SALT_KEY
-              # Lets the admin UI add models. Those models and their provider keys
-              # live only in Postgres, the keys encrypted with LITELLM_SALT_KEY, so
-              # rotating that key makes them unreadable. They are the only models:
-              # model_list in config-configmap.yml is empty.
-              # Quoted: unquoted it would be a YAML boolean, not a string.
               STORE_MODEL_IN_DB: "True"
             probes:
               liveness: &probes
@@ -125,22 +97,12 @@ spec:
               requests:
                 cpu: 200m
                 memory: 1152Mi
-              # Startup is the peak, not steady state: the Prisma migration spikes, and
-              # at 1Gi LiteLLM was OOMKilled 11 s in with no log output, so
-              # lastState.terminated.reason is the only evidence. Over 30 days to
-              # 2026-12-23: median 948 MiB, sampled peak 1465 MiB, but the cgroup
-              # high-water mark (container_memory_max_usage_bytes, page cache included)
-              # reached 1805 MiB. The limit is that mark x 1.3, because a scrape can
-              # miss a spike this short.
               limits:
                 memory: 2368Mi
 
     service:
       app:
         controller: app
-        # No monitoring.${CLUSTER_DOMAIN}/scrape label: LiteLLM's /metrics is 404 on
-        # this version (enterprise-gated), so there is no scrape to select it.
-        # See design/decisions/llm.md.
         ports:
           http:
             port: 4000

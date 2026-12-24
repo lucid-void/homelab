@@ -26,9 +26,6 @@ def annotation(source, rows, header=HEADER):
     return f"::error file={source},line=1::{data}\n"
 
 
-# Real shapes from osv-scanner 2.7.1: a USN group continuing on rows whose
-# PACKAGE cell is empty, a group whose blank continuation row only carries a
-# second fixed version, an unscored advisory, and osv-scanner's log lines.
 DPKG = annotation("../../../../var/lib/dpkg/status", [
     "| glibc   | https://osv.dev/USN-9730-1              | 7.8  | 2.39-0ubuntu8.12 |               |",
     "|         | https://osv.dev/UBUNTU-CVE-2026-100290  |      |                  |               |",
@@ -75,7 +72,6 @@ class ParseOsvTest(unittest.TestCase):
             ["glibc", "2.39-0ubuntu8.12", "UBUNTU-CVE-2026-146838", "Unknown", "/var/lib/dpkg/status"],
             ["perl", "5.38.2-3.2ubuntu0.7", "UBUNTU-CVE-2026-148636", "Critical", "/var/lib/dpkg/status"],
             ["stdlib", "1.25.8", "GO-2026-4864", "Medium", "/app/Tdarr_Node/Tdarr_Node"],
-            # a CVE ID in the group wins, so the row lines up with grype's
             ["pyjwt", "2.7.0", "CVE-2026-32597", "High", "/app/Tdarr_Node/Tdarr_Node"],
         ])
 
@@ -165,9 +161,6 @@ class KnownFindingsTest(unittest.TestCase):
     """Findings the running image already has do not block."""
 
     def test_pr_295_plex(self):
-        # Real rows. The new pebble also lists golang.org/x/net, so the advisory it
-        # had through stdlib matches twice; perl's USN-9884-1 was the second ID of a
-        # group whose first ID the upgrade fixes.
         rc, tools = gate(
             [STDLIB_NEW, XNET], [STDLIB],
             osv_perl("perl | https://osv.dev/USN-9884-1 | 9.8 | 5.40.1-7ubuntu0.6"),
@@ -206,7 +199,6 @@ class StillBlocksTest(unittest.TestCase):
                     [("CVE-1", "High", "login.defs", "1", "deb", "")])
 
     def test_known_advisory_in_another_binary(self):
-        # the old binary is fixed, so the totals are equal
         self.blocks([(*STDLIB_NEW[:5], "/usr/bin/other")], [STDLIB])
 
     def test_go_copy_in_another_binary(self):

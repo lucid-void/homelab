@@ -5,16 +5,12 @@ metadata:
   name: postgres
 spec:
   instances: 2
-  # Promote the replica first, then restart the old primary. The default (`restart`)
-  # restarts the primary in place and blocks writes until it is back; this DB gates
-  # all OIDC auth. See design/decisions/cnpg.md.
   primaryUpdateMethod: switchover
   enableSuperuserAccess: true
   imageCatalogRef:
     apiGroup: postgresql.cnpg.io
     kind: ClusterImageCatalog
     name: postgres-cnpg-immich
-    # Moving this is a major upgrade (offline pg_upgrade), not a rolling update.
     major: 19
 
   bootstrap:
@@ -28,10 +24,6 @@ spec:
     parameters:
       max_connections: "200"
 
-  # 30 days to 2026-12-23: median 385 MiB, peak 682 MiB working set (shared_buffers is
-  # the 128MB default); CPU near-idle with bursts on vector-index builds. The memory
-  # request stays above the peak so Postgres is never a low-priority eviction target
-  # when a leaky neighbour pressures the node — this DB gates all OIDC auth.
   resources:
     requests:
       cpu: 500m

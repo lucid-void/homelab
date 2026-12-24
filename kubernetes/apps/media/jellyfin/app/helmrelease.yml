@@ -26,36 +26,19 @@ spec:
       app:
         replicas: 1
         pod:
-          # Pinned to cp-2 because plex-config-local is on cp-1. The whole point of
-          # this deployment is surviving the loss of the node Plex's library sits on,
-          # and openebs-hostpath would otherwise happily put both on the same disk.
           nodeSelector:
             kubernetes.io/hostname: cp-2
         containers:
           app:
             image:
               repository: lscr.io/linuxserver/jellyfin
-              # Full immutable lscr tag. The short `12.1` form is mutable — lscr
-              # re-points it at every rebuild, which is how Plex silently drifted for
-              # a week in 2026-08 (see design/decisions/plex.md). This tag shape
-              # (X.Yubu####-lsNN) needed its own Renovate versioning regex.
               tag: "12.4ubu2604-ls61"
             env:
               TZ: Europe/Brussels
               PUID: "2202"
               PGID: "2200"
-              # Jellyfin's equivalent of Plex's ADVERTISE_IP: the absolute base URL it
-              # hands to clients and writes into OIDC callbacks. Without it, clients
-              # reached through the Gateway get served internal cluster URLs.
               JELLYFIN_PublishedServerUrl: https://jellyfin.${CLUSTER_DOMAIN}
             probes:
-              # /health returns non-200 for as long as startup migrations are running,
-              # and a 12.x first boot converts the whole library database. A liveness
-              # probe alone would kill the pod mid-migration and crash-loop it against a
-              # half-converted DB, so the startup probe holds liveness off entirely
-              # (kubelet does not run liveness until startup succeeds) and buys 15
-              # minutes. Raise failureThreshold, not periodSeconds, if a migration
-              # ever needs longer.
               startup:
                 enabled: true
                 custom: true
@@ -82,16 +65,8 @@ spec:
               requests:
                 memory: 1152Mi
                 cpu: 200m
-                # Intel GPU device plugin (kubernetes/apps/kube-system/intel-gpu-plugin)
-                # exposes cp-2's passed-through iGPU as this schedulable resource — not
-                # a hostPath volume, since the media namespace's PodSecurity `baseline`
-                # forbids those. Extended resources require requests == limits.
                 gpu.intel.com/i915: 1
               limits:
-                # Quick Sync (VAAPI) handles most transcodes now — see
-                # design/decisions/jellyfin.md. Still no CPU limit: QSV doesn't cover
-                # every codec path, software fallback runs on the Arrow Lake P-cores,
-                # and throttling it produces buffering, not a clean failure.
                 memory: 4Gi
                 gpu.intel.com/i915: 1
 
@@ -107,9 +82,6 @@ spec:
         existingClaim: jellyfin-config-local
         globalMounts:
           - path: /config
-      # Transcode scratch. Kept off the config PVC on purpose — a long 4K transcode
-      # writes tens of GB of segments, and filling a 50Gi hostpath volume corrupts
-      # the SQLite library that shares it.
       transcodes:
         type: emptyDir
         globalMounts:

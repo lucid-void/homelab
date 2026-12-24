@@ -1,21 +1,16 @@
-# AI
 .superpowers/
 
-# Python
 __pycache__/
 *.py[cod]
 .venv/
 *.egg-info/
 
-# SOPS — encrypted files ARE committed (that's the point); only block decrypted temp outputs
 *.sops.tfvars.dec
 *.sops.yml.dec
 recovery.key
 
-#packer
 downloaded_iso_path/
 
-# OpenTofu
 *.tfplan
 infra/terraform/tfplan
 infra/terraform/terraform.tfstate
@@ -23,16 +18,12 @@ infra/terraform/terraform.tfstate.backup
 infra/terraform/.terraform/
 infra/terraform/.terraform.lock.hcl
 
-# Action plan (personal, local only)
 PLAN.md
 
-# Kubernetes — plaintext secret templates (seal to *-sealed.yml before committing)
 *-secret.yml
 
-# Editor
 .DS_Store
 .idea/
 *.swp
 
-# CI download cache (Gitea Actions, actions/cache)
 .ci-dl/

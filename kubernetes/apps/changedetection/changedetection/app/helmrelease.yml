@@ -26,11 +26,6 @@ spec:
     controllers:
       app:
         replicas: 1
-        # Recreate, not RollingUpdate: the datastore is a set of plain JSON
-        # files with no locking, so two pods overlapping during a roll would
-        # both hold /datastore and the second writer's url-watches.json wins --
-        # silently losing every watch added by the first. Also avoids two pods
-        # contending for the RWO claim.
         strategy: Recreate
         containers:
           app:
@@ -40,27 +35,13 @@ spec:
             env:
               TZ: Europe/Brussels
               PORT: "5000"
-              # Prefixes links in notification bodies. Without it, alerts arrive
-              # with unclickable relative paths.
               BASE_URL: https://changedetection.${CLUSTER_DOMAIN}
-              # Chrome lives in the `browser` container of THIS pod, so it is
-              # reachable on localhost and needs no Service.
               PLAYWRIGHT_DRIVER_URL: ws://localhost:3000
               DISABLE_VERSION_CHECK: "true"
               LLM_FEATURES_DISABLED: "true"
-              # The default is DEBUG.
               LOGGER_LEVEL: WARNING
-              # 0.71.2 refuses notifications to private addresses, and Gotify is
-              # one. This only opens notifications: watches still may not fetch
-              # from private addresses (ALLOW_IANA_RESTRICTED_ADDRESSES stays unset).
               ALLOW_NOTIFICATION_DESTINATION_IANA_PRIVATE: "true"
-              # Deliberately NOT setting USE_X_SETTINGS: that is for reverse
-              # proxies that rewrite Host or add X-Forwarded-Prefix. The shared
-              # Gateway passes the real Host and serves this at the domain root.
             probes:
-              # `/` answers 200 with no password set and 302 to the login page
-              # once one is. Both are success -- kubelet httpGet treats 200-399
-              # as healthy -- so this probe survives enabling the password.
               liveness: &probes
                 enabled: true
                 custom: true
@@ -74,13 +55,6 @@ spec:
                   failureThreshold: 5
               readiness: *probes
             resources:
-              # ESTIMATES, not measurements -- a service with no history cannot
-              # be sized from VictoriaMetrics. Re-derive after ~30d with:
-              #   quantile_over_time(0.90, container_memory_working_set_bytes{
-              #     namespace="changedetection", metrics_path="/metrics/cadvisor",
-              #     container!=""}[30d])
-              # The metrics_path pin is mandatory: the kubelet exports
-              # container_* from two endpoints and an unpinned query doubles it.
               requests:
                 memory: 256Mi
                 cpu: 50m
@@ -95,22 +69,8 @@ spec:
               SCREEN_WIDTH: "1920"
               SCREEN_HEIGHT: "1024"
               SCREEN_DEPTH: "16"
-              # Each Chrome process costs roughly 300-400Mi. Raising this
-              # REQUIRES raising the memory limit below by about 400Mi per
-              # extra process, or the container is OOMKilled mid-fetch.
-              # Excess fetches queue rather than fail (DROP_EXCESS_CONNECTIONS
-              # defaults to False).
               MAX_CONCURRENT_CHROME_PROCESSES: "2"
             probes:
-              # Liveness ONLY -- deliberately no readiness probe. Any container's
-              # readiness gates the whole Pod's readiness, so a Chrome stall
-              # would pull the Service endpoint and take the web UI offline for
-              # a fault that only affects JavaScript fetching.
-              #
-              # tcpSocket, NOT httpGet: port 3000 is a bare `websockets` server
-              # with no HTTP routes at all -- every path answers 426 Upgrade
-              # Required, so any httpGet probe fails forever. The stats this
-              # image reports go to stdout, not to a /stats endpoint.
               liveness:
                 enabled: true
                 custom: true

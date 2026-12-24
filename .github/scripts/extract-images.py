@@ -37,7 +37,6 @@ import sys
 import tomllib
 from pathlib import Path
 
-# A tag we can hand to a scanner. Rejects Helm templating and empty values.
 IMAGE_RE = re.compile(r'^\s*(?:-\s+)?image:\s*["\']?([^"\'\s#]+)["\']?\s*(?:#.*)?$')
 REPOSITORY_RE = re.compile(r'^(\s*)repository:\s*["\']?([^"\'\s#]+)["\']?\s*(?:#.*)?$')
 REGISTRY_RE = re.compile(r'^(\s*)registry:\s*["\']?([^"\'\s#]+)["\']?\s*(?:#.*)?$')
@@ -60,8 +59,6 @@ def _is_scannable(ref: str) -> bool:
         return False
     if ref in ("{}", "[]", "null", "~"):
         return False
-    # Must have a tag; an untagged ref would resolve to :latest and compare
-    # against nothing meaningful.
     name, sep, tag = ref.split("@", 1)[0].rpartition(":")
     if not sep or "/" in tag:
         return False
@@ -113,22 +110,20 @@ def extract(text: str, tag_image: str = "") -> list:
         if not _is_plain(repo):
             continue
 
-        # Search to the end of the enclosing block, not a fixed number of lines:
-        # a long comment above `tag:` must not hide the image from the scan.
         for at in range(idx + 1, len(lines)):
             follow = lines[at]
             body = follow.lstrip()
             if not body or body.startswith("#"):
                 continue
             if len(follow) - len(body) < len(indent) or re.match(r"(---|\.\.\.)(\s|$)", follow):
-                break  # left the block, or a new YAML document started
+                break
             if REPOSITORY_RE.match(follow):
-                break  # next image block started; this one has no tag
+                break
             tm = TAG_RE.match(follow)
             if not tm:
                 continue
             if len(tm.group(1)) != len(indent):
-                continue  # different nesting level, not this image's tag
+                continue
             tag = tm.group(2)
             if not _is_plain(tag):
                 break
@@ -162,7 +157,7 @@ def pair(old_refs: list, new_refs: list) -> list:
     pairs = []
     for new in dict.fromkeys(new_refs):
         if new in old_refs:
-            continue  # untouched by this PR
+            continue
         same_repo = [o for o in old_refs if _repo_key(o) == _repo_key(new)]
         removed = [o for o in same_repo if o not in new_refs]
         pairs.append(((removed or same_repo or [""])[0], new))
@@ -206,8 +201,6 @@ def main() -> int:
         new_refs = [ref for ref, _ in extract(git_show(args.head, path), image)]
 
         for old_ref, new_ref in pair(old_refs, new_refs):
-            # Same image in two files (e.g. a shared sidecar) scans once, with a
-            # baseline if either file has one.
             if not pairs.get(new_ref, {}).get("old"):
                 pairs[new_ref] = {"old": old_ref, "new": new_ref, "file": path}
 

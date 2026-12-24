@@ -32,7 +32,6 @@ spec:
         mayastor:
           enabled: false
     localpv-provisioner:
-      # Sized from a 30d VictoriaMetrics window: p90 49, peak 54 MiB.
       localpv:
         resources:
           requests:

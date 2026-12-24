@@ -23,9 +23,6 @@ spec:
       retries: 3
   values:
     controllers:
-      # Suwayomi-Server: manga downloader using the Tachiyomi/Mihon extension ecosystem.
-      # Embedded H2 DB (no CNPG). Runs as uid 2202/gid 2200 to write the media share;
-      # the image grants o+rwx on /home/suwayomi so arbitrary UIDs work.
       app:
         replicas: 1
         pod:
@@ -46,8 +43,6 @@ spec:
               AUTH_MODE: none
               FLARESOLVERR_ENABLED: "true"
               FLARESOLVERR_URL: http://suwayomi-flaresolverr:8191
-              # Seed the Keiyoushi extension repo (maintained Tachiyomi/Mihon extensions).
-              # Suwayomi ships with no repos by default; this makes sources installable.
               EXTENSION_REPOS: '["https://github.com/keiyoushi/extensions/tree/repo"]'
             probes:
               liveness: &probes
@@ -66,10 +61,7 @@ spec:
                 memory: 448Mi
                 cpu: 50m
               limits:
-                # The JVM sets its max heap to 25% of this (512Mi), so lowering the
-                # limit also shrinks the heap.
                 memory: 2Gi
-      # Chrome-based proxy for Cloudflare-gated sources (runs as root, own pod).
       flaresolverr:
         replicas: 1
         containers:
@@ -112,15 +104,12 @@ spec:
             port: 8191
 
     persistence:
-      # Data dir: H2 DB, settings, installed extensions, thumbnails.
       config:
         existingClaim: suwayomi-config
         advancedMounts:
           app:
             app:
               - path: /home/suwayomi/.local/share/Tachidesk
-      # Downloads land on the Synology Media share (Manga/) so Kavita can read them.
-      # Nested mount inside the data dir at the downloads subfolder.
       downloads:
         existingClaim: media-nfs
         advancedMounts:

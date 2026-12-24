@@ -1,5 +1,4 @@
 ---
-# https://docs.cilium.io/en/latest/network/l2-announcements
 apiVersion: cilium.io/v2alpha1
 kind: CiliumL2AnnouncementPolicy
 metadata:
@@ -12,9 +11,6 @@ spec:
     matchLabels:
       kubernetes.io/os: linux
 ---
-# Assign to the "shared" Gateway (172.16.20.50)
-# Cilium's gateway controller labels the auto-created Service with
-# gateway.networking.k8s.io/gateway-name: <gateway-name>
 apiVersion: cilium.io/v2
 kind: CiliumLoadBalancerIPPool
 metadata:
@@ -27,26 +23,6 @@ spec:
     matchLabels:
       gateway.networking.k8s.io/gateway-name: shared
 ---
-# General-purpose pool for direct LoadBalancer services (label: lbpool: pool-b)
-#
-# One address per Service — do NOT collapse these back onto a single shared IP.
-# Cilium's L2 announcer creates one Lease per *Service* and elects each leader
-# independently, so two Services sharing an address (via
-# lbipam.cilium.io/sharing-key) get announced by two different nodes at once.
-# Both then answer ARP for it. Back when these Services ran externalTrafficPolicy
-# Cluster, the receiving node SNATed the flow locally, so when a client's ARP entry
-# flipped to the other node mid-connection, its packets were re-SNATed under a fresh
-# source port, reached the backend pod as an unknown 4-tuple, and got RST. (They run
-# Local now, issue #207; a flip would then hit a node with no local backend.)
-# Long-lived connections died within seconds; short HTTP bursts finish before a
-# flip and look fine, which is what made this so slow to spot.
-#
-# Consumers pin themselves with lbipam.cilium.io/ips so an IP can't silently
-# migrate between Services on reconcile.
-#   172.16.20.51  media/plex-direct  (Plex ADVERTISE_IP hardcodes this)
-#   172.16.20.52  media/minecraft-proxy  (matcha/vanilla A records, external-dns)
-#   172.16.20.53  network/blocky  (handed to every client by DHCP)
-#   172.16.20.54  network/blocky-logs-lan  (the Pi's query log connection)
 apiVersion: cilium.io/v2
 kind: CiliumLoadBalancerIPPool
 metadata:

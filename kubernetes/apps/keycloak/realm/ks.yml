@@ -16,9 +16,6 @@ spec:
   sourceRef:
     kind: GitRepository
     name: home-kubernetes
-  # wait: false — the operator runs the import as a Job against a Keycloak that
-  # must already be serving; health-gating this Kustomization would deadlock the
-  # first reconcile behind a pod that is still migrating an empty schema.
   wait: false
   interval: 30m
   timeout: 10m

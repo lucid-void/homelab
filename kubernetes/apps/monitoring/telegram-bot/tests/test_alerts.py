@@ -31,7 +31,7 @@ class Harness:
         self.path = os.path.join(self.dir.name, "alerts.json")
         self.now = T0
         self.sent = []
-        self.batches = []  # queue of message lists (newest first) or exceptions
+        self.batches = []
         self.alerts = self.make()
 
     def make(self):
@@ -366,7 +366,7 @@ class TriageTests(unittest.TestCase):
         h.seed(1)
         h.poll([m(5, title="n"), m(4, title="n"), m(3, title="n"), m(2, title="n")])
         self.assertEqual(j.judged, [2, 3])
-        self.assertEqual(len(h.sent), 2)  # ids 4 and 5 forwarded unjudged
+        self.assertEqual(len(h.sent), 2)
         self.assertEqual([d["id"] for d in h.state()["dropped"]], [3, 2])
 
     def test_dropped_command_lists_newest_first_and_survives_restart(self):
@@ -418,26 +418,21 @@ class TriageTests(unittest.TestCase):
 
     def test_corrupt_dropped_entries_are_filtered_and_capped(self):
         h = TriageHarness(FakeJudge())
-        # Mixed valid/invalid entries: numbers, strings, incomplete dicts, and complete dicts
         h.write(json.dumps({"last_id": 1, "muted": False, "until": None,
                             "dropped": [1, "x", {"at": 5, "title": None},
                                         {"id": 1, "title": "ok", "priority": 5, "at": "2026-10-05T12:00:00+00:00"}]}))
         h.alerts = h.make()
-        # Only dicts should remain; 2 invalid + 1 incomplete (missing id, title, priority) + 1 complete = 2 valid
         self.assertEqual(len(h.alerts.state["dropped"]), 2)
-        # The command should not raise and should send a message
         h.say("dropped")
         self.assertEqual(len(h.sent), 1)
         self.assertIn("Last 2 messages", h.sent[0])
 
     def test_dropped_entries_over_limit_are_capped_on_load(self):
         h = TriageHarness(FakeJudge())
-        # Create 30 valid dict entries
         entries = [{"id": i, "title": f"msg{i}", "priority": 5, "at": "2026-10-05T12:00:00+00:00"}
                    for i in range(1, 31)]
         h.write(json.dumps({"last_id": 1, "muted": False, "until": None, "dropped": entries}))
         h.alerts = h.make()
-        # Should be capped to MAX_DROPS (20)
         self.assertEqual(len(h.alerts.state["dropped"]), alerts.MAX_DROPS)
 
 if __name__ == "__main__":

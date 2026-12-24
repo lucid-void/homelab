@@ -7,8 +7,6 @@ resources:
   - ./blocky-logs-app-sealed.yml
   - ./blocky-logs-dsn-sealed.yml
   - ./blocky-logs-init-sql-sealed.yml
-# No hash suffix: Reloader rolls the pods when this ConfigMap changes, and a fixed
-# name keeps the HelmRelease from needing a kustomizeconfig rewrite.
 generatorOptions:
   disableNameSuffixHash: true
 configMapGenerator:
