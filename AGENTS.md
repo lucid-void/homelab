@@ -8,7 +8,7 @@ preamble, recap or sign-off. Full rules, only if asked about them:
 Talos Linux Kubernetes cluster on a private domain (`${CLUSTER_DOMAIN}`, written `<domain>` in docs), managed by FluxCD.
 Everything is declarative and driven from git: VM templates (Packer), VMs + Cloudflare
 DNS (OpenTofu, always applied by hand), node OS (talhelper, SOPS+age),
-cluster workloads (Flux, from `main`). A tiny compose remnant survives only for ZeroTier.
+cluster workloads (Flux, from `main`).
 
 ## Hard rules
 

@@ -28,11 +28,11 @@ UniFi network (UDM SE + USW Pro HD 24 PoE, VLANs 2/10/20), the Proxmox host runn
 | Runtime security | Falco + Trivy Operator + kubent (weekly) |
 | Backups | Per-app CronJobs → restic → rclone → Filen (offsite) |
 | DNS | Two Blocky resolvers — cluster (`172.16.20.53`) and the Raspberry Pi (`172.16.20.7`) — answer `*.<domain>` locally and block ads; external-dns publishes to Cloudflare |
-| Remote access | Netbird (primary VPN on every node); ZeroTier (gaming, outside cluster) |
+| Remote access | Netbird (primary VPN on every node); ZeroTier (gaming, outside cluster) planned |
 | VM provisioning | Packer (Debian, Talos and NixOS templates) + OpenTofu |
 | CI / CD | Gitea Actions (manifest + image security scans on PRs, in-cluster runners) + GitHub Actions (bootstrap-critical image builds → GHCR) + in-cluster Renovate |
 
-**No port forwarding on WAN.** All external hostnames resolve to internal IPs; access requires LAN, Netbird, or ZeroTier.
+**No port forwarding on WAN.** All external hostnames resolve to internal IPs; access requires LAN or Netbird.
 
 ---
 
@@ -93,7 +93,7 @@ UniFi network (UDM SE + USW Pro HD 24 PoE, VLANs 2/10/20), the Proxmox host runn
 
 ### VPN
 - **Netbird** — primary VPN, runs as Talos extension on every node (`wt0` interface)
-- **ZeroTier** — gaming only, separate VM outside cluster
+- **ZeroTier** — planned: gaming only, on the jolteon VM outside the cluster
 
 ---
 

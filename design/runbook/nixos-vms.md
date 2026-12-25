@@ -38,11 +38,12 @@ Jolteon first. Leafeon only after jolteon runs.
    merge commits are unsigned.
 8. Check the Proxmox host's free memory: "Before resizing or adding a VM" in
    [operations.md](operations.md). Do this again after jolteon, before leafeon.
-9. Jolteon only: if its ZeroTier identity is already in its secrets, stop ZeroTier on the old
-   host first. Two machines must not run the same identity.
-10. `just plan`, read it, `just apply`. The first boot builds the whole host. The apply ends
-    when the address shows the host's own SSH key.
-11. `just plan` again: no changes for the host.
+9. `just plan`, read it, `just apply`. The first boot builds the whole host. The apply ends
+   when the address shows the host's own SSH key.
+10. `just plan` again: no changes for the host.
+11. Jolteon only: authorise it as a new device in ZeroTier Central.
+12. Remove the host's planned marks from `design/architecture.md` and
+    `design/docs/networking.md`; for jolteon, also ZeroTier's there and in `README.md`.
 
 ## Read the plan
 
@@ -83,9 +84,10 @@ Leafeon replaces the old Docker VM, which holds this checkout. The cutover itsel
 
 1. Copy `infra/terraform/terraform.tfstate` to the checkout on leafeon, with no apply in
    between. Git ignores this file.
-2. In `infra/terraform/nixos.tf`, set leafeon's `ip_last = 6`, `on_boot = true` and
-   `protection = true`. The plan must show only in-place updates.
-3. Update the IP plan in `design/docs/networking.md`.
+2. In `infra/terraform/nixos.tf`, set leafeon's `on_boot = true` and `protection = true`. The
+   plan must show only in-place updates. No address changes: leafeon keeps `172.16.20.6`, the
+   old VM keeps `172.16.20.100`.
+3. When the old VM is gone, remove it from the IP plan in `design/docs/networking.md`.
 
 With `protection` on, Proxmox refuses to delete the VM or its disk. An apply that wants to
 replace it still shuts the VM down before it fails.

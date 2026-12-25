@@ -50,10 +50,12 @@ cloned from one Packer template (ID 9002) and defined in `local.nixos_hosts` in
 `infra/terraform/nixos.tf`. A host with an empty `host_key` is defined but not created.
 Procedures: `design/runbook/nixos-vms.md`.
 
+Both are planned and do not exist yet.
+
 | VM | ID | IP | Spec | Start at boot |
 |---|---|---|---|---|
-| jolteon | 2016 | 172.16.20.16 | 2 vCPU, 4 GB RAM, 20 GB disk | yes |
-| leafeon | 2015 | 172.16.20.15 | 8 vCPU, 16 GB RAM, 200 GB disk | no |
+| jolteon (planned) | 2009 | 172.16.20.9 | 2 vCPU, 4 GB RAM, 20 GB disk | yes |
+| leafeon (planned) | 2006 | 172.16.20.6 | 8 vCPU, 16 GB RAM, 200 GB disk | no |
 
 ### Talos Extensions
 
@@ -79,7 +81,7 @@ Declared in `talconfig.yaml` under each node's
 |---|---|
 | Compute platform | Talos Linux k8s cluster, FluxCD GitOps. 3 control planes `cp-1/2/3` (`.11`–`.13`, schedulable), API VIP `.10`, Gateway VIP `.50`. One worker, `llm-1` (`.14`), tainted, runs Clef and the Tdarr node. |
 | Internet exposure | Cloudflare DNS used only for valid TLS certs (DNS-01); all A records → internal IPs; no port forwarding on UDM SE; remote access requires Netbird VPN. No Cloudflare proxy. |
-| Netbird / ZeroTier | Netbird = primary remote-access VPN, runs as a Talos extension on every node (`wt0`, isolated from k8s networking). ZeroTier = gaming with friends only, on a separate VM outside the cluster (plain compose). |
+| Netbird / ZeroTier | Netbird = primary remote-access VPN, runs as a Talos extension on every node (`wt0`, isolated from k8s networking). ZeroTier = gaming with friends only; planned on jolteon, a NixOS VM outside the cluster, and running nowhere until then. |
 | LAN DNS | Two Blocky resolvers, cluster (`.53`) and NUT Pi (`.7`), from one config in git; DHCP hands out both. `*.<domain>` answers locally with no internet. Nodes use the Pi, then the UDM, never `.53`. See `design/decisions/dns.md`. |
 | Cloudflare API tokens | One token per consumer (external-dns, cert-manager, Proxmox), Zone→DNS→Edit on `<domain>` only; isolated for independent revocation. |
 | NFS / Postgres traffic | Cleartext on internal VLAN — accepted risk; private network, VPN-gated. |

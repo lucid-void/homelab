@@ -1,8 +1,8 @@
 locals {
   nixos_hosts = {
     jolteon = {
-      vm_id       = 2016
-      ip_last     = 16
+      vm_id       = 2009
+      ip_last     = 9
       vcpus       = 2
       memory      = 4096
       disk_gb     = 20
@@ -13,8 +13,8 @@ locals {
       host_key    = "" # printed by `just nixos-host-key jolteon`; the VM exists once this is set
     }
     leafeon = {
-      vm_id       = 2015
-      ip_last     = 15
+      vm_id       = 2006
+      ip_last     = 6
       vcpus       = 8
       memory      = 16384
       disk_gb     = 200
