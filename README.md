@@ -140,7 +140,7 @@ Homelab/
 These tools must be on the `PATH`:
 
 - Kubernetes: `kubectl`, `flux`, `kubeseal`, `talosctl`, `talhelper`, `helm` with the
-  `helm-diff` plugin, `helmfile`, `kustomize`, `kubeconform`
+  `helm-diff` plugin, `helmfile`, `kustomize`, `kubeconform`, `hubble`
 - IaC: `packer`, `tofu`, `tflint`, `sops`, `age`, `just`
 - Scripts and hooks: `jq`, `python3`, and the Go `yq` (mikefarah), not the Python one
 
