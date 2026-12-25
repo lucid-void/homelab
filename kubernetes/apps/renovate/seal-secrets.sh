@@ -20,8 +20,8 @@ ask() {
 ask RENOVATE_TOKEN   "Gitea token of the 'renovate' user"
 ask GITHUB_COM_TOKEN "GitHub lookup PAT (public repos, read-only)"
 
-mise exec -- kubectl create secret generic renovate-secret --namespace renovate --dry-run=client -o yaml \
+kubectl create secret generic renovate-secret --namespace renovate --dry-run=client -o yaml \
   --from-file=RENOVATE_TOKEN="$work/RENOVATE_TOKEN" \
   --from-file=GITHUB_COM_TOKEN="$work/GITHUB_COM_TOKEN" \
-  | mise exec -- kubeseal --cert "$cert" --format yaml > "$out"
+  | kubeseal --cert "$cert" --format yaml > "$out"
 echo "Wrote $out. Commit it." >&2

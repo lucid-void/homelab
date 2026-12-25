@@ -114,13 +114,13 @@ Gotify token comes from `changedetection/gotify-secret`, provisioned by the
 ## Verify
 
 ```bash
-mise exec -- kubectl get deploy changedetection -n changedetection -o jsonpath='{.spec.strategy.type}'
-mise exec -- kubectl get pod -n changedetection -l app.kubernetes.io/name=changedetection -o jsonpath='{.items[0].spec.containers[*].name}'
-mise exec -- kubectl get ns changedetection -o jsonpath='{.metadata.labels}'
-mise exec -- kubectl get pvc changedetection-data -n changedetection -o jsonpath='{.spec.storageClassName}'
-mise exec -- kubectl get secret gotify-secret -n changedetection -o jsonpath='{.metadata.name}'
-mise exec -- kubectl get cronjob changedetection-backup -n changedetection -o jsonpath='{.status}'
+kubectl get deploy changedetection -n changedetection -o jsonpath='{.spec.strategy.type}'
+kubectl get pod -n changedetection -l app.kubernetes.io/name=changedetection -o jsonpath='{.items[0].spec.containers[*].name}'
+kubectl get ns changedetection -o jsonpath='{.metadata.labels}'
+kubectl get pvc changedetection-data -n changedetection -o jsonpath='{.spec.storageClassName}'
+kubectl get secret gotify-secret -n changedetection -o jsonpath='{.metadata.name}'
+kubectl get cronjob changedetection-backup -n changedetection -o jsonpath='{.status}'
 # browser liveness must be tcpSocket -- httpGet on any path 426s forever
-mise exec -- kubectl get deploy changedetection -n changedetection \
+kubectl get deploy changedetection -n changedetection \
   -o jsonpath='{.spec.template.spec.containers[?(@.name=="browser")].livenessProbe}'
 ```

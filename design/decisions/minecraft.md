@@ -131,10 +131,10 @@ The world is on an RWO volume, so this needs the server pod running (`replicas: 
 Name the container (`-c app`), and copy to a path below `/data`:
 
 ```bash
-POD=$(mise exec -- kubectl get pod -n media -l app.kubernetes.io/instance=matcha -o name | cut -d/ -f2)
-mise exec -- kubectl cp -n media -c app "$POD:/data/plugins/<file>" ./<file>
-mise exec -- kubectl cp -n media -c app ./<file> "$POD:/data/plugins/<file>"
-mise exec -- kubectl exec -n media -c app "$POD" -- chown -R 2202:2200 /data/plugins/<file>
+POD=$(kubectl get pod -n media -l app.kubernetes.io/instance=matcha -o name | cut -d/ -f2)
+kubectl cp -n media -c app "$POD:/data/plugins/<file>" ./<file>
+kubectl cp -n media -c app ./<file> "$POD:/data/plugins/<file>"
+kubectl exec -n media -c app "$POD" -- chown -R 2202:2200 /data/plugins/<file>
 ```
 
 The `chown` is needed because `kubectl cp` writes as root and the server runs as
@@ -144,6 +144,6 @@ over a loaded world: import it under a new name and switch `LEVEL`.
 ## Verify
 
 ```bash
-mise exec -- kubectl get pods -n media -l app.kubernetes.io/instance=matcha
-mise exec -- kubectl get svc -n media minecraft-proxy -o jsonpath='{.status.loadBalancer}'
+kubectl get pods -n media -l app.kubernetes.io/instance=matcha
+kubectl get svc -n media minecraft-proxy -o jsonpath='{.status.loadBalancer}'
 ```

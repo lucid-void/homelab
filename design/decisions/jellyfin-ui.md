@@ -313,7 +313,7 @@ loading it, so it leaves no config, database or state behind:
 
 ```bash
 # install then immediately uninstall any small plugin from the dashboard, then:
-mise exec -- kubectl logs -n media -l app.kubernetes.io/name=jellyfin | grep -i gotify
+kubectl logs -n media -l app.kubernetes.io/name=jellyfin | grep -i gotify
 ```
 
 A clean run logs **nothing at all** from `Jellyfin.Plugin.Webhook` — it is quiet on

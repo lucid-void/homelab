@@ -87,10 +87,10 @@ Telegram bot (`design/decisions/telegram-bot.md`).
 
 ```bash
 # real memory assigned to llm-1
-mise exec -- kubectl get node llm-1 -o jsonpath='{.status.allocatable.memory}{"\n"}'
+kubectl get node llm-1 -o jsonpath='{.status.allocatable.memory}{"\n"}'
 
 # only DaemonSets, Clef and the Tdarr node should land here
-mise exec -- kubectl get pods -A --field-selector spec.nodeName=llm-1
+kubectl get pods -A --field-selector spec.nodeName=llm-1
 
 # models LiteLLM serves (all from its database)
 curl -s https://llm.<domain>/v1/models -H "Authorization: Bearer <virtual-key>"

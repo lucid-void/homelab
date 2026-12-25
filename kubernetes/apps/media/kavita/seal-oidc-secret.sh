@@ -11,7 +11,7 @@ app=kubernetes/apps/media/kavita/app/oidc-sealed.yml
   || { echo "expected one client secret line in $idp and in $app, nothing written" >&2; exit 1; }
 
 seal() {
-  mise exec -- kubeseal --raw --cert "$cert" --namespace "$1" --name "$2" --from-file=/dev/stdin
+  kubeseal --raw --cert "$cert" --namespace "$1" --name "$2" --from-file=/dev/stdin
 }
 
 value=$(openssl rand -hex 32)

@@ -12,7 +12,7 @@ cluster workloads (Flux, from `main`).
 
 ## Hard rules
 
-- **Never write a raw `Secret`** — seal it: `mise exec -- kubeseal --cert kubernetes/flux/pub-cert.pem --format yaml < /tmp/secret.yaml > <name>-sealed.yml`; the one exception is a Secret whose values are only `${SECRET_*}` placeholders that Flux fills from `cluster-secrets` (the two `cloudflare-secret.yml` files)
+- **Never write a raw `Secret`** — seal it: `kubeseal --cert kubernetes/flux/pub-cert.pem --format yaml < /tmp/secret.yaml > <name>-sealed.yml`; the one exception is a Secret whose values are only `${SECRET_*}` placeholders that Flux fills from `cluster-secrets` (the two `cloudflare-secret.yml` files)
 - **Never read or print secret material** — `recovery.key`, gitignored `*-secret.yml` plaintext, `kubernetes/flux/vars/cluster-secrets.yml`, `infra/terraform/terraform.tfstate*`, `kubernetes/talos/clusterconfig/`, decrypted SOPS output, `kubectl get secret -o yaml|json`; credentials have leaked into agent transcripts before, and each one then has to be rotated
 - **Never hardcode the domain** — use `${CLUSTER_DOMAIN}` (the app's `ks.yml` needs `postBuild.substituteFrom` with `cluster-secrets`, and any existing `${...}` in that path must become `$${...}`); in docs write `<domain>`
 - **Never use `Ingress`** — use `HTTPRoute`/`GRPCRoute` with `parentRefs: [{name: shared, namespace: gateway}]`
@@ -31,13 +31,14 @@ cluster workloads (Flux, from `main`).
 
 ## Tools
 
-All k8s tooling is managed by mise and is NOT on `PATH`:
-`mise exec -- kubectl|flux|kubeseal|talosctl|talhelper|helm|kubeconform`
+All tooling is on the `PATH`; call it directly:
+`kubectl|flux|kubeseal|talosctl|talhelper|helm|kubeconform`
 
 After editing a manifest, run `.agents/scripts/validate-manifests.sh <file>` — a schema
 violation that reaches `main` wedges the whole Flux Kustomization, not just that file.
 It takes ONE file: loop over files for more than one, a directory checks nothing. A
-`SKIPPED:` line means the file was NOT validated.
+`SKIPPED:` line means the file was NOT validated, and exit 3 means kubeconform itself is
+missing or does not run.
 
 Repo task runner: `justfile` — Packer, OpenTofu and SOPS helpers only, no Talos or
 Kubernetes recipes.

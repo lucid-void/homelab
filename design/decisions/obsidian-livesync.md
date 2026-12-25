@@ -91,6 +91,6 @@ passphrase is unrecoverable and belongs with the other recovery keys.
 ## Verify
 
 ```bash
-mise exec -- kubectl get pods -n obsidian
-mise exec -- kubectl exec -n obsidian deploy/couchdb -- curl -s -u "$COUCHDB_USER:$COUCHDB_PASSWORD" http://127.0.0.1:5984/_up
+kubectl get pods -n obsidian
+kubectl exec -n obsidian deploy/couchdb -- curl -s -u "$COUCHDB_USER:$COUCHDB_PASSWORD" http://127.0.0.1:5984/_up
 ```

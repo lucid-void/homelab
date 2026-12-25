@@ -251,15 +251,15 @@ whichever is reached first; the cap drops whole days, oldest first. Data is on a
 ## Verify
 
 ```bash
-mise exec -- kubectl get vmservicescrape -A
+kubectl get vmservicescrape -A
 
 promtool check rules kubernetes/apps/monitoring/vm-stack/app/vmrules.yml
 
 # VictoriaLogs: both operational, and a collector on every node
-mise exec -- kubectl -n monitoring get vlsingle,vlagent,ds,pvc
+kubectl -n monitoring get vlsingle,vlagent,ds,pvc
 
 # coverage-audit: unit tests, then a manual run of the CronJob
 python3 -m unittest discover -s kubernetes/apps/monitoring/coverage-audit/tests
-mise exec -- kubectl -n monitoring create job --from=cronjob/coverage-audit coverage-audit-manual
-mise exec -- kubectl -n monitoring logs job/coverage-audit-manual
+kubectl -n monitoring create job --from=cronjob/coverage-audit coverage-audit-manual
+kubectl -n monitoring logs job/coverage-audit-manual
 ```

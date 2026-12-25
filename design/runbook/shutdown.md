@@ -17,7 +17,7 @@ is still mounted.
 ```bash
 # Halts all four nodes concurrently: stops pods (SIGTERM + grace),
 # unmounts volumes, flushes + stops etcd, powers off the VM.
-mise exec -- talosctl shutdown \
+talosctl shutdown \
   --nodes 172.16.20.11,172.16.20.12,172.16.20.13,172.16.20.14 \
   --talosconfig kubernetes/talos/clusterconfig/talosconfig
 ```
@@ -28,7 +28,7 @@ needed afterward.
 
 - **No cordon/drain** — pointless for a full shutdown, and the CNPG PodDisruptionBudget
   blocks eviction anyway.
-- If `clusterconfig/` isn't present, run `mise exec -- talhelper genconfig` in
+- If `clusterconfig/` isn't present, run `talhelper genconfig` in
   `kubernetes/talos/` first.
 
 Then power off the Synology and do the hardware work.
@@ -61,10 +61,10 @@ to delay the VMs after host boot.
 Verify after boot:
 
 ```bash
-mise exec -- talosctl health \
+talosctl health \
   --nodes 172.16.20.11,172.16.20.12,172.16.20.13 \
   --endpoints 172.16.20.11 \
   --talosconfig kubernetes/talos/clusterconfig/talosconfig
-mise exec -- kubectl get nodes
-mise exec -- flux get kustomizations
+kubectl get nodes
+flux get kustomizations
 ```

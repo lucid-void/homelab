@@ -29,6 +29,6 @@ times out (pod never Ready) and Flux rolls back, leaving the HelmRelease stalled
 ## Verify
 
 ```bash
-mise exec -- kubectl get deploy homebox -n homebox -o jsonpath='{.spec.replicas}'
-mise exec -- kubectl get deploy homebox -n homebox -o jsonpath='{..secretKeyRef}'
+kubectl get deploy homebox -n homebox -o jsonpath='{.spec.replicas}'
+kubectl get deploy homebox -n homebox -o jsonpath='{..secretKeyRef}'
 ```

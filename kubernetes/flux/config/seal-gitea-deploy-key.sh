@@ -17,11 +17,11 @@ ssh-keyscan -T 10 -p 22 "$gateway_vip" 2>/dev/null \
   | awk -v h="$flux_host" '!/^#/ && NF>=3 {print h, $2, $3}' > "$work/known_hosts"
 [ -s "$work/known_hosts" ] || { echo "ssh-keyscan of $gateway_vip:22 returned no host keys" >&2; exit 1; }
 
-mise exec -- kubectl create secret generic gitea-deploy-key --namespace flux-system --dry-run=client -o yaml \
+kubectl create secret generic gitea-deploy-key --namespace flux-system --dry-run=client -o yaml \
   --from-file=identity="$work/identity" \
   --from-file=identity.pub="$work/identity.pub" \
   --from-file=known_hosts="$work/known_hosts" \
-  | mise exec -- kubeseal --cert "$cert" --format yaml > "$out"
+  | kubeseal --cert "$cert" --format yaml > "$out"
 
 echo "Wrote $out. Add this public key in Gitea as a read-only deploy key:" >&2
 cat "$work/identity.pub"

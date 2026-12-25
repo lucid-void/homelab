@@ -46,7 +46,7 @@ work.
 
 ```bash
 # trigger a run now instead of waiting for :17 (a run, not a config change)
-mise exec -- kubectl -n renovate create job --from=cronjob/renovate renovate-manual-$(date +%s)
-mise exec -- kubectl -n renovate logs -f job/<that job>
+kubectl -n renovate create job --from=cronjob/renovate renovate-manual-$(date +%s)
+kubectl -n renovate logs -f job/<that job>
 # a healthy run ends with "Repository finished" and no WARN about authentication
 ```

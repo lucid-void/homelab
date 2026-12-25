@@ -2,11 +2,11 @@
 # Validate one kubernetes manifest against upstream + CRD schemas.
 # Usage: .agents/scripts/validate-manifests.sh <file>
 # Takes ONE file — loop over files to check more than one.
-# Exits 0 if valid, not a kubernetes manifest, or not validated; non-zero only
-# on a genuine schema violation (2 on a missing argument).
-# A run that could not validate prints one "SKIPPED: <reason>" line to stderr
-# and still exits 0: a directory argument, mise not installed, or a schema
-# that could not be fetched/decoded. Silent exit 0 is reserved for "valid" and
+# Exits 0 if valid or not a kubernetes manifest, 1 on a schema violation, 2 on a
+# missing argument, 3 when kubeconform is missing or does not run.
+# A run that could not validate prints one "SKIPPED: <reason>" line to stderr.
+# It exits 3 for kubeconform, and 0 for a directory argument or a schema that
+# could not be fetched/decoded. Silent exit 0 is reserved for "valid" and
 # for the ordinary not-a-manifest cases (missing path, outside kubernetes/, no
 # `kind:`) — the PostToolUse hook runs this on every edit, so those stay quiet.
 set -uo pipefail
@@ -15,6 +15,10 @@ FILE="${1:-}"
 [[ -z "$FILE" ]] && { echo "usage: $0 <file>" >&2; exit 2; }
 [[ -d "$FILE" ]] && { echo "SKIPPED: $FILE is a directory, nothing validated — pass one file at a time" >&2; exit 0; }
 [[ ! -f "$FILE" ]] && exit 0
+# Run from the repo root: a version-manager shim needs the repo's config to work.
+REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)" || exit 1
+[[ "$FILE" == /* ]] || FILE=$(realpath --relative-to="$REPO" -- "$FILE") || exit 1
+cd "$REPO" || exit 1
 case "$FILE" in
   */kubernetes/*.yml|*/kubernetes/*.yaml|kubernetes/*.yml|kubernetes/*.yaml) ;;
   *) exit 0 ;;
@@ -27,7 +31,8 @@ esac
 # any document (a multi-doc file only needs one document to carry it).
 grep -qE '^kind:[[:space:]]*[A-Za-z]' "$FILE" || exit 0
 
-command -v mise >/dev/null 2>&1 || { echo "SKIPPED: mise not found, $FILE not validated" >&2; exit 0; }
+command -v kubeconform >/dev/null 2>&1 || { echo "SKIPPED: kubeconform is not on the PATH, $FILE not validated" >&2; exit 3; }
+PROBE=$(kubeconform -v 2>&1) || { echo "SKIPPED: kubeconform does not run (${PROBE%%$'\n'*}), $FILE not validated" >&2; exit 3; }
 
 # CRD schemas are fetched unauthenticated from raw.githubusercontent.com, once
 # per CRD kind per run. Cache them on disk so a session's repeated edits cost
@@ -47,7 +52,7 @@ if grep -qF '${CLUSTER_DOMAIN}' "$FILE"; then
   sed 's/\${CLUSTER_DOMAIN}/example.com/g' "$FILE" > "$TARGET"
 fi
 
-OUT=$(mise exec -- kubeconform \
+OUT=$(kubeconform \
   -strict \
   -ignore-missing-schemas \
   "${CACHE_ARGS[@]}" \

@@ -93,7 +93,7 @@ with no `pip install` at boot. The `gotify-telegram` Kustomization survives only
 ## Verify
 
 ```bash
-mise exec -- kubectl get job gotify-bootstrap -n monitoring
-mise exec -- kubectl get configmap gotify-bootstrap-state -n monitoring -o yaml  # lastRunDupes should be 0
-mise exec -- kubectl logs -n monitoring deploy/gotify-telegram
+kubectl get job gotify-bootstrap -n monitoring
+kubectl get configmap gotify-bootstrap-state -n monitoring -o yaml  # lastRunDupes should be 0
+kubectl logs -n monitoring deploy/gotify-telegram
 ```

@@ -181,14 +181,14 @@ default; nothing is written unless asked.
 ## Verify
 
 ```bash
-mise exec -- kubectl get pods -n media -l app.kubernetes.io/name=crosswatch
+kubectl get pods -n media -l app.kubernetes.io/name=crosswatch
 # `cw` needs its own API token once app auth is on, and will refuse with
 # "Unauthorized (GET /api/pairs)" until `cw --local auth token create` is run in
 # the container. Reading config.json is the lower-friction check and needs no token:
-mise exec -- kubectl exec -n media deploy/crosswatch -- sh -c 'cat /config/config.json' \
+kubectl exec -n media deploy/crosswatch -- sh -c 'cat /config/config.json' \
   | python3 -c 'import sys,json; p=json.load(sys.stdin)["pairs"][0]; \
 print(p["id"], p["mode"], {k:v["enable"] for k,v in p["features"].items()})'
-mise exec -- kubectl get keycloakoidcclient crosswatch -n keycloak \
+kubectl get keycloakoidcclient crosswatch -n keycloak \
   -o custom-columns='NAME:.metadata.name,ERRORS:.status.conditions[?(@.type=="HasErrors")].status'
 curl -sf https://crosswatch.<domain> && echo
 ```

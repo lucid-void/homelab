@@ -21,7 +21,7 @@ block() {
 }
 
 command -v jq >/dev/null 2>&1 \
-  || block "jq is not installed, so the hook cannot read the command and blocks every Bash call. Install jq (apt install jq / mise use -g jq)."
+  || block "jq is not installed, so the hook cannot read the command and blocks every Bash call. Install jq."
 INPUT=$(cat)
 COMMAND=$(jq -er '.tool_input.command // ""' <<<"$INPUT" 2>/dev/null) \
   || block "the hook input could not be parsed as JSON, so the command was not checked."
@@ -359,7 +359,7 @@ positionals() {
 }
 
 check_kubectl() {
-  positionals '^(-n|--namespace|--context|--kubeconfig|--cluster|--user|-s|--server|--token|--as|--as-group|--as-uid|--cache-dir|--certificate-authority|--client-certificate|--client-key|--request-timeout|--tls-server-name|-v|--v|-o|--output|-l|--selector|-f|--filename|-k|--kustomize|--field-selector|--grace-period|--timeout|--cascade|-c|--container)$' "$@"
+  positionals '^(-n|--namespace|--context|--kubeconfig|--cluster|--user|-s|--server|--token|--as|--as-group|--as-uid|--cache-dir|--certificate-authority|--client-certificate|--client-key|--request-timeout|--tls-server-name|--as-user-extra|--kuberc|--log-flush-frequency|--password|--profile|--profile-output|--username|--vmodule|-v|--v|-o|--output|-l|--selector|-f|--filename|-k|--kustomize|--field-selector|--grace-period|--timeout|--cascade|-c|--container)$' "$@"
   [[ ${POS[0]-} == delete ]] || return 0
   has_flag --dry-run "$@" && return 0
   local types=",${POS[1]-},"
@@ -371,7 +371,7 @@ check_kubectl() {
 }
 
 check_flux() {
-  positionals '^(-n|--namespace|--context|--kubeconfig|--timeout|--cluster|--user|--server|--token|--as|-v|--verbosity)$' "$@"
+  positionals '^(-n|--namespace|--context|--kubeconfig|--timeout|--cluster|--user|--server|--token|--as|--as-group|--as-uid|--as-user-extra|--cache-dir|--certificate-authority|--client-certificate|--client-key|--kube-api-burst|--kube-api-qps|--tls-server-name)$' "$@"
   case ${POS[0]-} in
     uninstall) has_flag --dry-run "$@" || block "flux uninstall removes Flux and, with it, the cluster's GitOps control." ;;
     delete) block "flux delete of a Kustomization or HelmRelease prunes everything it manages. Remove it from git instead." ;;
@@ -421,7 +421,7 @@ check_cmd() {
       env)
         w=("${w[@]:1}")
         while [[ ${w[0]-} == -* || ${w[0]-} =~ ^[A-Za-z_][A-Za-z0-9_]*= ]]; do
-          [[ ${w[0]} == -u || ${w[0]} == -C ]] && w=("${w[@]:1}"); w=("${w[@]:1}")
+          [[ ${w[0]} == -u || ${w[0]} == -C || ${w[0]} == --unset || ${w[0]} == --chdir ]] && w=("${w[@]:1}"); w=("${w[@]:1}")
         done ;;
       nice|ionice) w=("${w[@]:1}"); while [[ ${w[0]-} == -* ]]; do [[ ${w[0]} == -n || ${w[0]} == -c ]] && w=("${w[@]:1}"); w=("${w[@]:1}"); done ;;
       timeout)
@@ -431,14 +431,20 @@ check_cmd() {
         w=("${w[@]:1}")
         while [[ ${w[0]-} == -* ]]; do [[ ${w[0]} =~ ^-[IndPLEsa]$ ]] && w=("${w[@]:1}"); w=("${w[@]:1}"); done ;;
       mise)
-        [[ ${w[1]-} == exec || ${w[1]-} == x ]] || return 0
         local k
-        for (( k=2; k<${#w[@]}; k++ )); do
+        for (( k=1; k<${#w[@]}; k++ )); do
+          [[ ${w[k]} == exec || ${w[k]} == x ]] && break
+        done
+        for (( k++; k<${#w[@]}; k++ )); do
           [[ ${w[k]} == -c || ${w[k]} == --command ]] && { check_string "${w[k+1]-}"; return 0; }
+          [[ ${w[k]} == --command=* ]] && { check_string "${w[k]#*=}"; return 0; }
           [[ ${w[k]} == -- ]] && break
         done
         (( k < ${#w[@]} )) || return 0
         w=("${w[@]:k+1}") ;;
+      direnv)
+        [[ ${w[1]-} == exec ]] || return 0
+        w=("${w[@]:3}") ;;
       bash|sh|zsh|dash|ksh)
         local k
         for (( k=1; k<${#w[@]}; k++ )); do
@@ -449,7 +455,10 @@ check_cmd() {
         return 0 ;;
       eval) check_string "${w[*]:1}"; return 0 ;;
       sops)
-        [[ ${w[1]-} == exec-env || ${w[1]-} == exec-file ]] && (( ${#w[@]} > 3 )) && check_string "${w[-1]}"
+        local a
+        for a in "${w[@]:1}"; do
+          [[ $a == exec-env || $a == exec-file ]] && { check_string "${w[-1]}"; return 0; }
+        done
         return 0 ;;
       *) break ;;
     esac

@@ -137,16 +137,15 @@ Homelab/
 
 ## Prerequisites
 
-All tooling is managed via [mise](https://mise.jdx.dev/) (`mise.toml`) — the Kubernetes
-side (`kubectl`, `flux`, `kubeseal`, `talosctl`, `talhelper`, `helm`, `helmfile`,
-`kubeconform`) and the IaC side (`packer`, `opentofu`, `tflint`, `sops`, `age`, `just`).
-After cloning:
+These tools must be on the `PATH`:
 
-```bash
-mise install
-```
+- Kubernetes: `kubectl`, `flux`, `kubeseal`, `talosctl`, `talhelper`, `helm` with the
+  `helm-diff` plugin, `helmfile`, `kustomize`, `kubeconform`
+- IaC: `packer`, `tofu`, `tflint`, `sops`, `age`, `just`
+- Scripts and hooks: `jq`, `python3`, and the Go `yq` (mikefarah), not the Python one
 
-The tools are not put on `PATH`; run them as `mise exec -- <tool>`.
+`sops` finds the age key through `SOPS_AGE_KEY_FILE`. The `justfile` and `.envrc` (direnv)
+set it to `recovery.key` in the repo root, unless it is already set.
 
 ---
 

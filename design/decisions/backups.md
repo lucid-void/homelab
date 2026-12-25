@@ -306,7 +306,7 @@ rebuild path, or an in-place restore into production.
 ## Verify
 
 ```bash
-mise exec -- kubectl get cronjobs -A -o custom-columns=NAME:.metadata.name,LAST:.status.lastSuccessfulTime
-mise exec -- kubectl get cronjob <name> -n <ns> -o jsonpath='{.spec.jobTemplate.spec.ttlSecondsAfterFinished}'
+kubectl get cronjobs -A -o custom-columns=NAME:.metadata.name,LAST:.status.lastSuccessfulTime
+kubectl get cronjob <name> -n <ns> -o jsonpath='{.spec.jobTemplate.spec.ttlSecondsAfterFinished}'
 grep -rn "group-by" kubernetes/apps/*/backup/
 ```

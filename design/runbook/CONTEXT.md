@@ -14,18 +14,10 @@ The procedures here are the only sanctioned imperative steps; everything else go
 
 ## Prerequisites (one-time, workstation)
 
-Every tool below is managed by mise (`mise.toml`) and is **not** on `PATH` — there is
-nothing to install and no `brew` on this workstation. Nothing is pinned yet: every entry
-in `mise.toml` currently floats on `latest`, so check versions before relying on them —
-`talosctl` in particular should match `talosVersion` in `kubernetes/talos/talconfig.yaml`.
-Invoke each one through mise:
+The tools these pages use are on the `PATH`; the list is in the repo's `README.md`. Check
+versions before relying on them: `talosctl` in particular should match `talosVersion` in
+`kubernetes/talos/talconfig.yaml`.
 
-```bash
-mise install                      # once, to materialise the tools
-mise exec -- talosctl version
-mise exec -- kubectl|flux|kubeseal|talhelper|helm|helmfile|kubeconform|sops|age
-```
-
-Commands in this runbook are mostly written bare for readability (`talosctl`, `kubectl`,
-`helmfile`, `talhelper`, `sops`, `kubeseal`, `flux`, …); each must be prefixed with
-`mise exec --` (or run inside `mise exec -- $SHELL`).
+`sops` and `talhelper` need `SOPS_AGE_KEY_FILE`. The `justfile` and `.envrc` set it to
+`recovery.key` in the repo root. In a shell without direnv, run `source .envrc` in the repo
+root first.

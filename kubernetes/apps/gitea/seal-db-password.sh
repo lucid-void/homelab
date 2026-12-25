@@ -14,7 +14,7 @@ grep -q 'name: gitea-role-secret' kubernetes/apps/gitea/gitea/app/helmrelease.ym
   || { echo "$out does not have exactly one password line, nothing written" >&2; exit 1; }
 
 sealed=$(openssl rand -hex 32 | tr -d '\n' \
-  | mise exec -- kubeseal --raw --cert "$cert" --namespace postgres --name gitea-role-secret --from-file=/dev/stdin)
+  | kubeseal --raw --cert "$cert" --namespace postgres --name gitea-role-secret --from-file=/dev/stdin)
 [[ "$sealed" =~ ^Ag[A-Za-z0-9+/=]+$ ]] || { echo "kubeseal gave no sealed value, nothing written" >&2; exit 1; }
 
 sed -i "s|^    password: .*|    password: $sealed|" "$out"

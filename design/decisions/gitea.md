@@ -200,11 +200,11 @@ PRs are reviewed on request. Its trigger is an Orca automation outside this repo
 ## Verify
 
 ```bash
-mise exec -- kubectl get deployments -n gitea
-mise exec -- kubectl get endpointslice -n gateway
+kubectl get deployments -n gitea
+kubectl get endpointslice -n gateway
 # lists GITEA__DATABASE__PASSWD (names only, no values)
-mise exec -- kubectl logs -n gitea deploy/gitea -c init-app-ini | grep -A3 'Reloading preset envs'
-mise exec -- kubectl get sts -n gitea -o jsonpath='{.items[*].spec.replicas}'
+kubectl logs -n gitea deploy/gitea -c init-app-ini | grep -A3 'Reloading preset envs'
+kubectl get sts -n gitea -o jsonpath='{.items[*].spec.replicas}'
 # push mirror in sync: both lines show the same SHA
 git ls-remote gitea refs/heads/main; git ls-remote origin refs/heads/main
 ```

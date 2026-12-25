@@ -148,7 +148,7 @@ dig +short jellyfin.<domain> @172.16.20.53
 dig +short app-measurement.com @172.16.20.7
 
 # nodes really use the Pi first
-mise exec -- talosctl -n 172.16.20.11 get resolverstatus
+talosctl -n 172.16.20.11 get resolverstatus
 
 # the Pi is on the version and config from main
 journalctl -u blocky-sync.service -n 20
@@ -157,7 +157,7 @@ journalctl -u blocky-sync.service -n 20
 # sum by (client) (blocky_query_total)
 
 # give the Pi its query log credentials (once, after the cluster side is up)
-mise exec -- kubectl get secret blocky-logs-dsn -n network -o jsonpath='{.data.dsn}' | base64 -d \
+kubectl get secret blocky-logs-dsn -n network -o jsonpath='{.data.dsn}' | base64 -d \
   | sed 's/blocky-logs-rw.network.svc/172.16.20.54/' \
   | ssh root@172.16.20.7 'cat > /etc/blocky/querylog-dsn'
 ```

@@ -53,6 +53,6 @@ HTTPRoute; direct/GDM access is via a dedicated `pool-b` LoadBalancer at
 ## Verify
 
 ```bash
-mise exec -- kubectl get deploy plex -n media -o jsonpath='{.spec.replicas}'
-mise exec -- kubectl get svc -n media -o jsonpath='{range .items[?(@.spec.type=="LoadBalancer")]}{.metadata.name}{" "}{.status.loadBalancer.ingress[0].ip}{"\n"}{end}'
+kubectl get deploy plex -n media -o jsonpath='{.spec.replicas}'
+kubectl get svc -n media -o jsonpath='{range .items[?(@.spec.type=="LoadBalancer")]}{.metadata.name}{" "}{.status.loadBalancer.ingress[0].ip}{"\n"}{end}'
 ```

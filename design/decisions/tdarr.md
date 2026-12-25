@@ -117,9 +117,9 @@ throwaway library: 365 MB -> 63 MB and 273 MB -> 95 MB, originals parked in the 
 ## Verify
 
 ```bash
-mise exec -- kubectl get deploy -n media tdarr-server tdarr-node
-mise exec -- kubectl get deploy -n media tdarr-node -o jsonpath='{.spec.template.spec.nodeName}{" "}{.spec.template.spec.containers[0].resources}{"\n"}'
-mise exec -- kubectl exec -n media deploy/tdarr-node -- ls /Media/.tdarr-trash
-mise exec -- kubectl get cronjob -n media tdarr-trash-purge
-mise exec -- kubectl logs -n media deploy/tdarr-node | grep 'swap:'
+kubectl get deploy -n media tdarr-server tdarr-node
+kubectl get deploy -n media tdarr-node -o jsonpath='{.spec.template.spec.nodeName}{" "}{.spec.template.spec.containers[0].resources}{"\n"}'
+kubectl exec -n media deploy/tdarr-node -- ls /Media/.tdarr-trash
+kubectl get cronjob -n media tdarr-trash-purge
+kubectl logs -n media deploy/tdarr-node | grep 'swap:'
 ```

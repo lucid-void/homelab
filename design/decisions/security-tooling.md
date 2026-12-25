@@ -121,11 +121,11 @@ with default policies. Depends on the `cilium` Flux Kustomization.
   cleaner skips excluded namespaces. Once per newly excluded namespace:
 
   ```bash
-  mise exec -- kubectl -n security scale deploy/trivy-operator --replicas=0
-  mise exec -- kubectl -n security wait --for=delete pod -l app.kubernetes.io/name=trivy-operator --timeout=120s
-  mise exec -- kubectl -n security delete jobs -l app.kubernetes.io/managed-by=trivy-operator
-  mise exec -- kubectl -n <namespace> delete vulnerabilityreports,exposedsecretreports,configauditreports,rbacassessmentreports --all
-  mise exec -- kubectl -n security scale deploy/trivy-operator --replicas=1
+  kubectl -n security scale deploy/trivy-operator --replicas=0
+  kubectl -n security wait --for=delete pod -l app.kubernetes.io/name=trivy-operator --timeout=120s
+  kubectl -n security delete jobs -l app.kubernetes.io/managed-by=trivy-operator
+  kubectl -n <namespace> delete vulnerabilityreports,exposedsecretreports,configauditreports,rbacassessmentreports --all
+  kubectl -n security scale deploy/trivy-operator --replicas=1
   ```
 - **Skip a Trivy false positive by exact path in `trivy.skipFiles`, never by rule or
   directory** — it reaches every scan job as `TRIVY_SKIP_FILES` and hides the file from all
@@ -180,7 +180,7 @@ with default policies. Depends on the `cilium` Flux Kustomization.
 ## Verify
 
 ```bash
-mise exec -- kubectl get cronjob kubent -n security -o jsonpath='{.status}'
-mise exec -- kubectl get pods -n security -l app.kubernetes.io/name=trivy-operator
-mise exec -- kubectl get pods -n kube-system -l app.kubernetes.io/name=k8s-cleaner
+kubectl get cronjob kubent -n security -o jsonpath='{.status}'
+kubectl get pods -n security -l app.kubernetes.io/name=trivy-operator
+kubectl get pods -n kube-system -l app.kubernetes.io/name=k8s-cleaner
 ```

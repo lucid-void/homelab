@@ -113,7 +113,7 @@ swapping its guests. Read the current figure first. This goes through the API se
 service proxy, so it starts no pod:
 
 ```bash
-mise exec -- kubectl get --raw "/api/v1/namespaces/monitoring/services/vmsingle-vm-stack-victoria-metrics-k8s-stack:8428/proxy/api/v1/query?query=$(python3 -c 'import urllib.parse; print(urllib.parse.quote("1 - node_memory_MemAvailable_bytes{job=\"proxmox-node\"} / node_memory_MemTotal_bytes{job=\"proxmox-node\"}"))')"
+kubectl get --raw "/api/v1/namespaces/monitoring/services/vmsingle-vm-stack-victoria-metrics-k8s-stack:8428/proxy/api/v1/query?query=$(python3 -c 'import urllib.parse; print(urllib.parse.quote("1 - node_memory_MemAvailable_bytes{job=\"proxmox-node\"} / node_memory_MemTotal_bytes{job=\"proxmox-node\"}"))')"
 ```
 
 Add the VM's new `memory` (MiB, in `infra/terraform/kubernetes.tf` or `nixos.tf`) minus its old one. The result
@@ -522,7 +522,7 @@ in-cluster consumes it). The client id is `proxmox` — the CRD takes it from
 secret out:
 
 ```bash
-mise exec -- kubectl get secret proxmox-client-secret -n keycloak \
+kubectl get secret proxmox-client-secret -n keycloak \
   -o jsonpath='{.data.secret}' | base64 -d; echo
 ```
 
@@ -778,9 +778,9 @@ Plugin is **Self-hosted LiveSync** (vrtmrz), from Obsidian's Community Plugins.
 Credentials:
 
 ```bash
-mise exec -- kubectl get secret couchdb-admin-secret -n obsidian \
+kubectl get secret couchdb-admin-secret -n obsidian \
   -o jsonpath='{.data.COUCHDB_USER}' | base64 -d; echo
-mise exec -- kubectl get secret couchdb-admin-secret -n obsidian \
+kubectl get secret couchdb-admin-secret -n obsidian \
   -o jsonpath='{.data.COUCHDB_PASSWORD}' | base64 -d; echo
 ```
 
@@ -843,19 +843,19 @@ guard to match.
 export TALOSCONFIG=kubernetes/talos/clusterconfig/talosconfig
 
 # 1. Check IN USE % and find the LEADER
-mise exec -- talosctl -n 172.16.20.11,172.16.20.12,172.16.20.13 etcd status
+talosctl -n 172.16.20.11,172.16.20.12,172.16.20.13 etcd status
 
 # 2. Confirm there is no NOSPACE alarm (empty output = clean)
-mise exec -- talosctl -n 172.16.20.11,172.16.20.12,172.16.20.13 etcd alarm list
+talosctl -n 172.16.20.11,172.16.20.12,172.16.20.13 etcd alarm list
 
 # 3. Defrag ONE node at a time — followers first, LEADER LAST (keeps quorum 2/3).
 #    Each defrag briefly blocks that member's reads/writes (sub-second at our size).
-mise exec -- talosctl -n <follower-1> etcd defrag
-mise exec -- talosctl -n <follower-2> etcd defrag
-mise exec -- talosctl -n <leader>     etcd defrag
+talosctl -n <follower-1> etcd defrag
+talosctl -n <follower-2> etcd defrag
+talosctl -n <leader>     etcd defrag
 
 # 4. If a NOSPACE alarm was set (DB hit the quota), clear it AFTER defragging:
-mise exec -- talosctl -n 172.16.20.11,172.16.20.12,172.16.20.13 etcd alarm disarm
+talosctl -n 172.16.20.11,172.16.20.12,172.16.20.13 etcd alarm disarm
 ```
 
 Each member should drop back to ~100% in-use after its defrag. This is an

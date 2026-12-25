@@ -16,6 +16,7 @@ from pathlib import Path
 FILE = Path(__file__).resolve().parent / "secrets.sops.tfvars"
 SECRETS = "nixos_secrets"
 DEPLOY_PUBLIC_KEY = "nixos_deploy_public_key"
+os.environ.setdefault("SOPS_AGE_KEY_FILE", str(FILE.parents[2] / "recovery.key"))
 
 
 def sops(*args, stdin=None):

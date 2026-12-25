@@ -203,8 +203,8 @@ on the class. The core needs no change.
 ## Verify
 
 ```bash
-mise exec -- kubectl get deploy,pvc -n monitoring | grep telegram-bot
-mise exec -- kubectl logs -n monitoring deploy/telegram-bot
+kubectl get deploy,pvc -n monitoring | grep telegram-bot
+kubectl logs -n monitoring deploy/telegram-bot
 python3 -m unittest discover -s kubernetes/apps/monitoring/telegram-bot/tests
 ```
 

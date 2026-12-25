@@ -147,9 +147,9 @@ lands in `/volume2/backups/keys/` on the NAS. How that mount is set up is not do
 yet.
 
 A single age key covers all SOPS secrets (Talos, OpenTofu, Packer and this backup). It
-lives in three places: the local `recovery.key` named by `SOPS_AGE_KEY_FILE` in
-`mise.toml`, a copy on the Synology at `/volume2/backups/keys/`, and an offline paper
-copy.
+lives in three places: the local `recovery.key` in the repo root, which the `justfile` and
+`.envrc` put in `SOPS_AGE_KEY_FILE`, a copy on the Synology at `/volume2/backups/keys/`, and
+an offline paper copy.
 
 **Risk: the Synology and the workstation are the whole key chain.** The controller key
 backup and the age key copy both sit on the Synology. The restic and rclone credentials

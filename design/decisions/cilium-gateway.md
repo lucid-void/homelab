@@ -144,8 +144,8 @@ confirm the bridge supports 9000 before changing anything here.
 curl -v --http2 https://<host>/ 2>&1 | grep -i alpn
 
 # TCPRoute really served at v1 (not just claimed in supportedFeatures)
-mise exec -- kubectl get tcproutes.v1.gateway.networking.k8s.io -A
+kubectl get tcproutes.v1.gateway.networking.k8s.io -A
 
 # MTU end to end on a node
-mise exec -- talosctl get links -o yaml | grep -iE 'id:|mtu:'
+talosctl get links -o yaml | grep -iE 'id:|mtu:'
 ```

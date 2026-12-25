@@ -220,12 +220,12 @@ grep -n 'tag:' kubernetes/flux/repositories/oci/flux-operator.yml
 grep -n -A3 'name: flux-operator' kubernetes/bootstrap/helmfile.yml
 
 # operator, instance and report
-mise exec -- kubectl -n flux-system get fluxinstance flux
-mise exec -- kubectl -n flux-system get fluxreport flux
+kubectl -n flux-system get fluxinstance flux
+kubectl -n flux-system get fluxreport flux
 
 # stored versions on a CRD, before an upgrade that drops an API version
-mise exec -- kubectl get crd <name> -o jsonpath='{.status.storedVersions}'
+kubectl get crd <name> -o jsonpath='{.status.storedVersions}'
 
 # a bootstrap Job's Kustomization really forces
-mise exec -- kubectl get kustomization <name> -n flux-system -o jsonpath='{.spec.force}'
+kubectl get kustomization <name> -n flux-system -o jsonpath='{.spec.force}'
 ```

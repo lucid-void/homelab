@@ -119,17 +119,17 @@ agent restarts and would then start dropping.
 ## Verify
 
 ```bash
-mise exec -- kubectl get cluster postgres -n postgres
-mise exec -- kubectl get cluster postgres -n postgres -o jsonpath='{.status.managedRolesStatus}'
-mise exec -- kubectl get cluster postgres -n postgres -o jsonpath='{.status.image}'
+kubectl get cluster postgres -n postgres
+kubectl get cluster postgres -n postgres -o jsonpath='{.status.managedRolesStatus}'
+kubectl get cluster postgres -n postgres -o jsonpath='{.status.image}'
 ```
 
 Clients the network policy misses (audit stage). Hubble keeps only a few minutes of flows and
 reports only new connections, so leave the last command running:
 
 ```bash
-mise exec -- kubectl -n kube-system port-forward svc/hubble-relay 4245:80 &
-mise exec cilium-hubble@latest -- hubble observe --server localhost:4245 --follow \
+kubectl -n kube-system port-forward svc/hubble-relay 4245:80 &
+hubble observe --server localhost:4245 --follow \
   --type policy-verdict --traffic-direction ingress --to-namespace postgres -o jsonpb \
   | jq -r --unbuffered '.flow | select(any(.ingress_allowed_by[]?; .name) | not)
       | [.time, .verdict, .source.namespace, .source.pod_name, (.source.labels // [] | join(",")),

@@ -1,5 +1,5 @@
 [env]
-SOPS_AGE_KEY_FILE="./recovery.key"
+SOPS_AGE_KEY_FILE="{{ get_env(name='SOPS_AGE_KEY_FILE', default=config_root ~ '/recovery.key') }}"
 
 [tools]
 age = "latest"

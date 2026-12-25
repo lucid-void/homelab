@@ -21,7 +21,7 @@ read -rsp "Runner registration token ($repo Settings -> Actions -> Runners): " v
 [ -n "$v" ] || { echo "empty token" >&2; exit 1; }
 printf '%s' "$v" > "$work/token"; unset v
 
-mise exec -- kubectl create secret generic "$name" --namespace gitea-runner --dry-run=client -o yaml \
+kubectl create secret generic "$name" --namespace gitea-runner --dry-run=client -o yaml \
   --from-file=GITEA_RUNNER_REGISTRATION_TOKEN="$work/token" \
-  | mise exec -- kubeseal --cert "$cert" --format yaml > "$out"
+  | kubeseal --cert "$cert" --format yaml > "$out"
 echo "Wrote $out. Commit it." >&2

@@ -5,7 +5,7 @@
 
 Each side is exported from git, built with `flux build kustomization --dry-run`,
 and every HelmRelease in it is templated with `helm template`. Needs flux, helm
-and yq on PATH; never talks to a cluster.
+and the Go yq on PATH; never talks to a cluster.
 
 A HelmRelease whose values changed while its rendered output did not gets an
 explicit notice: that is how a setting the chart never reads shows up.
@@ -17,10 +17,12 @@ quote the content it failed on.
 import argparse
 import copy
 import difflib
+import functools
 import hashlib
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -99,6 +101,16 @@ def explain(tool, stderr):
     return f"{tool}: {reason}" + (f" ({where.group(1)})" if where else "")
 
 
+@functools.cache
+def go_yq():
+    """The Go yq (mikefarah): the Python program of the same name can come first on PATH."""
+    for folder in os.environ.get("PATH", "").split(os.pathsep):
+        found = shutil.which("yq", path=folder) if folder else None
+        if found and "mikefarah" in subprocess.run([found, "--version"], capture_output=True, text=True).stdout:
+            return found
+    return "yq"
+
+
 def run(args, stdin=None, label=None):
     env = {k: os.environ[k] for k in ("PATH", "TMPDIR", "GOMEMLIMIT") if k in os.environ}
     env["HOME"] = HOME or tempfile.gettempdir()
@@ -115,7 +127,7 @@ def load_yaml(text):
     """Every object in a YAML stream; List objects are flattened."""
     if not text.strip():
         return []
-    docs = [json.loads(line) for line in run(["yq", "-p=yaml", "-o=json", "-I=0", "explode(.)"], text).splitlines()]
+    docs = [json.loads(line) for line in run([go_yq(), "-p=yaml", "-o=json", "-I=0", "explode(.)"], text, "yq").splitlines()]
     out = []
     for doc in docs:
         if isinstance(doc, dict):
@@ -127,7 +139,7 @@ def dump_yaml(objects):
     """One YAML text per object. Callers pass redacted objects only."""
     if not objects:
         return []
-    out = run(["yq", "-p=json", "-o=yaml", "-P", "sort_keys(..)"], "\n".join(map(json.dumps, objects)))
+    out = run([go_yq(), "-p=json", "-o=yaml", "-P", "sort_keys(..)"], "\n".join(map(json.dumps, objects)), "yq")
     return [part.strip("\n") for part in re.split(r"^---$", out, flags=re.M)]
 
 

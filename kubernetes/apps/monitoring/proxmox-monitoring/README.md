@@ -252,7 +252,7 @@ If the PVE host firewall is enabled, allow the cluster/VLAN to reach the exporte
 After Flux reconciles `proxmox-monitoring`:
 
 ```bash
-mise exec -- kubectl get vmstaticscrape -n monitoring | grep proxmox
+kubectl get vmstaticscrape -n monitoring | grep proxmox
 # In vmagent /targets you should see jobs proxmox-node / proxmox-smartctl / proxmox-pve = UP
 # In VM: up{job=~"proxmox-.+"}  → 1,1,1
 # Sample data: smartctl_device_smart_status, node_lvm_thinpool_data_percent,

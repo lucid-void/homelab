@@ -194,9 +194,9 @@ it has no account to act as.
 ## Verify
 
 ```bash
-mise exec -- kubectl get pod -n media -l app.kubernetes.io/name=jellyfin -o wide
-mise exec -- kubectl get pod -n media -l app.kubernetes.io/name=plex -o wide   # must differ
-mise exec -- kubectl get keycloakoidcclient jellyfin -n keycloak \
+kubectl get pod -n media -l app.kubernetes.io/name=jellyfin -o wide
+kubectl get pod -n media -l app.kubernetes.io/name=plex -o wide   # must differ
+kubectl get keycloakoidcclient jellyfin -n keycloak \
   -o custom-columns='NAME:.metadata.name,ERRORS:.status.conditions[?(@.type=="HasErrors")].status'
 curl -sf https://jellyfin.<domain>/health && echo
 

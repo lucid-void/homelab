@@ -67,17 +67,17 @@ unpullable image tag and causes `ImagePullBackOff`. The HelmRelease must set
 
 ```bash
 # what the chart actually renders for a values path
-mise exec -- helm template <name> <repo>/<chart> --version <v> -f <values> | yq '...resources'
+helm template <name> <repo>/<chart> --version <v> -f <values> | yq '...resources'
 
 # what the live pod really got
-mise exec -- kubectl get pod -o jsonpath='{.spec.containers[*].resources}'
+kubectl get pod -o jsonpath='{.spec.containers[*].resources}'
 
 # did `optional` survive?
-mise exec -- kubectl get deploy <n> -o jsonpath='{..envFrom}'
+kubectl get deploy <n> -o jsonpath='{..envFrom}'
 
 # is the reloader annotation on the controller, not the template?
-mise exec -- kubectl get deploy <n> -o jsonpath='{.metadata.annotations}'
+kubectl get deploy <n> -o jsonpath='{.metadata.annotations}'
 
 # real object names before writing an HTTPRoute or RBAC rule
-mise exec -- kubectl get deployments -n <ns>
+kubectl get deployments -n <ns>
 ```

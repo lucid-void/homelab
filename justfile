@@ -1,5 +1,7 @@
 set dotenv-load := false
 
+export SOPS_AGE_KEY_FILE := env('SOPS_AGE_KEY_FILE', justfile_directory() / 'recovery.key')
+
 _default:
     @just --list
 

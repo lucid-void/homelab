@@ -71,7 +71,7 @@ Confirm which copy is authoritative first (higher timeline + higher NextXID wins
 should be `currentPrimary`):
 
 ```bash
-mise exec -- kubectl get cluster postgres -n postgres \
+kubectl get cluster postgres -n postgres \
   -o jsonpath='{.status.instancesReportedState}{"\n"}'
 ```
 
@@ -80,19 +80,19 @@ Then rebuild the replica. **Order matters, and both steps are required:**
 ```bash
 # 1. Move PGDATA aside from INSIDE the pod. Renaming, not deleting, keeps a fallback.
 #    Safe because the replica's postmaster is already down (no socket in /controller/run).
-mise exec -- kubectl exec -n postgres postgres-2 -c postgres -- \
+kubectl exec -n postgres postgres-2 -c postgres -- \
   mv /var/lib/postgresql/data/pgdata /var/lib/postgresql/data/pgdata.broken
 
 # 2. Delete BOTH the pod and the PVC. The PVC is what matters: CNPG only runs
 #    pg_basebackup from a `<cluster>-<n>-join` Job, and it only creates that Job when
 #    the instance's PVC is ABSENT. Emptying PGDATA alone does NOT trigger it — the
 #    instance manager just dies on `stat .../pgdata: no such file or directory`.
-mise exec -- kubectl delete pod postgres-2 -n postgres --wait=false
-mise exec -- kubectl delete pvc postgres-2 -n postgres --wait=false
+kubectl delete pod postgres-2 -n postgres --wait=false
+kubectl delete pvc postgres-2 -n postgres --wait=false
 
 # 3. Watch the join Job, then the primary roll
-mise exec -- kubectl get jobs -n postgres -w    # postgres-2-join → Complete
-mise exec -- kubectl get cluster postgres -n postgres -w
+kubectl get jobs -n postgres -w    # postgres-2-join → Complete
+kubectl get cluster postgres -n postgres -w
 ```
 
 Step 1 is load-bearing and is the non-obvious part. `nfs-client` derives its share path
@@ -111,11 +111,11 @@ primary may now be the other pod.
 Verify before cleaning up, then reclaim the space:
 
 ```bash
-mise exec -- kubectl exec -n postgres postgres-1 -c postgres -- psql -U postgres -xtAc \
+kubectl exec -n postgres postgres-1 -c postgres -- psql -U postgres -xtAc \
   "select application_name, state, replay_lag, sent_lsn, replay_lsn from pg_stat_replication;"
 # want: state=streaming, sent_lsn == replay_lsn, sub-second replay_lag
 
-mise exec -- kubectl exec -n postgres postgres-2 -c postgres -- \
+kubectl exec -n postgres postgres-2 -c postgres -- \
   rm -rf /var/lib/postgresql/data/pgdata.broken
 ```
 
@@ -239,7 +239,7 @@ grep -rho 'backup-tools:[^" ]*' kubernetes/apps | sort -u
 
 # Run inside a throwaway pod that already has the repo credentials mounted.
 # Swap the namespace/secret names for the app you want (repo = one per job).
-mise exec -- kubectl run restic-restore -n paperless --rm -it --restart=Never \
+kubectl run restic-restore -n paperless --rm -it --restart=Never \
   --image=ghcr.io/lucid-void/backup-tools:<tag> \
   --overrides='{"spec":{"securityContext":{"runAsUser":65534,"fsGroup":65534},
     "containers":[{"name":"r","image":"ghcr.io/lucid-void/backup-tools:<tag>",
@@ -510,12 +510,12 @@ Re-run by hand, in order — the boot jobs refuse to start unless `drill-restore
 the same day, and `drill-immich` wipes the scratch volume when it ends:
 
 ```bash
-mise exec -- kubectl -n restore-drill create job --from=cronjob/drill-restore drill-restore-manual
-mise exec -- kubectl -n restore-drill logs -f job/drill-restore-manual        # wait for "READY written"
-mise exec -- kubectl -n restore-drill create job --from=cronjob/drill-sso drill-sso-manual
-mise exec -- kubectl -n restore-drill logs -f job/drill-sso-manual -c driver
-mise exec -- kubectl -n restore-drill create job --from=cronjob/drill-immich drill-immich-manual
-mise exec -- kubectl -n restore-drill logs -f job/drill-immich-manual -c driver
+kubectl -n restore-drill create job --from=cronjob/drill-restore drill-restore-manual
+kubectl -n restore-drill logs -f job/drill-restore-manual        # wait for "READY written"
+kubectl -n restore-drill create job --from=cronjob/drill-sso drill-sso-manual
+kubectl -n restore-drill logs -f job/drill-sso-manual -c driver
+kubectl -n restore-drill create job --from=cronjob/drill-immich drill-immich-manual
+kubectl -n restore-drill logs -f job/drill-immich-manual -c driver
 ```
 
 Each app runs as its own container in the boot pod, so its log is one `-c` away:
@@ -627,7 +627,7 @@ from `postgres-backup`).
 search index, not source data. After restoring a paperless snapshot, rebuild it:
 
 ```bash
-mise exec -- kubectl exec -n paperless deploy/paperless-app -c app -- \
+kubectl exec -n paperless deploy/paperless-app -c app -- \
   document_index reindex
 ```
 

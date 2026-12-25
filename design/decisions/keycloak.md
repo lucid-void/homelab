@@ -341,9 +341,9 @@ next restart, which can be days later.
 ## Verify
 
 ```bash
-mise exec -- kubectl get keycloaks,keycloakrealmimports,keycloakoidcclients -n keycloak
-mise exec -- kubectl get keycloakoidcclient -n keycloak \
+kubectl get keycloaks,keycloakrealmimports,keycloakoidcclients -n keycloak
+kubectl get keycloakoidcclient -n keycloak \
   -o custom-columns='NAME:.metadata.name,ERRORS:.status.conditions[?(@.type=="HasErrors")].status'
-mise exec -- kubectl get keycloak keycloak -n keycloak -o jsonpath='{.spec.features.enabled}'
+kubectl get keycloak keycloak -n keycloak -o jsonpath='{.spec.features.enabled}'
 curl -s https://sso.<domain>/realms/homelab/.well-known/openid-configuration | head -c 200
 ```

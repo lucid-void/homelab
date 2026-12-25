@@ -195,7 +195,7 @@ systemctl is-active ups-log; systemctl is-enabled ups-log   # active, enabled
 upsc ups ups.delay.shutdown            # 240
 
 # a node
-mise exec -- talosctl -n 172.16.20.11 service ext-nut-client   # Running
+talosctl -n 172.16.20.11 service ext-nut-client   # Running
 ```
 
 Testing FSD isolation without touching the cluster only works while **no** nodes are connected to

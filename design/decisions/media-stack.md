@@ -98,6 +98,6 @@ the POST.
 ## Verify
 
 ```bash
-mise exec -- kubectl get deployments -n media
-mise exec -- kubectl get pod -n media -l app.kubernetes.io/name=kavita -o jsonpath='{.items[*].status.phase}'
+kubectl get deployments -n media
+kubectl get pod -n media -l app.kubernetes.io/name=kavita -o jsonpath='{.items[*].status.phase}'
 ```

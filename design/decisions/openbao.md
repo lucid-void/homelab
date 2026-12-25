@@ -100,8 +100,8 @@ d=$(mktemp -d /dev/shm/bao.XXXXXX)      # memory only
 for f in unseal-1.key password client-secret; do openssl rand -hex 32 | tr -d '\n' > "$d/$f"; done
 wc -c "$d"/*                            # 64 each
 
-seal() { mise exec -- kubeseal --cert kubernetes/flux/pub-cert.pem --format yaml; }
-k() { mise exec -- kubectl create secret generic "$@" --dry-run=client -o yaml; }
+seal() { kubeseal --cert kubernetes/flux/pub-cert.pem --format yaml; }
+k() { kubectl create secret generic "$@" --dry-run=client -o yaml; }
 app=kubernetes/apps/openbao/openbao/app
 clients=kubernetes/apps/keycloak/clients/app
 
@@ -109,7 +109,7 @@ k openbao-unseal        -n openbao  --from-file="$d/unseal-1.key"         | seal
 k openbao-breakglass    -n openbao  --from-file="$d/password"             | seal > $app/breakglass-sealed.yml
 k openbao-oidc          -n openbao  --from-file="$d/client-secret"        | seal > $app/oidc-sealed.yml
 k openbao-client-secret -n keycloak --from-file=secret="$d/client-secret" \
-  | mise exec -- kubectl label --local -f - operator.keycloak.org/kind=KeycloakOIDCClient --dry-run=client -o yaml \
+  | kubectl label --local -f - operator.keycloak.org/kind=KeycloakOIDCClient --dry-run=client -o yaml \
   | seal > $clients/openbao-client-sealed.yml
 ```
 
@@ -125,8 +125,8 @@ The image has no shell. The CLI in the pod keeps its token in the pod until it r
 the token is revoked.
 
 ```bash
-bao() { mise exec -- kubectl exec -i -n openbao openbao-0 -c openbao -- bao "$@"; }
-mise exec -- kubectl exec -it -n openbao openbao-0 -c openbao -- \
+bao() { kubectl exec -i -n openbao openbao-0 -c openbao -- bao "$@"; }
+kubectl exec -it -n openbao openbao-0 -c openbao -- \
   bao login -no-print -method=userpass username=breakglass
 ```
 
@@ -141,7 +141,7 @@ mise exec -- kubectl exec -it -n openbao openbao-0 -c openbao -- \
 4. Copy Homebox's pepper in without showing it. It must be the same value: a new one
    invalidates every Homebox API key.
    ```bash
-   mise exec -- kubectl get secret -n homebox homebox-secret -o jsonpath='{.data.HBOX_AUTH_API_KEY_PEPPER}' \
+   kubectl get secret -n homebox homebox-secret -o jsonpath='{.data.HBOX_AUTH_API_KEY_PEPPER}' \
      | base64 -d | bao kv put -mount=kv homebox/app HBOX_AUTH_API_KEY_PEPPER=-
    ```
 5. `bao token revoke -self`.
@@ -231,8 +231,8 @@ Only after the restore test has passed, and only for a secret that is not in the
 ## Verify
 
 ```bash
-mise exec -- kubectl get pods -n openbao -o wide
-mise exec -- kubectl get clustersecretstore openbao
-mise exec -- kubectl get externalsecret -A
+kubectl get pods -n openbao -o wide
+kubectl get clustersecretstore openbao
+kubectl get externalsecret -A
 curl -s https://openbao.<domain>/v1/sys/health
 ```

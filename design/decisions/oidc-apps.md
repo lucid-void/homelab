@@ -80,6 +80,6 @@ version boundary — which is why it is pinned rather than left to inference.
 ## Verify
 
 ```bash
-mise exec -- kubectl get secret freshrss-oidc-secret -n freshrss -o jsonpath='{.data}' | tr ',' '\n'
-mise exec -- kubectl get secret paperless-oidc-secret -n paperless -o jsonpath='{.data}' | tr ',' '\n'
+kubectl get secret freshrss-oidc-secret -n freshrss -o jsonpath='{.data}' | tr ',' '\n'
+kubectl get secret paperless-oidc-secret -n paperless -o jsonpath='{.data}' | tr ',' '\n'
 ```

@@ -81,6 +81,6 @@ Deployment that streams the Velocity proxy pod's log via `kubectl logs --follow`
 ## Verify
 
 ```bash
-mise exec -- kubectl get vmservicescrape -n monitoring minecraft-monitoring
-mise exec -- kubectl get deploy minecraft-events -n media
+kubectl get vmservicescrape -n monitoring minecraft-monitoring
+kubectl get deploy minecraft-events -n media
 ```

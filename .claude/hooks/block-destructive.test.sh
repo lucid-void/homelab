@@ -149,6 +149,24 @@ check block feat 'just plan apply'
 check block feat 'mise exec -- just apply'
 check block feat "cd infra/terraform && sops exec-env secrets.sops.tfvars 'tofu destroy'"
 check block feat "sops exec-file --input-type binary --filename secrets.tfvars secrets.sops.tfvars 'tofu apply --var-file={} tfplan'"
+for pre in '' /run/current-system/sw/bin/ /home/x/.local/share/mise/shims/; do
+  for env in '' 'KUBECONFIG=/k TALOSCONFIG=/t ' 'env -i A=1 ' 'env --unset A ' 'mise exec -- ' 'mise -C /repo x -- ' 'direnv exec . '; do
+    check block feat "$env${pre}kubectl delete ns media"
+    check block feat "$env${pre}kubectl --kuberc /k -v 4 --as-user-extra a=b delete ns media"
+    check block feat "$env${pre}flux --context admin --cache-dir /c --kube-api-qps 5 uninstall"
+    check block feat "$env${pre}flux -n media delete helmrelease x"
+    check block feat "$env${pre}talosctl --talosconfig /t -e 172.16.20.10 -n 172.16.20.11 reset"
+    check block feat "$env${pre}talosctl --context c upgrade"
+    check block feat "$env${pre}tofu -chdir=infra/terraform apply tfplan"
+    check block feat "$env${pre}just --justfile justfile --set a b apply"
+    check block feat "$env${pre}sops --config /c --verbose exec-env secrets.sops.tfvars 'tofu destroy'"
+    check allow feat "$env${pre}kubectl --context admin get ns"
+    check allow feat "$env${pre}flux --context admin get all"
+    check allow feat "$env${pre}just plan"
+  done
+done
+check block feat "mise exec --command='kubectl delete ns media'"
+check allow feat 'mise install kubectl'
 check allow feat 'just plan'
 check allow feat 'just lint'
 check allow feat "sops exec-env secrets.sops.tfvars 'tofu init -upgrade'"
