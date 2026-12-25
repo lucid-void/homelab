@@ -5,7 +5,7 @@ locals {
       ip_last     = 9
       vcpus       = 2
       memory      = 4096
-      disk_gb     = 20
+      disk_gb     = 64
       mac_address = "BC:24:11:01:24:00"
       tags        = ["nixos"]
       on_boot     = true
@@ -16,7 +16,7 @@ locals {
       vm_id       = 2006
       ip_last     = 6
       vcpus       = 8
-      memory      = 8192 # raise to 16384 once the old Docker VM (8 GB) is off
+      memory      = 16384
       disk_gb     = 200
       mac_address = "BC:24:11:01:25:00"
       tags        = ["nixos"]
@@ -29,7 +29,7 @@ locals {
       ip_last     = 8
       vcpus       = 2
       memory      = 4096
-      disk_gb     = 32
+      disk_gb     = 64
       mac_address = "BC:24:11:01:26:00"
       tags        = ["nixos"]
       on_boot     = true
