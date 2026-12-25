@@ -10,33 +10,32 @@ locals {
       tags        = ["nixos"]
       on_boot     = true
       protection  = false
-      host_key    = "AAAAC3NzaC1lZDI1NTE5AAAAIC33p1RFo7sgz2noHrGvwPdZd4P3XVkPJIJ6JplmKtmV"
+      host_key    = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIC33p1RFo7sgz2noHrGvwPdZd4P3XVkPJIJ6JplmKtmV"
     }
     leafeon = {
       vm_id       = 2006
       ip_last     = 6
       vcpus       = 8
-      memory      = 16384
+      memory      = 8192 # raise to 16384 once the old Docker VM (8 GB) is off
       disk_gb     = 200
       mac_address = "BC:24:11:01:25:00"
       tags        = ["nixos"]
       on_boot     = false
       protection  = false
-      host_key    = "AAAAC3NzaC1lZDI1NTE5AAAAIA+o2xRlQDoA3Ht8Xemr4EwuqQ/Bknfmu+Kh5chmQuf7" # printed by `just nixos-host-key leafeon`; the VM exists once this is set
+      host_key    = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIA+o2xRlQDoA3Ht8Xemr4EwuqQ/Bknfmu+Kh5chmQuf7" # printed by `just nixos-host-key leafeon`; the VM exists once this is set
     }
     glaceon = {
       vm_id       = 2008
       ip_last     = 8
-      vcpus       = 8
-      memory      = 16384
-      disk_gb     = 200
+      vcpus       = 2
+      memory      = 4096
+      disk_gb     = 32
       mac_address = "BC:24:11:01:26:00"
       tags        = ["nixos"]
-      on_boot     = false
+      on_boot     = true
       protection  = false
-      host_key    = "AAAAC3NzaC1lZDI1NTE5AAAAIFPdnN7kgJCqr8zbufCaGhJFLk7sUDcqoIpsHrX0jZp3" # printed by `just nixos-host-key leafeon`; the VM exists once this is set
+      host_key    = "" # after jolteon runs, follow "Replace the old glaceon" in design/runbook/nixos-vms.md, then set: ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFPdnN7kgJCqr8zbufCaGhJFLk7sUDcqoIpsHrX0jZp3
     }
-
   }
 
   nixos_vms = {

@@ -15,7 +15,7 @@ cluster. Deep dives live in `design/docs/`; per-service gotchas live in
 | cp-1 | 172.16.20.11 | Control plane + workloads | 8 vCPU, 30 GB RAM, 100 GB disk |
 | cp-2 | 172.16.20.12 | Control plane + workloads | 8 vCPU, 30 GB RAM, 100 GB disk |
 | cp-3 | 172.16.20.13 | Control plane + workloads | 8 vCPU, 30 GB RAM, 100 GB disk |
-| llm-1 | 172.16.20.14 | Worker — Clef and the Tdarr node | 8 vCPU, 70 GB RAM, 250 GB disk |
+| llm-1 | 172.16.20.14 | Worker — Clef and the Tdarr node | 8 vCPU, 32 GB RAM, 250 GB disk |
 | API VIP | 172.16.20.10 | Kubernetes API server endpoint | Floats via leader election |
 | Gateway VIP | 172.16.20.50 | Ingress for all HTTP/HTTPS | Cilium L2 announcement |
 
@@ -37,8 +37,8 @@ fsync-latency-sensitive, so the memory pressure causes leader-election churn —
 `design/decisions/llm.md`.
 
 **The specs above are the committed IaC**, from `local.k8s_nodes` in
-`infra/terraform/kubernetes.tf`: 30720 MiB per control plane and 71680 MiB for `llm-1`,
-160 GiB across the four VMs. The nodes themselves are defined in
+`infra/terraform/kubernetes.tf`: 30720 MiB per control plane and 32768 MiB for `llm-1`,
+122 GiB across the four VMs. The nodes themselves are defined in
 `kubernetes/talos/talconfig.yaml`. OpenTofu is always applied by hand, so the live
 figure can differ from the file — check it with the `kubectl get node` command under
 Verify in `design/decisions/llm.md`.
@@ -50,12 +50,14 @@ cloned from one Packer template (ID 9002) and defined in `local.nixos_hosts` in
 `infra/terraform/nixos.tf`. A host with an empty `host_key` is defined but not created.
 Procedures: `design/runbook/nixos-vms.md`.
 
-Both are planned and do not exist yet.
+Jolteon and leafeon are planned and do not exist yet. Glaceon runs as a VM made by hand,
+outside OpenTofu; the row is what replaces it after jolteon runs.
 
 | VM | ID | IP | Spec | Start at boot |
 |---|---|---|---|---|
 | jolteon (planned) | 2009 | 172.16.20.9 | 2 vCPU, 4 GB RAM, 20 GB disk | yes |
-| leafeon (planned) | 2006 | 172.16.20.6 | 8 vCPU, 16 GB RAM, 200 GB disk | no |
+| leafeon (planned) | 2006 | 172.16.20.6 | 8 vCPU, 8 GB RAM (16 GB once the old Docker VM is off), 200 GB disk | no |
+| glaceon (planned) | 2008 | 172.16.20.8 | 2 vCPU, 4 GB RAM, 32 GB disk | yes |
 
 ### Talos Extensions
 
