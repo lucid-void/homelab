@@ -34,7 +34,7 @@ locals {
       tags        = ["nixos"]
       on_boot     = true
       protection  = false
-      host_key    = "" # after jolteon runs, follow "Replace the old glaceon" in design/runbook/nixos-vms.md, then set: ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFPdnN7kgJCqr8zbufCaGhJFLk7sUDcqoIpsHrX0jZp3
+      host_key    = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFPdnN7kgJCqr8zbufCaGhJFLk7sUDcqoIpsHrX0jZp3" # printed by `just nixos-host-key glaceon`; the VM exists once this is set
     }
   }
 
