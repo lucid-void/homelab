@@ -135,7 +135,7 @@ kubectl get nodes   # STATUS: NotReady — expected (no CNI yet)
 **Restoring an existing cluster:** Restore the Sealed Secrets key **before** running helmfile so the controller can decrypt existing SealedSecrets in git:
 
 ```bash
-sops -d /mnt/Homelab/keys/sealed-secrets-key.sops.yaml | kubectl apply -f -
+sops -d /mnt/Homelab/_keys/sealed-secrets-key.sops.yaml | kubectl apply -f -
 ```
 
 `/mnt/Homelab` is the workstation's mount of the Synology `Homelab` share, configured in the
@@ -170,7 +170,7 @@ Controller Key").
 (
   set -euo pipefail
   umask 077
-  dir=/mnt/Homelab/keys
+  dir=/mnt/Homelab/_keys
   kubectl get secret -n kube-system \
     -l sealedsecrets.bitnami.com/sealed-secrets-key -o yaml |
     sops -e --filename-override sealed-secrets-key.sops.yaml /dev/stdin > $dir/new.sops.yaml

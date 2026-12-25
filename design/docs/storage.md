@@ -262,7 +262,7 @@ A side benefit: CloudNativePG 1.31 removes in-tree Barman Cloud support, and thi
 |---|---|
 | `/volume2/Kubernetes/` | democratic-csi parent share — one subdirectory per PVC, under `v/` |
 | `/volume2/Media/` | Static `media-nfs` PVC for all media services — holds `Series/`, `Series_done/`, `Movies/`, `Downloads/`, `Photos/`, `Manga/`. The Tdarr server and node mount it read-write; originals they replace are parked in `.tdarr-trash/` at the share root (not a library) for 14 days — see `design/decisions/tdarr.md` |
-| `Homelab` share, `keys/` | None — Sealed Secrets key backup, written from the workstation (`design/docs/secrets.md`) |
+| `Homelab` share, `_keys/` | None — Sealed Secrets key backup, written from the workstation (`design/docs/secrets.md`) |
 
 Losing the Synology takes every `nfs-client` PVC, both CNPG instances, the media share
 and the Sealed Secrets key backup at once. `openebs-hostpath` volumes and etcd survive. The recovery

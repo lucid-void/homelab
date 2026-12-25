@@ -138,7 +138,7 @@ Run it in the repo checkout that holds `recovery.key`, in bash or zsh, with
 (
   set -euo pipefail
   umask 077
-  dir=/mnt/Homelab/keys
+  dir=/mnt/Homelab/_keys
   kubectl get secret -n kube-system \
     -l sealedsecrets.bitnami.com/sealed-secrets-key -o yaml |
     sops -e --filename-override sealed-secrets-key.sops.yaml /dev/stdin > $dir/new.sops.yaml
@@ -153,7 +153,7 @@ file decrypts to: expect 1 or more. If any step fails, the previous backup stays
 the input is a pipe.
 
 `/mnt/Homelab` is the workstation's (leafeon's) SMB mount of the Synology `Homelab` share,
-`//172.16.20.2/Homelab`, configured in the `nixos-dotfiles` repo. The `keys` folder must exist.
+`//172.16.20.2/Homelab`, configured in the `nixos-dotfiles` repo. The `_keys` folder must exist.
 
 A single age key covers all SOPS secrets (Talos, OpenTofu, Packer and this backup). It
 lives in two places: the local `recovery.key` in the repo root, which the `justfile` and
@@ -171,7 +171,7 @@ decrypted from git: the age key decrypts nothing there without the key backup fi
 Restore before FluxCD reconciles any SealedSecrets — the controller will use the key whether it was restored before or after controller startup.
 
 ```bash
-sops -d /mnt/Homelab/keys/sealed-secrets-key.sops.yaml | kubectl apply -f -
+sops -d /mnt/Homelab/_keys/sealed-secrets-key.sops.yaml | kubectl apply -f -
 kubectl rollout restart deployment sealed-secrets-controller -n kube-system
 ```
 

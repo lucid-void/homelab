@@ -165,7 +165,7 @@ talosctl kubeconfig \
   --talosconfig kubernetes/talos/clusterconfig/talosconfig
 
 # 5. Restore Sealed Secrets key (before Flux reconciles SealedSecrets)
-sops -d /mnt/Homelab/keys/sealed-secrets-key.sops.yaml | kubectl apply -f -
+sops -d /mnt/Homelab/_keys/sealed-secrets-key.sops.yaml | kubectl apply -f -
 
 # 6. Bootstrap Cilium + Sealed Secrets (Phase 9)
 helmfile --file kubernetes/bootstrap/helmfile.yml apply --skip-diff-on-install --suppress-diff
@@ -441,7 +441,7 @@ Also not covered: anything on `openebs-hostpath` that has no backup job.
 
 **What lives on it** (`design/docs/storage.md`, "Synology Share Layout"):
 `/volume2/Kubernetes` (every `nfs-client` PVC, including both CNPG instances),
-`/volume2/Media` (the static `media-nfs` PV) and the `Homelab` share's `keys` folder (the
+`/volume2/Media` (the static `media-nfs` PV) and the `Homelab` share's `_keys` folder (the
 Sealed Secrets key backup). **What doesn't:** etcd and the Talos VMs
 (Proxmox `local-lvm`), and every `openebs-hostpath` volume: Plex config, Minecraft
 worlds, CouchDB. Those keep running, so the cluster itself survives a dead NAS.
@@ -487,7 +487,7 @@ worlds, CouchDB. Those keep running, so the cluster itself survives a dead NAS.
    re-downloading through Sonarr and Radarr once their databases are restored. Anything
    else under `Media` is gone.
 6. **Restore the key folder.** Re-mount `/mnt/Homelab` on the workstation (configured in
-   `nixos-dotfiles`), create `/mnt/Homelab/keys` and put the new Sealed Secrets key backup
+   `nixos-dotfiles`), create `/mnt/Homelab/_keys` and put the new Sealed Secrets key backup
    there.
 7. Un-suspend the backups and run each once (step 6 of the Filen section).
 
