@@ -16,12 +16,12 @@ locals {
       vm_id       = 2006
       ip_last     = 6
       vcpus       = 8
-      memory      = 16384
+      memory      = 16384 # needs the old Docker VM (8 GB) to be off
       disk_gb     = 200
       mac_address = "BC:24:11:01:25:00"
       tags        = ["nixos"]
-      on_boot     = false
-      protection  = false
+      on_boot     = true
+      protection  = true
       host_key    = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIA+o2xRlQDoA3Ht8Xemr4EwuqQ/Bknfmu+Kh5chmQuf7" # printed by `just nixos-host-key leafeon`; the VM exists once this is set
     }
     glaceon = {
