@@ -10,7 +10,7 @@ locals {
       tags        = ["nixos"]
       on_boot     = true
       protection  = false
-      host_key    = "" # printed by `just nixos-host-key jolteon`; the VM exists once this is set
+      host_key    = "AAAAC3NzaC1lZDI1NTE5AAAAIC33p1RFo7sgz2noHrGvwPdZd4P3XVkPJIJ6JplmKtmV"
     }
     leafeon = {
       vm_id       = 2006
@@ -22,8 +22,21 @@ locals {
       tags        = ["nixos"]
       on_boot     = false
       protection  = false
-      host_key    = "" # printed by `just nixos-host-key leafeon`; the VM exists once this is set
+      host_key    = "AAAAC3NzaC1lZDI1NTE5AAAAIA+o2xRlQDoA3Ht8Xemr4EwuqQ/Bknfmu+Kh5chmQuf7" # printed by `just nixos-host-key leafeon`; the VM exists once this is set
     }
+    glaceon = {
+      vm_id       = 2008
+      ip_last     = 8
+      vcpus       = 8
+      memory      = 16384
+      disk_gb     = 200
+      mac_address = "BC:24:11:01:26:00"
+      tags        = ["nixos"]
+      on_boot     = false
+      protection  = false
+      host_key    = "AAAAC3NzaC1lZDI1NTE5AAAAIFPdnN7kgJCqr8zbufCaGhJFLk7sUDcqoIpsHrX0jZp3" # printed by `just nixos-host-key leafeon`; the VM exists once this is set
+    }
+
   }
 
   nixos_vms = {

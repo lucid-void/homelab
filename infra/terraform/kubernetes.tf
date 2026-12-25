@@ -43,7 +43,7 @@ locals {
       vm_id       = 2014
       ip_last     = 14
       vcpus       = 8
-      memory      = 71680
+      memory      = 32768
       disk_gb     = 250
       mac_address = "BC:24:11:01:23:00"
       tags        = ["k8s_worker"]
