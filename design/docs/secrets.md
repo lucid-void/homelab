@@ -124,46 +124,54 @@ git push
 Normal recovery never reaches this point: it restores the **old** controller key from
 backup (below), so every SealedSecret in git still decrypts and nothing is re-sealed. If
 that key is lost, every SealedSecret must be re-sealed by hand from plaintext against
-the new cert. No procedure for that is written — tracked in Gitea issue #198.
+the new cert. No procedure for that is written.
 
 ### Backing Up the Controller Key
 
 **Do this immediately after first install and after any manual key rotation.**
 Without this backup, all SealedSecrets are permanently unreadable if the cluster is rebuilt.
 
+Run it in the repo checkout that holds `recovery.key`, in bash or zsh, with
+`SOPS_AGE_KEY_FILE` set (`source .envrc`):
+
 ```bash
-kubectl get secret -n kube-system \
-  -l sealedsecrets.bitnami.com/sealed-secrets-key \
-  -o yaml > /tmp/ss-key.yaml
-
-# Encrypt with existing SOPS age key, store on Synology
-sops -e /tmp/ss-key.yaml > /mnt/backups/keys/sealed-secrets-key.sops.yaml
-
-shred -u /tmp/ss-key.yaml
+(
+  set -euo pipefail
+  umask 077
+  dir=/mnt/Homelab/keys
+  kubectl get secret -n kube-system \
+    -l sealedsecrets.bitnami.com/sealed-secrets-key -o yaml |
+    sops -e --filename-override sealed-secrets-key.sops.yaml /dev/stdin > $dir/new.sops.yaml
+  sops -d $dir/new.sops.yaml | grep -c '^ *kind: Secret$'
+  mv $dir/new.sops.yaml $dir/sealed-secrets-key.sops.yaml
+)
 ```
 
-`/mnt/backups` is the workstation's mount of the Synology `backups` share, so the file
-lands in `/volume2/backups/keys/` on the NAS. How that mount is set up is not documented
-yet.
+The key never reaches the disk in plaintext. The `grep` prints only how many keys the new
+file decrypts to: expect 1 or more. If any step fails, the previous backup stays in place.
+`--filename-override` is required: `.sops.yaml` only has rules for `*.sops.yaml` names, and
+the input is a pipe.
+
+`/mnt/Homelab` is the workstation's (leafeon's) SMB mount of the Synology `Homelab` share,
+`//172.16.20.2/Homelab`, configured in the `nixos-dotfiles` repo. The `keys` folder must exist.
 
 A single age key covers all SOPS secrets (Talos, OpenTofu, Packer and this backup). It
-lives in three places: the local `recovery.key` in the repo root, which the `justfile` and
-`.envrc` put in `SOPS_AGE_KEY_FILE`, a copy on the Synology at `/volume2/backups/keys/`, and
-an offline paper copy.
+lives in two places: the local `recovery.key` in the repo root, which the `justfile` and
+`.envrc` put in `SOPS_AGE_KEY_FILE`, and an offline paper copy (not verified). There is no
+copy on the Synology.
 
-**Risk: the Synology and the workstation are the whole key chain.** The controller key
-backup and the age key copy both sit on the Synology. The restic and rclone credentials
-for the Filen offsite backups exist in git only as SealedSecrets. Lose the Synology and
-the workstation together and the offsite backups cannot be decrypted — only the paper
-copy of the age key survives, and it decrypts nothing without the key backup file.
-Tracked in Gitea issue #198.
+**Risk: outside the cluster, the controller key backup is only on the Synology.** The
+nightly etcd snapshots on Filen also contain the key, but restoring one is untested, and
+the restic and rclone credentials for Filen exist in git only as SealedSecrets, which need
+that same key. Lose the Synology and the cluster together and the offsite backups cannot be
+decrypted from git: the age key decrypts nothing there without the key backup file.
 
 ### Restoring the Key on Cluster Recreate
 
 Restore before FluxCD reconciles any SealedSecrets — the controller will use the key whether it was restored before or after controller startup.
 
 ```bash
-sops -d /mnt/backups/keys/sealed-secrets-key.sops.yaml | kubectl apply -f -
+sops -d /mnt/Homelab/keys/sealed-secrets-key.sops.yaml | kubectl apply -f -
 kubectl rollout restart deployment sealed-secrets-controller -n kube-system
 ```
 

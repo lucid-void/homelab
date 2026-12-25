@@ -135,12 +135,11 @@ kubectl get nodes   # STATUS: NotReady — expected (no CNI yet)
 **Restoring an existing cluster:** Restore the Sealed Secrets key **before** running helmfile so the controller can decrypt existing SealedSecrets in git:
 
 ```bash
-sops -d /mnt/backups/keys/sealed-secrets-key.sops.yaml | kubectl apply -f -
+sops -d /mnt/Homelab/keys/sealed-secrets-key.sops.yaml | kubectl apply -f -
 ```
 
-`/mnt/backups` is the workstation's mount of the Synology `backups` share
-(`/volume2/backups` on the NAS); how that mount is set up is not documented yet (tracked
-in Gitea issue #198).
+`/mnt/Homelab` is the workstation's mount of the Synology `Homelab` share, configured in the
+`nixos-dotfiles` repo.
 
 **New cluster (fresh install):** skip the above.
 
@@ -163,13 +162,21 @@ kubectl get nodes
 
 **Do this immediately after install.** Without this, the cluster is unrecoverable if rebuilt.
 
-```bash
-kubectl get secret -n kube-system \
-  -l sealedsecrets.bitnami.com/sealed-secrets-key \
-  -o yaml > /tmp/ss-key.yaml
+Run it in the repo checkout that holds `recovery.key`, in bash or zsh. It prints the number of
+keys in the new file: expect 1 or more (details: `design/docs/secrets.md`, "Backing Up the
+Controller Key").
 
-sops -e /tmp/ss-key.yaml > /mnt/backups/keys/sealed-secrets-key.sops.yaml
-shred -u /tmp/ss-key.yaml
+```bash
+(
+  set -euo pipefail
+  umask 077
+  dir=/mnt/Homelab/keys
+  kubectl get secret -n kube-system \
+    -l sealedsecrets.bitnami.com/sealed-secrets-key -o yaml |
+    sops -e --filename-override sealed-secrets-key.sops.yaml /dev/stdin > $dir/new.sops.yaml
+  sops -d $dir/new.sops.yaml | grep -c '^ *kind: Secret$'
+  mv $dir/new.sops.yaml $dir/sealed-secrets-key.sops.yaml
+)
 ```
 
 Cache the public cert:

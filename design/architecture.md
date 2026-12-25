@@ -206,4 +206,4 @@ See `design/docs/secrets.md` for the full reference. Summary:
 - **Cloudflare API token:** Flux `postBuild.substituteFrom` on the sealed `cluster-secrets`
   Secret, filling the only two raw `Secret` manifests in git
 - Controller in `kube-system`, name `sealed-secrets-controller`, key rotation disabled
-- Backup: `sops -e` → Synology `/volume2/backups/keys/sealed-secrets-key.sops.yaml`
+- Backup: `sops -e` → Synology `Homelab` share, `keys/sealed-secrets-key.sops.yaml`

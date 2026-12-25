@@ -165,7 +165,7 @@ talosctl kubeconfig \
   --talosconfig kubernetes/talos/clusterconfig/talosconfig
 
 # 5. Restore Sealed Secrets key (before Flux reconciles SealedSecrets)
-sops -d /mnt/backups/keys/sealed-secrets-key.sops.yaml | kubectl apply -f -
+sops -d /mnt/Homelab/keys/sealed-secrets-key.sops.yaml | kubectl apply -f -
 
 # 6. Bootstrap Cilium + Sealed Secrets (Phase 9)
 helmfile --file kubernetes/bootstrap/helmfile.yml apply --skip-diff-on-install --suppress-diff
@@ -366,8 +366,8 @@ rebuilt from git re-attaches the old data. Stop after step 2 and check the apps.
 
 **Before you start, you need:** the Sealed Secrets controller key backup and the SOPS age
 key that decrypts it. The restic and rclone credentials for Filen exist only as
-SealedSecrets, so **without that key backup nothing on Filen can be decrypted** (the
-key-storage issue, Gitea #198). Gitea runs in-cluster, so the repo comes
+SealedSecrets, so **without that key backup nothing on Filen can be decrypted**
+(`design/docs/secrets.md`, "Backing Up the Controller Key"). Gitea runs in-cluster, so the repo comes
 from GitHub.
 
 1. **Rebuild the cluster from git.** Follow "Recreate all control planes"; its step 5
@@ -441,12 +441,12 @@ Also not covered: anything on `openebs-hostpath` that has no backup job.
 
 **What lives on it** (`design/docs/storage.md`, "Synology Share Layout"):
 `/volume2/Kubernetes` (every `nfs-client` PVC, including both CNPG instances),
-`/volume2/Media` (the static `media-nfs` PV) and `/volume2/backups/keys` (the Sealed
-Secrets key backup and a copy of the age key). **What doesn't:** etcd and the Talos VMs
+`/volume2/Media` (the static `media-nfs` PV) and the `Homelab` share's `keys` folder (the
+Sealed Secrets key backup). **What doesn't:** etcd and the Talos VMs
 (Proxmox `local-lvm`), and every `openebs-hostpath` volume: Plex config, Minecraft
 worlds, CouchDB. Those keep running, so the cluster itself survives a dead NAS.
 
-1. **Back up the Sealed Secrets key somewhere else, now.** The only offsite-capable copy
+1. **Back up the Sealed Secrets key somewhere else, now.** The only backup file
    of it was on the Synology, and the running cluster still holds the key. Follow
    "Backing Up the Controller Key" (`design/docs/secrets.md`), but write the encrypted
    file to a location that isn't the Synology. Without it the Filen backups can't be
@@ -455,8 +455,8 @@ worlds, CouchDB. Those keep running, so the cluster itself survives a dead NAS.
    from Filen"). Every app and every database is down or empty until step 6.
 3. **Rebuild the NAS at the same address**, `172.16.20.2`, still answering as
    `synology.<domain>` (Blocky's `blocky.conf` and `infra/terraform/external.tf` already
-   say so). Recreate the shared folders `Kubernetes`, `Media` and `backups` on `volume2`
-   with NFS (v4) exports to the Talos nodes. Export rules, squash setting and pool layout:
+   say so). Recreate the shared folders `Kubernetes` and `Media` on `volume2` with NFS
+   (v4) exports to the Talos nodes, and `Homelab` (SMB, for the workstation). Export rules, squash setting and pool layout:
    unknown — owner to fill in. DSM settings the rest of the lab depends on:
    - network UPS client of the NUT Pi `172.16.20.7`, UPS name `ups`, login `monuser`
      (`design/decisions/ups.md`, "Never rename `ups`");
@@ -486,10 +486,9 @@ worlds, CouchDB. Those keep running, so the cluster itself survives a dead NAS.
    `media/media-nfs` as "the Synology media share itself". Films and series come back by
    re-downloading through Sonarr and Radarr once their databases are restored. Anything
    else under `Media` is gone.
-6. **Restore the key folder.** Put the age key copy and the new Sealed Secrets key backup
-   back in `/volume2/backups/keys/` and re-mount `/mnt/backups` on the workstation. How
-   that mount is set up: unknown — owner to fill in (`design/docs/secrets.md` says the
-   same).
+6. **Restore the key folder.** Re-mount `/mnt/Homelab` on the workstation (configured in
+   `nixos-dotfiles`), create `/mnt/Homelab/keys` and put the new Sealed Secrets key backup
+   there.
 7. Un-suspend the backups and run each once (step 6 of the Filen section).
 
 ## The restore drill failed
