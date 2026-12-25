@@ -14,3 +14,5 @@ ssh_password = "iacpassword"
 ssh_public_key = ""
 
 hashed_password = ""
+
+domain = "example.com"

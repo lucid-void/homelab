@@ -15,11 +15,27 @@ build-template:
 build-talos-template:
     sops exec-file --input-type binary --filename tmp-file.hcl infra/packer/credentials.sops.pkr.hcl 'packer build --var-file={} infra/packer/Talos/talos-base.pkr.hcl'
 
-# Validate Packer templates (no build)
-validate-template:
-    packer validate infra/packer/Debian13/debian-base.pkr.hcl
-    packer validate infra/packer/Talos/talos-base.pkr.hcl
+# To update, set iso_url and iso_checksum in NixOS/nixos-template.pkr.hcl before running
+build-nixos-template:
+    sops exec-file --input-type binary --filename tmp-file.hcl infra/packer/credentials.sops.pkr.hcl 'packer build --var-file={} infra/packer/NixOS/nixos-template.pkr.hcl'
 
+# Validate Packer templates (no build, example credentials)
+validate-template:
+    cd infra/packer/Debian13 && packer validate -no-warn-undeclared-var -var-file=../credentials.example.pkr.hcl debian-base.pkr.hcl
+    packer validate -no-warn-undeclared-var -var-file=infra/packer/credentials.example.pkr.hcl infra/packer/Talos/talos-base.pkr.hcl
+    packer validate -no-warn-undeclared-var -var-file=infra/packer/credentials.example.pkr.hcl infra/packer/NixOS/nixos-template.pkr.hcl
+
+# Make the key OpenTofu logs in to new NixOS VMs with; prints the public half
+nixos-deploy-key:
+    python3 infra/terraform/nixos-secrets.py deploy-key
+
+# Make a NixOS host's SSH key; prints the public half
+nixos-host-key host:
+    python3 infra/terraform/nixos-secrets.py host-key {{ quote(host) }}
+
+# Store a NixOS host's fixed machine ID; asks for it, or reads it from a pipe
+nixos-machine-id host:
+    python3 infra/terraform/nixos-secrets.py machine-id {{ quote(host) }}
 
 # Plan — outputs tfplan for review before apply
 plan:
@@ -29,15 +45,16 @@ plan:
 show:
     cd infra/terraform && tofu show tfplan
 
+# TMPDIR: OpenTofu writes an uploaded key to a temporary file first; keep that in memory
 # Apply the reviewed plan (never re-evaluates — applies exactly what was planned)
 apply:
-    cd infra/terraform && sops exec-file --input-type binary --filename secrets.tfvars secrets.sops.tfvars 'tofu apply --var-file={} tfplan'
+    cd infra/terraform && TMPDIR=/dev/shm sops exec-file --input-type binary --filename secrets.tfvars secrets.sops.tfvars 'tofu apply --var-file={} tfplan'
 
 # Destroy all managed resources (DANGEROUS — prompts for confirmation)
 destroy:
-    cd infra/terraform && sops exec-env secrets.sops.tfvars 'tofu destroy'
+    cd infra/terraform && sops exec-file --input-type binary --filename secrets.tfvars secrets.sops.tfvars 'tofu destroy --var-file={}'
 
-# Run all linters (packer validate on both templates, TFLint)
+# Run all linters (packer validate on all templates, TFLint)
 lint: validate-template lint-tf
 
 lint-tf:

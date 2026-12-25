@@ -29,7 +29,7 @@ UniFi network (UDM SE + USW Pro HD 24 PoE, VLANs 2/10/20), the Proxmox host runn
 | Backups | Per-app CronJobs → restic → rclone → Filen (offsite) |
 | DNS | Two Blocky resolvers — cluster (`172.16.20.53`) and the Raspberry Pi (`172.16.20.7`) — answer `*.<domain>` locally and block ads; external-dns publishes to Cloudflare |
 | Remote access | Netbird (primary VPN on every node); ZeroTier (gaming, outside cluster) |
-| VM provisioning | Packer (Debian + Talos templates) + OpenTofu |
+| VM provisioning | Packer (Debian, Talos and NixOS templates) + OpenTofu |
 | CI / CD | Gitea Actions (manifest + image security scans on PRs, in-cluster runners) + GitHub Actions (bootstrap-critical image builds → GHCR) + in-cluster Renovate |
 
 **No port forwarding on WAN.** All external hostnames resolve to internal IPs; access requires LAN, Netbird, or ZeroTier.
@@ -108,7 +108,7 @@ Homelab/
 │   ├── talos/               # talconfig.yaml + SOPS-encrypted cluster secrets
 │   └── images/              # custom container images (built in CI, pushed to GHCR)
 ├── infra/
-│   ├── packer/              # Debian + Talos VM templates
+│   ├── packer/              # Debian, Talos and NixOS VM templates
 │   ├── terraform/           # VM + DNS provisioning (OpenTofu)
 │   ├── nut-pi/              # redacted copy of the Raspberry Pi's NUT (UPS) config — hand-managed on the Pi
 │   └── blocky-pi/           # Blocky DNS resolver on the same Pi: install.sh, systemd units, blocky-sync
@@ -124,6 +124,7 @@ Homelab/
 ## Where to Find Things
 
 - **Bootstrap a fresh cluster** → [design/runbook/bootstrap.md](design/runbook/bootstrap.md)
+- **Create or rebuild a NixOS VM** → [design/runbook/nixos-vms.md](design/runbook/nixos-vms.md)
 - **Architecture, decisions, runbook** → [design/](design/)
 - **Per-application detail** → [design/docs/services.md](design/docs/services.md)
 - **Adding a new service end-to-end** → [design/docs/gitops.md](design/docs/gitops.md)

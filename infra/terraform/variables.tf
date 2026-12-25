@@ -40,8 +40,8 @@ variable "TZ" {
 }
 
 variable "proxmox_skip_tls_verify" {
-  type      = bool
-  default   = false
+  type    = bool
+  default = false
 }
 
 variable "talos_template_vm_id" {
@@ -59,4 +59,27 @@ variable "cloudflare_zone_id" {
 }
 variable "domain" {
   type = string
+}
+
+variable "nixos_template_vm_id" {
+  type        = number
+  default     = 9002
+  description = "VM ID of the NixOS Packer template in Proxmox"
+}
+
+variable "nixos_deploy_public_key" {
+  type    = string
+  default = ""
+}
+
+# Written by the `just nixos-*` recipes. Ephemeral keeps it out of the state and the plan.
+variable "nixos_secrets" {
+  type = object({
+    deploy_key  = optional(string, "")
+    host_keys   = optional(map(string), {})
+    machine_ids = optional(map(string), {})
+  })
+  default   = {}
+  sensitive = true
+  ephemeral = true
 }

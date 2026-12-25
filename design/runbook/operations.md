@@ -116,7 +116,7 @@ service proxy, so it starts no pod:
 mise exec -- kubectl get --raw "/api/v1/namespaces/monitoring/services/vmsingle-vm-stack-victoria-metrics-k8s-stack:8428/proxy/api/v1/query?query=$(python3 -c 'import urllib.parse; print(urllib.parse.quote("1 - node_memory_MemAvailable_bytes{job=\"proxmox-node\"} / node_memory_MemTotal_bytes{job=\"proxmox-node\"}"))')"
 ```
 
-Add the VM's new `memory` (MiB, in `infra/terraform/kubernetes.tf`) minus its old one. The result
+Add the VM's new `memory` (MiB, in `infra/terraform/kubernetes.tf` or `nixos.tf`) minus its old one. The result
 should stay well under the 90% `ProxmoxHostMemoryHigh` alert.
 
 ## Upgrade Talos

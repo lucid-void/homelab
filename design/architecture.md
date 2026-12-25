@@ -4,7 +4,7 @@ Canonical topology and design-decision reference for the `homelab-k8s` Kubernete
 cluster. Deep dives live in `design/docs/`; per-service gotchas live in
 `design/decisions/`.
 
-**Contents:** Cluster Topology · Key decisions · Networking · Storage · Databases · Auth · GitOps · Secrets
+**Contents:** Cluster Topology (with NixOS VMs) · Key decisions · Networking · Storage · Databases · Auth · GitOps · Secrets
 
 ---
 
@@ -43,6 +43,18 @@ fsync-latency-sensitive, so the memory pressure causes leader-election churn —
 figure can differ from the file — check it with the `kubectl get node` command under
 Verify in `design/decisions/llm.md`.
 
+### NixOS VMs
+
+VMs outside the cluster that run their own configuration from the `nixos-dotfiles` repo,
+cloned from one Packer template (ID 9002) and defined in `local.nixos_hosts` in
+`infra/terraform/nixos.tf`. A host with an empty `host_key` is defined but not created.
+Procedures: `design/runbook/nixos-vms.md`.
+
+| VM | ID | IP | Spec | Start at boot |
+|---|---|---|---|---|
+| jolteon | 2016 | 172.16.20.16 | 2 vCPU, 4 GB RAM, 20 GB disk | yes |
+| leafeon | 2015 | 172.16.20.15 | 8 vCPU, 16 GB RAM, 200 GB disk | no |
+
 ### Talos Extensions
 
 Declared in `talconfig.yaml` under each node's
@@ -77,6 +89,7 @@ Declared in `talconfig.yaml` under each node's
 | Topic | Decision |
 |---|---|
 | Tofu state | Local file `infra/terraform/terraform.tfstate` on the workstation — gitignored, not backed up (the `backend "pg"` block in `provider.tf` is commented out). If lost, the existing VMs and DNS records must be imported into a new state; a fresh `tofu apply` would try to create them again. See Gitea issue #198. |
+| NixOS VM keys | The template holds no secrets. OpenTofu uploads each VM's SSH host key over SSH, from ephemeral variables, so no private key reaches the state or a plan. The encrypted keys are in `infra/terraform/secrets.sops.tfvars`, and so on public GitHub: either recipient in `.sops.yaml` opens them. |
 | UniFi backup | Not backed up — VLAN/firewall rules reconfigured manually after reset. |
 
 ### Design rationale

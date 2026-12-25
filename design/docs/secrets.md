@@ -365,7 +365,8 @@ The Netbird setup key lives in `talos/talenv.sops.yaml` and is injected into `ta
 
 The same age key encrypts the OpenTofu variables (`infra/terraform/secrets.sops.tfvars`)
 and the Packer credentials (`infra/packer/credentials.sops.pkr.hcl`); the `justfile`
-recipes decrypt them on the fly.
+recipes decrypt them on the fly. The `just nixos-*` recipes write the NixOS VM keys into the
+OpenTofu file; they keep plain text in memory and print only public keys.
 
 The SOPS age key is the root of the trust chain: age key → decrypt sealed-secrets backup → restore cluster.
 OpenBao hangs off the same chain: sealed-secrets key → unseal key → everything in OpenBao.

@@ -34,7 +34,9 @@
 | cp-2 | 172.16.20.12 | Talos control plane + workloads |
 | cp-3 | 172.16.20.13 | Talos control plane + workloads |
 | llm-1 | 172.16.20.14 | Talos worker — Clef and the Tdarr node, tainted `workload=llm:NoSchedule` |
-| `.15–.20` | free | Unassigned |
+| leafeon | 172.16.20.15 | NixOS VM on pve-msa2. Created once its `host_key` is set in `infra/terraform/nixos.tf` |
+| jolteon | 172.16.20.16 | NixOS VM on pve-msa2 for ZeroTier. Created once its `host_key` is set in `infra/terraform/nixos.tf` |
+| `.17–.20` | free | Unassigned |
 | Gateway VIP | 172.16.20.50 | Cilium L2 announcement — `shared` Gateway |
 | Pool-B VIPs | 172.16.20.51–.54 | Cilium L2 announcement — direct LoadBalancer services (.51 Plex, .52 Velocity proxy, .53 Blocky DNS, .54 Blocky query log DB) |
 | UDM SE | 172.16.20.254 | Gateway, DHCP. Hands out the two Blocky resolvers (`design/decisions/dns.md`); has no local DNS records of its own, upstream `1.1.1.1` (set by hand in UniFi) |

@@ -1,4 +1,6 @@
 terraform {
+  required_version = ">= 1.11.0" # ephemeral variables
+
   required_providers {
     proxmox = {
       source  = "bpg/proxmox"
