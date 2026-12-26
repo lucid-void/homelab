@@ -6,15 +6,15 @@ metadata:
   namespace: postgres
 spec:
   encryptedData:
-    password: REPLACE_ME_not_sealed_yet
-    username: REPLACE_ME_not_sealed_yet
+    password: AgAVviFHpZDXSlpC15fzCpUd5Cm1B4DxPlZCmMAJfzjI6dQJHuxmWe93pQEzQYu5CNza+vLXQhEAXL80pa9nvfolEO7kbpWuHfEfgydZaGuSWC14QgTJh34vbUNTCSBi9qFiH3DIX9il7k0bMny1v8XYkotbzWOi2KORVyLRJvh2LUtnr2MyL7ZVhMDDF1F+gWUBvq7uHq+r1pFeq8CK/ytE+52XMXs4md7Vh5/e7zx5aVwciw2Lp92Lem9SqpJGjyJ/syTkr4oDBugTu+NUfgyB0b83iaIOWKJat5UmAdNVVejh1ogDkuRV86ObRiGU4UiNeIpAXH1sMGFDflWRX/wnvTZCkqjE0DBzRxIvDoUVNzx0zkX5TpE1ZkLO5Yu3zJX89itPfcBtz/Wc11uSwOnz8mj/tDwus2paLRX0l8Asmd6NlAH+pZP9D1DFisnR/QrvChcSIBPSanDzx0zyxPaGYlwGtVkXclEgyF3E1s6FuDmztWYMRDwWneXcnVS/0Yf9DUENjD37XnpalfXarMJfKcwOufwXDQ0s/5nSsY1mtfoM+1g5gcfMWiAwRmAX/trwH39ocqpusx60ean3pVOJCtZi4luoNoTdMihmptJncYuuVDkkbMwXEhb/tS45BC5tHbPhz6iZ0OthBCbh4DA0yoJYcsJkM71JJqZQNB90RPpyouKv6/+RttLPrYsVfLkOmbC0woZxZtdd7l/LZmj6wdtwCgFHcOxEEqEssFtFp7LVQwb3+jlN6bh0+AfQAuNEruSrHDtMQ4EEfddxyyZS
+    username: AgDQ5qFs03MjYkaHU68EVngmSR+n9fTnShCfLXh5Wp+NtJ9X1A+eksf/H1W7+HrSCyY4+cymduD9933Hb3C/Fxiz37OXay260hKvGiTQrwRnRW2tCzjk53lwtDQX6Q9Cg8MwID6uvNtjCIm+TZs8m7krI0L1BlPGz2hh43t4SMSr1e9Hy1S6zN6jhwkt0tITYEOcpzxYzah/iJmqv/5xWOG0AQn8s0J1QAvwsKQwF+vj4fCE7yFVCoA85hidfaXh8En8QH6IiyMFwHxtZZUjpu/tV73ZvF9l7Xo6RzBiReQiM3nc0n7Pv8m3zpObkjykJqHLjwJWRHmBgEusm+66Tz17e0k/+lGdTsEDrt/4LYhBJQmSYeiF4Hrjvdr3sUU/6jJ2eTKw5QQ1IxTtXvvkQfqbtm+1Zf8+btpkqg5SHJjnH7H2/wmWGcj/VZ1fXlSNdqjiPEHX+TZG691fLIsthe5mJHxzlKqNz4HuAP6gLUcQrgIWw2+rSsY8VUay6ZqrJO76WuZtKKVgKLharjsuML1rHpLEYtIJau3hnoCeykufkRBlTkUAy08eOUF3XomV76ZcCDBjnlG0rq5lNWLSixQt4xcDM77OHk00aVAmy3g1ZmHgok7taSsfJY6oIovEPSIzOSvIQio/SkG2sRL/Z4f67d5QH+cpkXJNgodQiKc4efKnlpbDPa7HzbQ1hrecG2+fAcdDNF8=
   template:
     metadata:
-      name: bazarr-role-secret
-      namespace: postgres
       annotations:
         reflector.v1.k8s.emberstack.com/reflection-allowed: "true"
-        reflector.v1.k8s.emberstack.com/reflection-allowed-namespaces: "media"
+        reflector.v1.k8s.emberstack.com/reflection-allowed-namespaces: media
         reflector.v1.k8s.emberstack.com/reflection-auto-enabled: "true"
-        reflector.v1.k8s.emberstack.com/reflection-auto-namespaces: "media"
+        reflector.v1.k8s.emberstack.com/reflection-auto-namespaces: media
+      name: bazarr-role-secret
+      namespace: postgres
     type: kubernetes.io/basic-auth
