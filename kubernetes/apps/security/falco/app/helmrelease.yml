@@ -121,6 +121,7 @@ spec:
                 - [flux-system, ghcr.io/fluxcd/helm-controller, manager, /usr/local/bin/helm-controller]
                 - [flux-system, ghcr.io/fluxcd/notification-controller, manager, /usr/local/bin/notification-controller]
                 - [network, registry.k8s.io/external-dns/external-dns, external-dns, /ko-app/external-dns]
+                - [homepage, ghcr.io/gethomepage/homepage, homepage, /usr/local/bin/node]
           override:
             exceptions: append
         - rule: Run shell untrusted
