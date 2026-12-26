@@ -231,7 +231,9 @@ def _place(finding):
     """The file, without version numbers, which change with every upgrade."""
     path = finding.place
     if len(finding.version) > 1:
-        path = path.replace(finding.version, "#")
+        # Whole versions only: 1.84 is not part of 1.84.0.
+        version = re.escape(finding.version)
+        path = re.sub(rf"(?<!\d)(?<!\d\.){version}(?!\.?\d)", "#", path)
     return re.sub(r"\d+(\.\d+)+", "#", path)
 
 

@@ -179,6 +179,13 @@ class KnownFindingsTest(unittest.TestCase):
         new = ("CVE-1", "High", "foo", "1.3.0", "python", "/usr/lib/python3.14/foo-1.3.0.dist-info")
         self.assertEqual(gate([new], [old])[0], 0)
 
+    def test_package_version_inside_another_version(self):
+        path = "/usr/share/mc-image-helper-{}/lib/bcprov-jdk18on-1.84.jar"
+        old, new = (("CVE-1", "High", "bcprov-jdk18on", "1.84", "java-archive", path.format(v))
+                    for v in ("1.84.0", "1.82.0"))
+        self.assertEqual(gate([new], [old])[0], 0)
+        self.assertEqual(gate([old], [new])[0], 0)
+
     def test_new_medium_low_and_negligible(self):
         self.assertEqual(gate([(f"CVE-{s}", s, "a", "1", "deb", "")
                                for s in ("Medium", "Low", "Negligible")])[0], 0)
@@ -207,6 +214,16 @@ class StillBlocksTest(unittest.TestCase):
     def test_go_module_that_is_no_stdlib_copy(self):
         self.blocks([STDLIB_NEW, ("GO-2026-7051", "High", "example.com/x", "v1", "go-module", PEBBLE)],
                     [STDLIB])
+
+    def test_new_finding_with_package_version_inside_another_version(self):
+        path = "/usr/share/{}-{}/lib/bcprov-jdk18on-1.84.jar"
+        old = ("CVE-1", "High", "bcprov-jdk18on", "1.84", "java-archive",
+               path.format("mc-image-helper", "1.84.0"))
+        for vid, folder in (("CVE-2", "mc-image-helper"), ("CVE-1", "other-tool")):
+            with self.subTest(vid=vid, folder=folder):
+                new = (vid, *old[1:5], path.format(folder, "1.82.0"))
+                self.blocks([new], [old])
+                self.blocks([old, new], [old])
 
     def test_second_copy_in_the_same_place(self):
         self.blocks([STDLIB_NEW, STDLIB_NEW], [STDLIB])
