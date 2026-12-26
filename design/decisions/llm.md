@@ -30,6 +30,17 @@ Telegram bot (`design/decisions/telegram-bot.md`).
   `lastState.terminated.reason` was the only evidence. Steady state runs just under 1Gi.
   Use the `container_memory_max_usage_bytes` high-water mark (it includes page cache): a
   scrape can miss the spike.
+- **Pin LiteLLM to the plain `vX.Y.Z` tag, never a suffixed one** (`-stable`, `-lts`) —
+  Renovate only moves between tags with the same suffix, so when upstream stops publishing
+  that suffix the updates stop without an error. A rule in `.github/renovate.json` holds it
+  to this form, because upstream publishes the same release without the `v` too.
+- **A LiteLLM update migrates its database at first start, and nothing migrates it back** —
+  to go back, first set only the image tag back: the old image starts on a newer schema as
+  long as the migrations between the two leave the tables it uses alone, so read them before
+  relying on it. If it does not start, restore the `litellm` dump from `postgres-backup`
+  (nightly, so later keys, models and spend are lost) into an **empty** `public` schema, with
+  LiteLLM scaled to 0. `pg_restore --clean` over the migrated database is not enough: it
+  fails on tables the newer ones reference and leaves the newer ones behind.
 - **LiteLLM's `/metrics` is 404 on the OSS tier** — Prometheus metrics are gated behind
   LiteLLM's enterprise tier, so the endpoint doesn't exist here. The scrape was deleted
   rather than left permanently red.

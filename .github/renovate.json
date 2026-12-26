@@ -391,6 +391,12 @@
       "description": "nixpkgs in the gitea-runner-nix image: the git-refs datasource offers every branch and tag of NixOS/nixpkgs as a 'newer version' of NIXPKGS_BRANCH, so #190 tried to swap nixos-26.11 for the tag v208. Only the current branch is allowed, which leaves the NIXPKGS_REV digest bump. A new NixOS release is a hand edit of NIXPKGS_BRANCH in the Dockerfile plus this regex, in one PR.",
       "matchDepNames": ["nixpkgs"],
       "allowedVersions": "/^nixos-26\\.11$/"
+    },
+    {
+      "description": "LiteLLM publishes every release under several tag shapes (`v1.2.3`, `1.2.3`, and `-lts` for the long-term line). Docker versioning only moves between tags with the same suffix, so a pin with a suffix upstream stops publishing never gets an update. Pin the plain `vX.Y.Z` form; this keeps Renovate on it instead of switching to the form without the `v`. See design/decisions/llm.md.",
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["ghcr.io/berriai/litellm"],
+      "allowedVersions": "/^v\\d+\\.\\d+\\.\\d+$/"
     }
   ]
 }

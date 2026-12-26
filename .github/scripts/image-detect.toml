@@ -51,7 +51,7 @@ reason = "chart default image"
 [[allow]]
 file = "kubernetes/apps/homepage/homepage/app/helmrelease.yml"
 rule = "no-image"
-reason = "chart default image"
+reason = "its values, and the image, are in helm-values.yml beside it"
 
 [[allow]]
 file = "kubernetes/apps/kube-system/cilium/app/helmrelease.yml"
