@@ -17,6 +17,10 @@ https://gitea.<domain>/lucid-void/homelab/issues?state=open&labels=8
   risk; private network, VPN-gated (see `design/architecture.md` → Key decisions).
 - No image digest pinning or signature verification — accepted risk (Gitea #222); see
   `design/decisions/images.md` → *No digest pinning or signature verification*.
+- The Bazarr image has four Critical advisories — accepted by the owner on 2026-12-26 (Gitea
+  PR #354), with the image-scan gate unchanged: GHSA-3qf3-8w2g-rqmx (`python-jose`, used only
+  by Bazarr's own OIDC login, which stays off), and CVE-2026-135736, CVE-2026-135743 and
+  CVE-2026-40962 (`ffmpeg`; the last is an out-of-bounds write on a crafted MP4/MOV file).
 - No Synology telemetry (SNMP, node-exporter) and no share quotas: the Immich library and
   `/volume2/Media` grow uncapped, and the only coverage is the 85% `SynologyShareAlmostFull`
   alert. Owner decision (Gitea #210).
