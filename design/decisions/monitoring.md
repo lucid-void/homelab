@@ -189,6 +189,10 @@ them to VictoriaLogs as the stream `{log="kube-audit"}`, one flat record per eve
   filter does not depend on that.
 - **It runs as uid 65534, the user that owns the audit files**, with a read-only mount of that one
   directory and no service account token. Never make it root or privileged.
+- **Never set `type` on its `hostPath`** — the kubelet runs that check inside its own container,
+  which has only `containers` and `pods` from `/var/log`, so the pod never starts. Without a type
+  containerd mounts the host path, and creates an empty directory if the path is wrong;
+  `AuditLogNotCollected` catches that.
 - **Its read position lives in an `emptyDir`**: a new pod reads the current file from the start,
   so events can appear twice. Count with `count_uniq(audit_id)`. The API server deletes old audit
   files by size, which is a matter of hours on a busy node.

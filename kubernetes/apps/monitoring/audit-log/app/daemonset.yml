@@ -75,4 +75,3 @@ spec:
         - name: audit
           hostPath:
             path: /var/log/audit/kube
-            type: Directory
