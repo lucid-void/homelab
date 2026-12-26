@@ -1,5 +1,4 @@
 ---
-# PLACEHOLDER, not sealed yet: `design/decisions/oauth2-proxy.md`, "Create or rotate the secrets".
 apiVersion: bitnami.com/v1alpha1
 kind: SealedSecret
 metadata:
@@ -7,7 +6,7 @@ metadata:
   namespace: keycloak
 spec:
   encryptedData:
-    secret: REPLACE_ME_not_sealed_yet
+    secret: AgAYGIN5Q1vTHHDQ5O25aO/4FlXyopwBkEbY6P+v88YB1THRYdeG0VWnzKUboymSUdf++yQuZat2MaS17IEoUznIBuNBO93AtBRKPk5SdYVotHuvf16NT8rjXWZy63W5Lr4MNGRruYTGW6IDK2hwwYaMkdVNh+Yz650o18VDDF7h2F22qTP8tqFZWBSgcCLb30AA4oz7W5bojAJVBltQu5hb8EHMVHGYnzWo2OMJEN4KSZHOKtHD05GS39xgn5RH2LTeKUVRM1mODjE0yuttW2BW8MLMEG4qHI7I2jMpcvnUQYjruKOfCbHpL0jqmtS3T4RdNrBqn74PcnN4YAtyLhObEAasrAJpIgAZR98jw7H/2K9qPMS9fsJycGJVGoWHMY8I+75OmumWubp1zj0atUlVyhBRwhBdC7LPzq0Q3emDhyV5q2u4Whs4Zh/YuTris1SRnZdaepQoQ+rZ5Ief+uyY8xZQr/bTIJXPI7j/5pxi5o8Cvrx6rTW4IIQm+A2LDwzRcJMgjmSnQo84uWKfedvsYZ020oeLICvQcxICRT4TEOyifDUvQ6iAN2EI1F3bku5CFlUyhHxgQrPEbjbPd4HTtAGpDktaAC2Q1TyRUMJX+CoYrR7kXYbTiB3gA/hCM72m381nf4AehUMp0+2U/uwjciEdSu7nPVY5qveVk6jpnr/WhQMfcFLecOIT2We1bPgkSw3O4YCgSKI9d/c6tLhy/DFZuxQ08KNgsm9Mssf++HpECSAWGHlKqd6qIZwKE1PZ3sraCBGO+4b8ftJy5uhT
   template:
     metadata:
       labels:
