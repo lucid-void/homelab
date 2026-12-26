@@ -48,7 +48,7 @@ Telegram bot (`design/decisions/telegram-bot.md`).
   `GENERIC_*` env, callback `<PROXY_BASE_URL>/sso/callback`). SSO is free on the OSS
   image only up to 5 users, so the client is admin-only: gate and only role are both
   `proxy_admin`. That role is not called `admin` because LiteLLM reads the claim
-  value (`litellm_roles`, first element) as its role name verbatim; its group→role
+  value (`litellm_roles`, highest role in the list) as its role name verbatim; its group→role
   mapping is stored in its database through the UI, outside git. A user with no
   valid role claim is created as `internal_user_viewer`. The master key still logs
   in as `admin` and stays the break-glass path.
