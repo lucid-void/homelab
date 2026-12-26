@@ -35,7 +35,7 @@ built on GitHub): Debian slim with git, curl, jq, python3 and the runner binary 
   jobs get that same URL as `GITHUB_SERVER_URL`, so checkout never uses the Gateway.
 
 **Nix runner** (`gitea-runner-nix`, own Flux Kustomization, `runner-nix/`). One pod,
-label `nix:host` only, `capacity: 1`, 2Gi memory limit, registered at repository level
+label `nix:host` only, `capacity: 1`, 4Gi memory limit, registered at repository level
 on `lucid-void/nixos-dotfiles` with its own sealed `gitea-runner-nix-secret`
 (`seal-secrets.sh runner-nix`). It runs Nix **evaluation** only (`nix flake check
 --no-build`, `nix eval`). Image `ghcr.io/lucid-void/gitea-runner-nix` is minimal, `FROM scratch`:

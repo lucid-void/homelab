@@ -22,4 +22,4 @@ spec:
       memory: 256Mi
       cpu: 50m
     limits:
-      memory: 1Gi
+      memory: 1536Mi
