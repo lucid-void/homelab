@@ -89,7 +89,8 @@ Every service is reachable only on the internal network or via Netbird VPN.
 |---|---|---|---|---|---|
 | Falco | security | HelmRelease | — | — | Runtime security; `driver.kind: modern_ebpf` (Talos-compatible); Falcosidekick → Gotify |
 | Trivy Operator | security | HelmRelease | — | — | In-cluster CVE + config audit scanning; `scanJobsConcurrentLimit: 2` |
-| security-report | security | CronJob | — | — | Weekly (Mon 08:00); queries Trivy CRDs; posts Critical/High findings to Gotify |
+| security-report | security | CronJob | — | — | Weekly (Mon 08:00); posts Trivy findings to Gotify, exploited vulnerabilities first, then fixable Criticals |
+| exploited-cve-check | security | CronJob | — | — | Daily (07:45); matches Trivy reports against the CISA list of exploited vulnerabilities; posts new matches to Gotify |
 
 ---
 

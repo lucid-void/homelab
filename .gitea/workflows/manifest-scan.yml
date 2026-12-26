@@ -77,6 +77,7 @@ jobs:
             -ignore-filename-pattern 'popeye-spinach\.ya?ml$' \
             -ignore-filename-pattern 'news-profile\.json$' \
             -ignore-filename-pattern 'coverage-audit/app/exemptions\.json$' \
+            -ignore-filename-pattern 'trivy-operator/report/accepted-risks\.json$' \
             -ignore-filename-pattern 'kubernetes/talos/' \
             -ignore-filename-pattern '/tests/fixtures/' \
             -summary \

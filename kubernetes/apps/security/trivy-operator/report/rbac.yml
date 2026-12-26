@@ -31,3 +31,37 @@ subjects:
   - kind: ServiceAccount
     name: security-reporter
     namespace: security
+  - kind: ServiceAccount
+    name: exploited-cve-check
+    namespace: security
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: exploited-cve-check
+  namespace: security
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: exploited-cve-check
+  namespace: security
+rules:
+  - apiGroups: [""]
+    resources: ["configmaps"]
+    resourceNames: ["exploited-cve-reported"]
+    verbs: ["get", "patch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: exploited-cve-check
+  namespace: security
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: exploited-cve-check
+subjects:
+  - kind: ServiceAccount
+    name: exploited-cve-check
+    namespace: security

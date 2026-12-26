@@ -29,6 +29,39 @@ check that `kubectl get exposedsecretreports -A` still lists reports and the Mon
 `security-report` still has its exposed-secret section. Check `configauditreports` the
 same way.
 
+**Trivy reports to Gotify** — two CronJobs in `trivy-operator/report/` share `lib.sh`, the
+`backup-tools` image and the `gotify-secret` token:
+
+- `exploited-cve-check` (daily, 07:45 UTC) downloads the CISA catalog of known exploited
+  vulnerabilities (KEV), matches its CVE ids against every VulnerabilityReport of any
+  severity, and sends only matches it has not reported before, at priority 8 so the
+  Telegram triage cannot drop them. A failed download (CISA and its mirror), an empty or
+  invalid catalog, no readable report, an invalid accepted-risk file or an unusable memory
+  sends "Exploited CVE check failed" and exits non-zero.
+- `security-report` (Mondays, 08:00 UTC) lists workloads with an exploited vulnerability
+  first, then those with a fixable Critical, then the rest. Each table shows at most 20 rows
+  and says how many are left out. A source it cannot read becomes a warning at the top.
+
+A match is by CVE id only, because the KEV product name can differ from the affected package
+(a library is listed under one product and ships in many). It means "review this", not
+"this can be reached".
+
+The memory is the ConfigMap `security/exploited-cve-reported`: one key per namespace, image
+without tag, and CVE, with the date it was last seen. It needs no volume and no backup;
+losing it only sends every match once more. An image update that still holds the CVE is not
+sent again. A match unseen for 30 days is forgotten, so a report that is briefly missing
+during a rescan does not repeat the message. Flux creates the ConfigMap empty and leaves it
+alone afterwards (`ssa: IfNotPresent`). The daily job's ServiceAccount can patch this
+one ConfigMap and nothing else; the weekly job's ServiceAccount is read-only.
+
+Accepted risks are in `report/accepted-risks.json`, reviewed through a PR. An entry covers one
+CVE in one image in one namespace, needs a reason, and stops the match from being sent or
+ranked as exploited:
+
+```json
+[{"cve": "CVE-2020-0001", "namespace": "media", "image": "docker.io/example/app", "reason": "why this is accepted"}]
+```
+
 **Falco** — chart `falcosecurity/falco` (`https://falcosecurity.github.io/charts`),
 `driver.kind: modern_ebpf`, `allowSchedulingOnControlPlanes: true` (removes the
 NoSchedule taint, so the DaemonSet runs on all 3 CP nodes with no extra tolerations).
@@ -142,12 +175,16 @@ with default policies. Depends on the `cilium` Flux Kustomization.
 - **Never use kubent for deprecated APIs** — its Helm collector reads every Secret in the
   cluster, and without it kubent sees only objects applied with `kubectl`, almost none here.
   `DeprecatedAPIRequested` covers this (`monitoring.md`).
-- **Size `security-report`'s memory limit from the VulnerabilityReport volume, not the
-  script** — it pulls every report as one `kubectl get … -o json` and pipes it to jq,
-  and kubectl holds the decoded list at several times the JSON size. At 166 reports
-  (33 MB of JSON) a `256Mi` limit OOMKilled (exit 137) within 12 s, silently; only the
-  `lastSuccessfulTime` check above shows it. Re-measure with
-  `kubectl get vulnerabilityreports -A -o json | wc -c` when the limit is hit again.
+- **Size the memory limit of `security-report` and `exploited-cve-check` from the
+  VulnerabilityReport volume, not the script** — both fetch every report with one
+  `kubectl get … -o json`, and kubectl holds the decoded list at about nine times the JSON
+  size. At 33 MB of JSON a `256Mi` limit is OOMKilled (exit 137) before the script can send
+  anything. Re-measure with `kubectl get vulnerabilityreports -A -o json | wc -c`.
+- **Keep the KEV download's short connect timeout, retries and mirror** — `cisa.gov` leaves
+  some connection attempts unanswered, so a single try would raise false failure alerts.
+  The fallback is CISA's own GitHub mirror (`cisagov/kev-data`), used only when the download
+  fails; an empty or invalid catalog alerts and is never replaced. All attempts together must
+  stay under the job's `activeDeadlineSeconds`.
 - **`.github/kube-linter-config.yaml`'s `checks.exclude` must be a flat list of check
   name strings, not an object with `objects:` keys** — the object shape fails config
   load, and if the workflow captures that failure into its own JSON output instead of
@@ -166,7 +203,9 @@ with default policies. Depends on the `cilium` Flux Kustomization.
 ## Verify
 
 ```bash
-kubectl get cronjob security-report -n security -o jsonpath='{.status}'
+kubectl get cronjob security-report exploited-cve-check -n security
+kubectl get configmap exploited-cve-reported -n security -o jsonpath='{.data}'
+docker run --rm -v "$PWD/kubernetes/apps/security/trivy-operator:/w:ro" --entrypoint bash ghcr.io/lucid-void/backup-tools:<tag> /w/tests/test_reports.sh
 kubectl get pods -n security -l app.kubernetes.io/name=trivy-operator
 kubectl get pods -n kube-system -l app.kubernetes.io/name=k8s-cleaner
 ```
