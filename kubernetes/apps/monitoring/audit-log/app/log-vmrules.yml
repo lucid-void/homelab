@@ -1,0 +1,60 @@
+---
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMRule
+metadata:
+  name: kubernetes-audit
+  namespace: monitoring
+  labels:
+    monitoring/datasource: victorialogs
+spec:
+  groups:
+    - name: kubernetes-audit
+      type: vlogs
+      interval: 1m
+      rules:
+        - alert: KubernetesPodSession
+          expr: |
+            _time:5m {log="kube-audit"} resource:=pods subresource:in(exec, attach, portforward)
+              (stage:=ResponseStarted or code:>=400)
+              !(user:=admin impersonated_user:="" subresource:=portforward namespace:=monitoring name:~"^vmsingle-vm-stack-victoria-metrics-k8s-stack-[a-z0-9]+-[a-z0-9]{5}$")
+              | stats by (subresource, account_type, namespace, name) count_uniq(audit_id) sessions
+              | rename name as pod
+          keep_firing_for: 1h
+          labels:
+            severity: warning
+          annotations:
+            summary: "{{ $labels.subresource }} into {{ $labels.namespace }}/{{ $labels.pod }}"
+            description: "{{ $value }} requests in 5 minutes, account type {{ $labels.account_type }}. To see which account and from where, search VictoriaLogs for {log=\"kube-audit\"} resource:=pods."
+        - alert: KubernetesSecretRead
+          expr: |
+            _time:5m {log="kube-audit"} resource:=secrets verb:in(get, list, watch)
+              !(verb:=watch stage:=ResponseComplete code:<400) !account_type:=anonymous
+              | stats by (account_type, namespace) count_uniq(audit_id) reads
+          keep_firing_for: 1h
+          labels:
+            severity: warning
+          annotations:
+            summary: "Secrets read in {{ if $labels.namespace }}{{ $labels.namespace }}{{ else }}all namespaces{{ end }}"
+            description: "{{ $value }} requests in 5 minutes, account type {{ $labels.account_type }}, not a known reader. A new controller that needs Secrets goes into known_secret_readers in the audit-log filter. See design/decisions/monitoring.md."
+        - alert: KubernetesRBACChanged
+          expr: |
+            _time:5m {log="kube-audit"} api_group:="rbac.authorization.k8s.io" verb:in(create, update, patch, delete, deletecollection)
+              !user:in("system:apiserver", "system:serviceaccount:flux-system:flux-operator", "system:serviceaccount:flux-system:helm-controller", "system:serviceaccount:flux-system:kustomize-controller", "system:serviceaccount:monitoring:vm-stack-victoria-metrics-operator", "system:serviceaccount:cnpg-system:cnpg-cloudnative-pg", "system:serviceaccount:kube-system:clusterrole-aggregation-controller", "system:serviceaccount:kube-system:generic-garbage-collector", "system:serviceaccount:kube-system:namespace-controller")
+              | stats by (resource, account_type, namespace) count_uniq(audit_id) changes
+          keep_firing_for: 1h
+          labels:
+            severity: warning
+          annotations:
+            summary: "{{ $labels.resource }} changed outside Flux{{ if $labels.namespace }} in {{ $labels.namespace }}{{ end }}"
+            description: "{{ $value }} requests in 5 minutes, account type {{ $labels.account_type }}. RBAC belongs in git, so this is either a manual change or a new controller."
+        - alert: KubernetesAnonymousRefused
+          expr: |
+            _time:10m {log="kube-audit"} account_type:=anonymous code:in(401, 403)
+              | stats by (node) count_uniq(audit_id) refused
+              | filter refused:>=20
+          keep_firing_for: 1h
+          labels:
+            severity: warning
+          annotations:
+            summary: "{{ $value }} Kubernetes API requests without a valid login refused in 10 minutes"
+            description: "All on the API server of {{ $labels.node }}. The source addresses are in VictoriaLogs under {log=\"kube-audit\"} account_type:=anonymous."

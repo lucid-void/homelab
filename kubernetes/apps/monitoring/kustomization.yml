@@ -20,3 +20,4 @@ resources:
   - ./tdarr/ks.yml
   - ./cert-manager-monitoring/ks.yml
   - ./coverage-audit/ks.yml
+  - ./audit-log/ks.yml

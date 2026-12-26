@@ -1,6 +1,6 @@
 # Monitoring
 
-**Contents:** Current state · VictoriaLogs · Alerts on log lines · Rules · Verify
+**Contents:** Current state · VictoriaLogs · Alerts on log lines · Kubernetes audit log · Rules · Verify
 
 **Read before editing:** `kubernetes/apps/monitoring/`, any `VMRule` or `VMServiceScrape`
 
@@ -172,6 +172,66 @@ kubectl run falco-test --rm -i --restart=Never --image=curlimages/curl:<tag> \
 for i in $(seq 20); do curl -s -o /dev/null https://llm.<domain>/mcp/; done
 ```
 
+## Kubernetes audit log
+
+`monitoring/audit-log` is a Vector DaemonSet on the control-plane nodes. It tails the
+kube-apiserver audit file, keeps the few events an alert or an investigation needs, and sends
+them to VictoriaLogs as the stream `{log="kube-audit"}`, one flat record per event.
+
+- **Filter at the collector, never in VictoriaLogs** — the API servers write several GB a day,
+  mostly lease updates, which would push every other log out of the 10 GB cap. The filter keeps
+  under 1 MB. vlagent cannot do this: it tails plain files but only drops fields, not lines.
+- **`filter.vrl` is an allowlist of events and of fields.** It keeps sessions into pods, Secret
+  reads by accounts outside `known_secret_readers`, RBAC writes, writes by people, and anonymous
+  requests that were refused. Dry runs are dropped.
+- **Never add `requestObject`, `responseObject` or the URL query to the record** — a body can hold
+  a Secret and an exec URL holds the command line. The Talos audit policy logs metadata only; the
+  filter does not depend on that.
+- **It runs as uid 65534, the user that owns the audit files**, with a read-only mount of that one
+  directory and no service account token. Never make it root or privileged.
+- **Its read position lives in an `emptyDir`**: a new pod reads the current file from the start,
+  so events can appear twice. Count with `count_uniq(audit_id)`. The API server deletes old audit
+  files by size, which is a matter of hours on a busy node.
+- **Fluent Bit was rejected**: its image has Critical findings and fails the `image-scan` gate for
+  a new image. Vector's `distroless-static` image has none.
+
+| Alert | Fires on |
+|---|---|
+| `KubernetesPodSession` | any exec, attach or port-forward, also a refused one |
+| `KubernetesSecretRead` | any Secret read by an account outside `known_secret_readers`, or refused to one of them |
+| `KubernetesRBACChanged` | any role or binding written by something other than Flux and the operators in the rule |
+| `KubernetesAnonymousRefused` | 20 refused requests without a valid login in 10m, per API server |
+| `WideRoleBound` | a binding to `cluster-admin`, `admin`, `edit` or another wide role, created in the last hour by anyone |
+| `AuditLogNotCollected` | a control-plane node whose audit log is not read for 30m |
+
+- **`WideRoleBound` reads kube-state-metrics, not the audit log** — a metadata event names the
+  binding but not its role. A role reference cannot be edited, so a changed one is always a new
+  binding. Add a new wide role to its list.
+- **Normal admin work fires these alerts too**, on purpose: match them with what you just did. The
+  one exception is the port-forward to the `vmsingle` pod that the VictoriaMetrics MCP opens by
+  itself. That event is still stored.
+- **Give each new controller that reads Secrets a line in `known_secret_readers`**, by exact name.
+
+Test-fire, one at a time (`<tag>` as above). The refused calls change nothing:
+
+```bash
+# KubernetesPodSession
+kubectl -n homepage exec deploy/homepage -- true
+
+# KubernetesSecretRead: an account without rights, so nothing is read
+kubectl -n default run audit-test --rm -i --restart=Never --image=curlimages/curl:<tag> --command -- \
+  sh -c 'curl -sk -o /dev/null -H "Authorization: Bearer $(cat /var/run/secrets/kubernetes.io/serviceaccount/token)" https://kubernetes.default.svc.cluster.local/api/v1/namespaces/default/secrets'
+
+# KubernetesRBACChanged: a role that grants nothing real, then remove it
+kubectl -n default create role audit-test --verb=get --resource=pods --resource-name=none
+kubectl -n default delete role audit-test
+
+# KubernetesAnonymousRefused
+for i in $(seq 30); do curl -sk -o /dev/null https://<api-vip>:6443/api/v1/secrets; done
+```
+
+`WideRoleBound` has no safe live test; `vmalert-tool unittest` covers it.
+
 ## Rules
 
 - **`coverage-audit` matches Gatus and Homepage by regex, not a YAML parse** — it looks
@@ -328,6 +388,12 @@ promtool check rules kubernetes/apps/monitoring/vm-stack/app/vmrules.yml
 
 # VictoriaLogs: all operational, and a collector on every node
 kubectl -n monitoring get vlsingle,vlagent,vmalert,ds,pvc
+
+# audit-log: filter tests, with the image tag from its daemonset.yml
+docker run --rm -e NODE_NAME=test --tmpfs /data \
+  -v "$PWD/kubernetes/apps/monitoring/audit-log/app:/config:ro" \
+  -v "$PWD/kubernetes/apps/monitoring/audit-log/tests:/tests:ro" \
+  timberio/vector:<tag> test /config/vector.yaml /tests/filter.yaml
 
 # coverage-audit: unit tests, then a manual run of the CronJob
 python3 -m unittest discover -s kubernetes/apps/monitoring/coverage-audit/tests

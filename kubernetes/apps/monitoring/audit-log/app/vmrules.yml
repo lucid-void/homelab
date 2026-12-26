@@ -1,0 +1,36 @@
+---
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMRule
+metadata:
+  name: audit-log
+  namespace: monitoring
+spec:
+  groups:
+    - name: audit-log
+      rules:
+        - alert: WideRoleBound
+          expr: |
+            (
+              kube_clusterrolebinding_info{roleref_name=~"cluster-admin|admin|edit|flux-web-admin|k8s-cleaner-controller-role"}
+              and on (clusterrolebinding) (time() - kube_clusterrolebinding_created < 3600)
+            )
+            or
+            (
+              kube_rolebinding_info{roleref_kind="ClusterRole", roleref_name=~"cluster-admin|admin|edit"}
+              and on (namespace, rolebinding) (time() - kube_rolebinding_created < 3600)
+            )
+          labels:
+            severity: warning
+          annotations:
+            summary: "New binding to {{ $labels.roleref_name }}"
+            description: "Binding {{ $labels.clusterrolebinding }}{{ $labels.rolebinding }} was created in the last hour. Flux creating it from a merged change also fires this."
+        - alert: AuditLogNotCollected
+          expr: |
+            (count(rate(vector_component_received_events_total{job="monitoring/audit-log", component_id="audit_file"}[15m]) > 0) or vector(0))
+              < count(kube_node_role{role="control-plane"})
+          for: 30m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Only {{ $value }} control-plane nodes ship their Kubernetes audit log"
+            description: "The API server always logs, so a collector that reads nothing is broken. Check the audit-log DaemonSet in monitoring. Its alerts are blind on the missing node."

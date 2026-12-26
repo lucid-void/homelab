@@ -1,0 +1,145 @@
+tests:
+  - name: keeps exec without its command line
+    inputs:
+      - insert_at: filter
+        type: log
+        log_fields:
+          message: '{"auditID":"id","stage":"ResponseComplete","verb":"get","user":{"username":"admin"},"objectRef":{"resource":"pods","subresource":"exec","namespace":"media","name":"p"},"responseStatus":{"code":101},"requestURI":"/exec?command=hunter2","stageTimestamp":"2026-01-01T00:00:00.000000Z"}'
+    outputs:
+      - extract_from: filter
+        conditions:
+          - type: vrl
+            source: 'assert!(!contains(encode_json(.), "hunter2")); assert_eq!(.account_type, "person"); assert_eq!(.path, "/exec")'
+  - name: keeps bodies are never kept
+    inputs:
+      - insert_at: filter
+        type: log
+        log_fields:
+          message: '{"auditID":"id","stage":"ResponseComplete","verb":"get","user":{"username":"admin"},"objectRef":{"resource":"secrets","namespace":"media","name":"s"},"responseStatus":{"code":200},"requestURI":"/x","stageTimestamp":"2026-01-01T00:00:00.000000Z","requestObject":{"a":"hunter2"},"responseObject":{"data":"hunter2"}}'
+    outputs:
+      - extract_from: filter
+        conditions:
+          - type: vrl
+            source: 'assert!(!contains(encode_json(.), "hunter2"))'
+  - name: keeps unknown reader of a Secret
+    inputs:
+      - insert_at: filter
+        type: log
+        log_fields:
+          message: '{"auditID":"id","stage":"ResponseComplete","verb":"get","user":{"username":"system:serviceaccount:default:default"},"objectRef":{"resource":"secrets","namespace":"media","name":"s"},"responseStatus":{"code":200},"requestURI":"/x","stageTimestamp":"2026-01-01T00:00:00.000000Z"}'
+    outputs:
+      - extract_from: filter
+        conditions:
+          - type: vrl
+            source: 'assert_eq!(.account_type, "service account")'
+  - name: keeps known reader that is refused
+    inputs:
+      - insert_at: filter
+        type: log
+        log_fields:
+          message: '{"auditID":"id","stage":"ResponseComplete","verb":"get","user":{"username":"system:serviceaccount:keycloak:keycloak-operator"},"objectRef":{"resource":"secrets","namespace":"media","name":"s"},"responseStatus":{"code":403},"requestURI":"/x","stageTimestamp":"2026-01-01T00:00:00.000000Z"}'
+    outputs:
+      - extract_from: filter
+        conditions:
+          - type: vrl
+            source: 'assert_eq!(.code, 403)'
+  - name: keeps person behind flux-web
+    inputs:
+      - insert_at: filter
+        type: log
+        log_fields:
+          message: '{"auditID":"id","stage":"ResponseComplete","verb":"list","user":{"username":"system:serviceaccount:flux-system:flux-web"},"objectRef":{"resource":"secrets","namespace":"media","name":"s"},"responseStatus":{"code":200},"requestURI":"/x","stageTimestamp":"2026-01-01T00:00:00.000000Z","impersonatedUser":{"username":"x"}}'
+    outputs:
+      - extract_from: filter
+        conditions:
+          - type: vrl
+            source: 'assert_eq!(.account_type, "person")'
+  - name: keeps RBAC write by a controller
+    inputs:
+      - insert_at: filter
+        type: log
+        log_fields:
+          message: '{"auditID":"id","stage":"ResponseComplete","verb":"patch","user":{"username":"system:serviceaccount:flux-system:kustomize-controller"},"objectRef":{"resource":"clusterrolebindings","name":"b","apiGroup":"rbac.authorization.k8s.io"},"responseStatus":{"code":200},"requestURI":"/x","stageTimestamp":"2026-01-01T00:00:00.000000Z"}'
+    outputs:
+      - extract_from: filter
+        conditions:
+          - type: vrl
+            source: 'assert_eq!(.resource, "clusterrolebindings")'
+  - name: keeps refused anonymous request
+    inputs:
+      - insert_at: filter
+        type: log
+        log_fields:
+          message: '{"auditID":"id","stage":"ResponseComplete","verb":"get","user":{"username":"system:anonymous"},"objectRef":{},"responseStatus":{"code":403},"requestURI":"/x","stageTimestamp":"2026-01-01T00:00:00.000000Z"}'
+    outputs:
+      - extract_from: filter
+        conditions:
+          - type: vrl
+            source: 'assert_eq!(.account_type, "anonymous")'
+  - name: keeps refused invalid login
+    inputs:
+      - insert_at: filter
+        type: log
+        log_fields:
+          message: '{"auditID":"id","stage":"ResponseComplete","verb":"get","user":{"username":""},"objectRef":{},"responseStatus":{"code":401},"requestURI":"/x","stageTimestamp":"2026-01-01T00:00:00.000000Z"}'
+    outputs:
+      - extract_from: filter
+        conditions:
+          - type: vrl
+            source: 'assert_eq!(.account_type, "anonymous")'
+  - name: drops known reader
+    inputs:
+      - insert_at: filter
+        type: log
+        log_fields:
+          message: '{"auditID":"id","stage":"ResponseComplete","verb":"get","user":{"username":"system:serviceaccount:flux-system:helm-controller"},"objectRef":{"resource":"secrets","namespace":"media","name":"s"},"responseStatus":{"code":200},"requestURI":"/x","stageTimestamp":"2026-01-01T00:00:00.000000Z"}'
+    no_outputs_from: [filter]
+  - name: drops kubelet reading a Secret
+    inputs:
+      - insert_at: filter
+        type: log
+        log_fields:
+          message: '{"auditID":"id","stage":"ResponseComplete","verb":"watch","user":{"username":"system:node:cp-1"},"objectRef":{"resource":"secrets","namespace":"media","name":"s"},"responseStatus":{"code":403},"requestURI":"/x","stageTimestamp":"2026-01-01T00:00:00.000000Z"}'
+    no_outputs_from: [filter]
+  - name: drops dry run
+    inputs:
+      - insert_at: filter
+        type: log
+        log_fields:
+          message: '{"auditID":"id","stage":"ResponseComplete","verb":"patch","user":{"username":"admin"},"objectRef":{"resource":"clusterrolebindings","name":"b","apiGroup":"rbac.authorization.k8s.io"},"responseStatus":{"code":200},"requestURI":"/x?dryRun=All","stageTimestamp":"2026-01-01T00:00:00.000000Z"}'
+    no_outputs_from: [filter]
+  - name: drops lease update
+    inputs:
+      - insert_at: filter
+        type: log
+        log_fields:
+          message: '{"auditID":"id","stage":"ResponseComplete","verb":"update","user":{"username":"system:serviceaccount:kube-system:cilium"},"objectRef":{"resource":"leases","apiGroup":"coordination.k8s.io"},"responseStatus":{"code":200},"requestURI":"/x","stageTimestamp":"2026-01-01T00:00:00.000000Z"}'
+    no_outputs_from: [filter]
+  - name: drops ordinary read
+    inputs:
+      - insert_at: filter
+        type: log
+        log_fields:
+          message: '{"auditID":"id","stage":"ResponseComplete","verb":"get","user":{"username":"admin"},"objectRef":{"resource":"pods"},"responseStatus":{"code":200},"requestURI":"/x","stageTimestamp":"2026-01-01T00:00:00.000000Z"}'
+    no_outputs_from: [filter]
+  - name: drops anonymous health check
+    inputs:
+      - insert_at: filter
+        type: log
+        log_fields:
+          message: '{"auditID":"id","stage":"ResponseComplete","verb":"get","user":{"username":"system:anonymous"},"objectRef":{},"responseStatus":{"code":200},"requestURI":"/x","stageTimestamp":"2026-01-01T00:00:00.000000Z"}'
+    no_outputs_from: [filter]
+  - name: drops request received
+    inputs:
+      - insert_at: filter
+        type: log
+        log_fields:
+          message: '{"auditID":"id","stage":"RequestReceived","verb":"get","user":{"username":"admin"},"objectRef":{"resource":"pods","subresource":"exec","namespace":"media","name":"p"},"responseStatus":{"code":0},"requestURI":"/x","stageTimestamp":"2026-01-01T00:00:00.000000Z"}'
+    no_outputs_from: [filter]
+  - name: drops not JSON
+    inputs:
+      - insert_at: filter
+        type: log
+        log_fields:
+          message: 'garbage'
+    no_outputs_from: [filter]

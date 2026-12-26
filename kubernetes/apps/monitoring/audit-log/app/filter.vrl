@@ -1,0 +1,104 @@
+e = object(parse_json(string!(.message)) ?? {}) ?? {}
+if !is_string(e.auditID) || e.stage == "RequestReceived" { abort }
+
+known_secret_readers = [
+  "system:apiserver",
+  "system:kube-controller-manager",
+  "system:serviceaccount:cert-manager:cert-manager",
+  "system:serviceaccount:cert-manager:cert-manager-cainjector",
+  "system:serviceaccount:cert-manager:cert-manager-webhook",
+  "system:serviceaccount:cnpg-system:cnpg-cloudnative-pg",
+  "system:serviceaccount:democratic-csi:democratic-csi-nfs-controller-sa",
+  "system:serviceaccount:external-secrets:external-secrets",
+  "system:serviceaccount:external-secrets:external-secrets-cert-controller",
+  "system:serviceaccount:flux-system:flux-operator",
+  "system:serviceaccount:flux-system:flux-web",
+  "system:serviceaccount:flux-system:helm-controller",
+  "system:serviceaccount:flux-system:kustomize-controller",
+  "system:serviceaccount:flux-system:notification-controller",
+  "system:serviceaccount:flux-system:source-controller",
+  "system:serviceaccount:keycloak:keycloak-operator",
+  "system:serviceaccount:kube-system:bootstrap-signer",
+  "system:serviceaccount:kube-system:cilium",
+  "system:serviceaccount:kube-system:cilium-operator",
+  "system:serviceaccount:kube-system:generic-garbage-collector",
+  "system:serviceaccount:kube-system:namespace-controller",
+  "system:serviceaccount:kube-system:reflector",
+  "system:serviceaccount:kube-system:reloader-reloader",
+  "system:serviceaccount:kube-system:resourcequota-controller",
+  "system:serviceaccount:kube-system:sealed-secrets-controller",
+  "system:serviceaccount:kube-system:token-cleaner",
+  "system:serviceaccount:monitoring:gotify-bootstrap",
+  "system:serviceaccount:monitoring:vm-stack-grafana",
+  "system:serviceaccount:monitoring:vm-stack-victoria-metrics-operator",
+  "system:serviceaccount:monitoring:vmagent-vm-stack-victoria-metrics-k8s-stack",
+  "system:serviceaccount:monitoring:vmalertmanager-vm-stack-victoria-metrics-k8s-stack",
+  "system:serviceaccount:network:blocky-logs",
+  "system:serviceaccount:postgres:postgres",
+  "system:serviceaccount:security:trivy-operator",
+]
+nodes = ["system:node:cp-1", "system:node:cp-2", "system:node:cp-3", "system:node:llm-1"]
+
+user = string(e.user.username) ?? ""
+impersonated = string(e.impersonatedUser.username) ?? ""
+verb = string(e.verb) ?? ""
+resource = string(e.objectRef.resource) ?? ""
+subresource = string(e.objectRef.subresource) ?? ""
+group = string(e.objectRef.apiGroup) ?? ""
+namespace = string(e.objectRef.namespace) ?? ""
+name = string(e.objectRef.name) ?? ""
+code = to_int(e.responseStatus.code) ?? 0
+uri = split(string(e.requestURI) ?? "", "?", limit: 2)
+query = string(uri[1]) ?? ""
+
+account_type = if impersonated != "" {
+  "person"
+} else if user == "" || user == "system:anonymous" {
+  "anonymous"
+} else if starts_with(user, "system:serviceaccount:") {
+  "service account"
+} else if starts_with(user, "system:node:") {
+  "node"
+} else if starts_with(user, "system:") {
+  "system"
+} else {
+  "person"
+}
+
+is_write = includes(["create", "update", "patch", "delete", "deletecollection"], verb) && !contains(query, "dryRun=")
+
+keep = if account_type == "anonymous" {
+  code == 401 || code == 403
+} else if resource == "pods" && includes(["exec", "attach", "portforward"], subresource) {
+  true
+} else if resource == "secrets" && includes(["get", "list", "watch"], verb) {
+  impersonated != "" || (!includes(nodes, user) && (code == 403 || !includes(known_secret_readers, user)))
+} else if is_write && group == "rbac.authorization.k8s.io" {
+  true
+} else {
+  is_write && account_type == "person" && !includes(["authentication.k8s.io", "authorization.k8s.io"], group)
+}
+if !keep { abort }
+
+target = if subresource == "" { resource } else { resource + "/" + subresource }
+. = {
+  "_msg": join([verb, target, namespace + "/" + name, to_string(code)], " "),
+  "_time": e.stageTimestamp,
+  "log": "kube-audit",
+  "node": get_env_var("NODE_NAME") ?? "",
+  "audit_id": e.auditID,
+  "stage": e.stage,
+  "verb": verb,
+  "user": user,
+  "impersonated_user": impersonated,
+  "account_type": account_type,
+  "source_ip": e.sourceIPs[0],
+  "user_agent": e.userAgent,
+  "api_group": group,
+  "resource": resource,
+  "subresource": subresource,
+  "namespace": namespace,
+  "name": name,
+  "code": code,
+  "path": uri[0]
+}
