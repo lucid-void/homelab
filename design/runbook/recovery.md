@@ -256,8 +256,8 @@ restic restore <snapshot-id> --target /tmp/r     # whole snapshot
 restic restore <snapshot-id> --target /tmp/r --include /db/paperless.pgdump  # just the DB
 ```
 
-`restic restore latest --time "2026-07-15 04:00:00"` picks the newest snapshot at or
-before a timestamp, which is easier than copying an ID. `restic dump <id> <path>` streams
+To go back to a moment, take the ID of the newest snapshot in the list from before it:
+`restic restore` cannot select by time. `restic dump <id> <path>` streams
 a single file to stdout — handy for piping a `.pgdump` straight into `pg_restore`.
 
 > **`HOME=/tmp` is required.** The image runs as uid 65534 with a non-writable `/`, and
@@ -376,13 +376,14 @@ from GitHub.
 2. **Stop the backups before they back up empty volumes.** Every app comes up on a new,
    empty PVC and every database starts empty. A nightly job would push empty snapshots
    into the repos you are about to restore from, and its `forget --prune` keeps counting
-   days. Suspend them all until step 6:
+   days. Suspend them all until step 6, the owning Flux Kustomization first: Flux reverts
+   every `kubectl` edit of an object it manages, also of a field that Git doesn't set.
    ```bash
-   kubectl get cronjob -A | grep -E 'backup|etcd-snapshot|drill'
+   # the last column is the owning Kustomization
+   kubectl get cronjob -A -L kustomize.toolkit.fluxcd.io/name | grep -E 'backup|etcd-snapshot|drill'
+   flux suspend kustomization <owner>
    kubectl patch cronjob <name> -n <ns> --type merge -p '{"spec":{"suspend":true}}'
    ```
-   Git doesn't set `suspend`, so Flux should leave it alone. Check again after the next
-   reconcile.
 3. **Gitea first**, so Flux can move off GitHub. Restore `gitea-backup` (`/db/gitea.pgdump`
    plus `/data`; steps 4 and 5 below show how), then follow "Gitea restored from backup"
    and switch Flux back.
@@ -427,7 +428,8 @@ from GitHub.
      so app SSO links stay valid. The re-linking in `design/decisions/keycloak.md`
      ("Account re-linking") is needed only if the realm came from the import instead.
    - Gatus all green; `coverage-audit` reports nothing new.
-   - Un-suspend every CronJob from step 2, run one backup by hand and read its log.
+   - Un-suspend every CronJob from step 2 (the same patch with `false`), then
+     `flux resume kustomization <owner>`. Run one backup by hand and read its log.
    - Run the restore drill ("The restore drill failed" has the manual commands).
 
 Not covered: the Plex config, Gotify, Gatus, Grafana and Degoog are deliberately not
