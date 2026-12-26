@@ -146,7 +146,7 @@ Linuxserver images with `PUID=2202` / `PGID=2200`. Shared `media-nfs` RWX PVC mo
 | CrossWatch | `crosswatch.<domain>` | `ghcr.io/cenodude/crosswatch` | `crosswatch-config` PVC (`nfs-client`) — Plex↔Jellyfin watch-history sync; see `design/decisions/watch-sync.md` |
 | matcha (Minecraft) | `matcha.<domain>` (TCP 25565 via Velocity) · `matcha-map.<domain>` | `itzg/minecraft-server` (Paper) | `matcha-data` PVC (`openebs-hostpath`) + `mc-backups` (`nfs-client`, RWX) |
 | vanilla (Minecraft) | `vanilla.<domain>` (TCP 25565 via Velocity) · `vanilla-map.<domain>` | `itzg/minecraft-server` (Paper) | `vanilla-data` PVC (`openebs-hostpath`) + `mc-backups` (`nfs-client`, RWX) |
-| minecraft-proxy | — (LoadBalancer `172.16.20.52:25565`) | `itzg/mc-proxy:java25` (Velocity) | none |
+| minecraft-proxy | — (LoadBalancer `172.16.20.52:25565`) | `itzg/mc-proxy` (Velocity) | none |
 | minecraft-valkey | — (ClusterIP `:6379`) | `valkey/valkey` | none |
 | minecraft-events | — (no Service) | `ghcr.io/lucid-void/backup-tools` | none |
 | media-config-backup | — (daily CronJob 04:30, no Service) | `ghcr.io/lucid-void/backup-tools` | The twelve `*-config` PVCs of bazarr, crosswatch, kavita, prowlarr, radarr, romm, sabnzbd, seerr, sonarr, suwayomi, tautulli and tdarr, read-only; restic → rclone-filen |

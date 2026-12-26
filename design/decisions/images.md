@@ -37,6 +37,10 @@ arrives as a single update. Four regexes because the tag shapes differ — table
 - **Re-validate the `linuxserver` Renovate regex rules whenever an lscr image changes
   its tag shape** — a regex that fails to parse a tag silently returns to "no update
   available", the same failure as running a short tag.
+- **Pin `itzg/mc-proxy` as `<release>-javaNN`, never `javaNN-<release>`** — both names
+  point at the same image, but Renovate's docker versioning cannot parse the second and
+  skips it (`invalid-value`). With the first it offers newer releases of the same Java
+  variant only, so no `packageRules` entry is needed. Plain `javaNN` is rolling.
 
 ## Verify
 

@@ -35,7 +35,7 @@ spec:
           app:
             image:
               repository: itzg/mc-proxy
-              tag: java25
+              tag: 2026.12.1-java25
             env:
               TYPE: VELOCITY
               TZ: Europe/Brussels
