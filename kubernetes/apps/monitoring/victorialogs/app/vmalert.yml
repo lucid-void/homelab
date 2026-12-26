@@ -1,0 +1,27 @@
+---
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMAlert
+metadata:
+  name: victorialogs
+  namespace: monitoring
+spec:
+  datasource:
+    url: http://vlsingle-victorialogs.monitoring.svc.cluster.local:9428
+  notifiers:
+    - url: http://vmalertmanager-vm-stack-victoria-metrics-k8s-stack-0.vmalertmanager-vm-stack-victoria-metrics-k8s-stack.monitoring.svc.cluster.local:9093
+  remoteWrite:
+    url: http://vmsingle-vm-stack-victoria-metrics-k8s-stack.monitoring.svc.cluster.local:8428
+  remoteRead:
+    url: http://vmsingle-vm-stack-victoria-metrics-k8s-stack.monitoring.svc.cluster.local:8428
+  evaluationInterval: 1m
+  ruleNamespaceSelector: {}
+  ruleSelector:
+    matchLabels:
+      monitoring/datasource: victorialogs
+  useStrictSecurity: true
+  resources:
+    requests:
+      memory: 32Mi
+      cpu: 10m
+    limits:
+      memory: 128Mi

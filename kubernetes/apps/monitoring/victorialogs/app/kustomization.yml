@@ -5,3 +5,5 @@ resources:
   - ./vlsingle.yml
   - ./vlagent.yml
   - ./vmrules.yml
+  - ./vmalert.yml
+  - ./log-vmrules.yml

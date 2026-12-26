@@ -1,0 +1,64 @@
+---
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMRule
+metadata:
+  name: suspicious-sessions
+  namespace: monitoring
+  labels:
+    monitoring/datasource: victorialogs
+spec:
+  groups:
+    - name: suspicious-sessions
+      type: vlogs
+      interval: 1m
+      rules:
+        - alert: KeycloakLoginFailures
+          expr: |
+            _time:10m {kubernetes.pod_namespace="keycloak"} kubernetes.container_name:=keycloak "org.keycloak.events"
+              ~`type="LOGIN_ERROR"` ~`error="(invalid_user_credentials|user_not_found|user_disabled|user_temporarily_disabled)"`
+              | stats by (kubernetes.pod_namespace, kubernetes.pod_name) count() failures
+              | filter failures:>=5
+              | rename kubernetes.pod_namespace as namespace, kubernetes.pod_name as pod
+          keep_firing_for: 1h
+          labels:
+            severity: warning
+          annotations:
+            summary: "{{ $value }} failed Keycloak logins in 10 minutes"
+            description: "Namespace {{ $labels.namespace }}, pod {{ $labels.pod }}. The accounts and client addresses are in the LOGIN_ERROR lines of that pod in VictoriaLogs."
+        - alert: ShellInContainer
+          expr: |
+            _time:5m {kubernetes.pod_namespace="security"} kubernetes.container_name:=falco
+              rule:in("Terminal shell in container", "Run shell untrusted", "Redirect STDOUT/STDIN to Network Connection in Container")
+              | stats by (rule, output_fields.k8s.ns.name, output_fields.k8s.pod.name) count() events
+              | rename output_fields.k8s.ns.name as namespace, output_fields.k8s.pod.name as pod
+          keep_firing_for: 1h
+          labels:
+            severity: warning
+          annotations:
+            summary: "Unexpected shell in {{ $labels.namespace }}/{{ $labels.pod }}"
+            description: "Falco rule \"{{ $labels.rule }}\", {{ $value }} events in 5 minutes. A kubectl exec -it of your own also triggers this. Details are in the falco logs in VictoriaLogs."
+        - alert: UnexpectedKubernetesAPIClient
+          expr: |
+            _time:5m {kubernetes.pod_namespace="security"} kubernetes.container_name:=falco
+              rule:="Contact K8S API Server From Container"
+              | stats by (rule, output_fields.k8s.ns.name, output_fields.k8s.pod.name) count() events
+              | rename output_fields.k8s.ns.name as namespace, output_fields.k8s.pod.name as pod
+          keep_firing_for: 1h
+          labels:
+            severity: warning
+          annotations:
+            summary: "Unknown Kubernetes API client in {{ $labels.namespace }}/{{ $labels.pod }}"
+            description: "Falco rule \"{{ $labels.rule }}\", {{ $value }} events in 5 minutes. If the pod is meant to call the API, add it to known_api_clients in the falco HelmRelease. See design/decisions/security-tooling.md."
+        - alert: LiteLLMAuthFailures
+          expr: |
+            _time:10m {kubernetes.pod_namespace="ai"} kubernetes.container_name:=app kubernetes.pod_name:~"^litellm-"
+              ~`"[A-Z]+ [^ ]+ HTTP/[0-9.]+" 401 |"[A-Z]+ /mcp[^ ]* HTTP/[0-9.]+" (403|500) `
+              | stats by (kubernetes.pod_namespace, kubernetes.pod_name) count() failures
+              | filter failures:>=20
+              | rename kubernetes.pod_namespace as namespace, kubernetes.pod_name as pod
+          keep_firing_for: 1h
+          labels:
+            severity: warning
+          annotations:
+            summary: "{{ $value }} rejected LiteLLM requests in 10 minutes"
+            description: "Namespace {{ $labels.namespace }}, pod {{ $labels.pod }}. Counts requests without a valid key, /mcp included. A broken MCP endpoint looks the same, because LiteLLM answers 500 there for a missing key."

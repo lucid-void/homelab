@@ -77,6 +77,73 @@ spec:
                 - [kube-system, ghcr.io/lucid-void/backup-tools, backup, /tmp/talosctl, /tmp/talosctl]
           override:
             exceptions: append
+      notice-exceptions.yaml: |-
+        - rule: Contact K8S API Server From Container
+          exceptions:
+            - name: known_api_clients
+              fields: [k8s.ns.name, container.image.repository, container.name, proc.exepath]
+              values:
+                - [keycloak, quay.io/keycloak/keycloak-operator, keycloak-operator, /usr/lib/jvm/java-25-openjdk/bin/java]
+                - [openbao, docker.io/openbao/openbao-distroless, openbao, /usr/bin/bao]
+                - [monitoring, docker.io/victoriametrics/vlagent, vlagent, /vlagent-prod]
+                - [monitoring, docker.io/victoriametrics/vmagent, vmagent, /vmagent-prod]
+                - [monitoring, docker.io/victoriametrics/operator, operator, /app]
+                - [monitoring, docker.io/victoriametrics/operator, config-init, /app]
+                - [monitoring, docker.io/victoriametrics/operator, config-reloader, /app]
+                - [monitoring, ghcr.io/victoriametrics/sync-job, sync-job, /sync-job]
+                - [monitoring, registry.k8s.io/kube-state-metrics/kube-state-metrics, kube-state-metrics, /kube-state-metrics]
+                - [monitoring, docker.io/library/python, audit, /usr/local/bin/python3.15]
+                - [monitoring, ghcr.io/lucid-void/backup-tools, bootstrap, /usr/local/bin/kubectl]
+                - [media, ghcr.io/lucid-void/backup-tools, events, /usr/local/bin/kubectl]
+                - [media, ghcr.io/lucid-void/backup-tools, backup, /usr/local/bin/kubectl]
+                - [immich, ghcr.io/lucid-void/backup-tools, backup, /usr/local/bin/kubectl]
+                - [gitea, ghcr.io/lucid-void/backup-tools, backup, /usr/local/bin/kubectl]
+                - [gitea, ghcr.io/lucid-void/backup-tools, bootstrap, /usr/local/bin/kubectl]
+                - [obsidian, ghcr.io/lucid-void/backup-tools, backup, /usr/local/bin/kubectl]
+                - [paperless, ghcr.io/lucid-void/backup-tools, backup, /usr/local/bin/kubectl]
+                - [homebox, ghcr.io/lucid-void/backup-tools, backup, /usr/local/bin/kubectl]
+                - [changedetection, ghcr.io/lucid-void/backup-tools, backup, /usr/local/bin/kubectl]
+                - [security, ghcr.io/lucid-void/backup-tools, reporter, /usr/local/bin/kubectl]
+                - [restore-drill, ghcr.io/lucid-void/backup-tools, driver, /usr/bin/curl]
+                - [security, mirror.gcr.io/aquasec/trivy-operator, trivy-operator, /usr/local/bin/trivy-operator]
+                - [openebs, docker.io/openebs/provisioner-localpv, openebs-localpv-provisioner, /usr/local/bin/provisioner-localpv]
+                - [network, ghcr.io/lucid-void/postgres-cnpg-immich, postgres, /controller/manager]
+                - [postgres, ghcr.io/lucid-void/postgres-cnpg-immich, postgres, /controller/manager]
+                - [cnpg-system, ghcr.io/cloudnative-pg/cloudnative-pg, manager, /operator/manager_amd64]
+                - [cert-manager, quay.io/jetstack/cert-manager-controller, cert-manager-controller, /app/cmd/controller/controller]
+                - [cert-manager, quay.io/jetstack/cert-manager-webhook, cert-manager-webhook, /app/cmd/webhook/webhook]
+                - [external-secrets, ghcr.io/external-secrets/external-secrets, external-secrets, /usr/bin/external-secrets]
+                - [external-secrets, ghcr.io/external-secrets/external-secrets, cert-controller, /usr/bin/external-secrets]
+                - [external-secrets, ghcr.io/external-secrets/external-secrets, webhook, /usr/bin/external-secrets]
+                - [flux-system, ghcr.io/controlplaneio-fluxcd/flux-operator, manager, /flux-operator]
+                - [flux-system, ghcr.io/fluxcd/source-controller, manager, /usr/local/bin/source-controller]
+                - [flux-system, ghcr.io/fluxcd/kustomize-controller, manager, /usr/local/bin/kustomize-controller]
+                - [flux-system, ghcr.io/fluxcd/helm-controller, manager, /usr/local/bin/helm-controller]
+                - [flux-system, ghcr.io/fluxcd/notification-controller, manager, /usr/local/bin/notification-controller]
+                - [network, registry.k8s.io/external-dns/external-dns, external-dns, /ko-app/external-dns]
+          override:
+            exceptions: append
+        - rule: Run shell untrusted
+          exceptions:
+            - name: freshrss_cron
+              fields: [k8s.ns.name, container.image.repository, container.name, proc.exepath, proc.pexepath, "proc.aname[3]"]
+              values:
+                - [freshrss, docker.io/freshrss/freshrss, app, /usr/bin/dash, /usr/bin/su, cron]
+          override:
+            exceptions: append
+        - rule: Redirect STDOUT/STDIN to Network Connection in Container
+          exceptions:
+            - name: romm_startup_port_checks
+              fields: [k8s.ns.name, container.image.repository, container.name, proc.exepath, "proc.aname[2]", fd.rport]
+              values:
+                - [media, docker.io/rommapp/romm, app, /bin/bash, s6-sudod, 5000]
+                - [media, docker.io/rommapp/romm, app, /bin/bash, s6-sudod, 6379]
+            - name: talos_kubelet
+              fields: [proc.name, proc.pname, proc.exepath]
+              values:
+                - [kubelet, kubelet, /usr/local/bin/kubelet]
+          override:
+            exceptions: append
 
     falcosidekick:
       enabled: true

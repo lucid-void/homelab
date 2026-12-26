@@ -36,6 +36,9 @@ Falcosidekick routes Warning-and-above to Gotify via `GOTIFY_TOKEN` from
 `security/falco-gotify-secret` (provisioned by `gotify-bootstrap`). The env entry must sit
 under `falcosidekick.config.extraEnv`: the subchart ignores a top-level
 `falcosidekick.extraEnv`, and its own Secret then supplies an empty token (Gotify 401).
+Notice events of the shell and Kubernetes API rules go to Gotify another way, as counts from
+VictoriaLogs (`monitoring.md`, "Alerts on log lines"), because Falcosidekick's message
+includes the command line.
 Rule noise is cut with `customRules` (mounted at `/etc/falco/rules.d`) appending
 `exceptions` to the upstream rule with `override: exceptions: append`, each one matching
 a single source on every field Falco reports for it. Never disable a rule or raise
@@ -53,6 +56,14 @@ matches `/tmp/talosctl` in container `backup` of `kube-system` only. Falco repor
 normalized repository (`docker.io/library/alpine` for `image: alpine`). Validate a rules
 change with the matching image:
 `docker run --rm -v <dir>:/rules:ro falcosecurity/falco:<tag> falco -V /rules/falco_rules.yaml -V /rules/<custom>.yaml`.
+
+Every pod that is meant to call the Kubernetes API has a row in `known_api_clients`
+(`notice-exceptions.yaml`): namespace, image, container and binary. Add one with each new
+controller or `kubectl` job, or it alerts when it first connects. `proc.exepath` is the
+resolved path, not the image's entrypoint: `/bin/external-secrets` is
+`/usr/bin/external-secrets`, and CNPG's `/manager` is `/operator/manager_amd64`. The Keycloak
+operator and `coverage-audit` rows hold a Java and a Python version, so update them with
+those images. `kube-system` needs no rows, the upstream rule skips it.
 
 **K8s-Cleaner** — OCI chart `oci://ghcr.io/gianlucam76/charts` (chart `k8s-cleaner`) in
 `kube-system`. Cleaner CRs (cluster-scoped, `apps.projectsveltos.io/v1alpha1`) live in

@@ -1,6 +1,6 @@
 # Monitoring
 
-**Contents:** Current state · VictoriaLogs · Rules · Verify
+**Contents:** Current state · VictoriaLogs · Alerts on log lines · Rules · Verify
 
 **Read before editing:** `kubernetes/apps/monitoring/`, any `VMRule` or `VMServiceScrape`
 
@@ -124,6 +124,53 @@ whichever is reached first; the cap drops whole days, oldest first. Data is on a
   grafana.com onto Grafana's PVC once per version: later restarts work offline, but a new
   version or an empty PVC needs internet or Grafana does not start. Renovate does not
   track the pin.
+
+## Alerts on log lines
+
+A second `VMAlert`, `victorialogs`, evaluates LogsQL rules against VictoriaLogs and sends to
+the same Alertmanager, so its alerts reach Gotify like any other. It exists because one
+vmalert has one datasource. Its alert state goes to VMSingle, next to the metric alerts.
+
+To add a log alert, write a `VMRule` with the label `monitoring/datasource: victorialogs` and
+`type: vlogs` on the group. The `vm-stack` vmalert skips that label and this one selects it.
+Without the label the rule goes to the metrics vmalert, which cannot run it.
+`AlertingRulesError` covers both.
+
+`suspicious-sessions` (`victorialogs/app/log-vmrules.yml`) holds four alerts:
+
+| Alert | Fires on | Source |
+|---|---|---|
+| `KeycloakLoginFailures` | 5 wrong-credential logins in 10m, all realms | `LOGIN_ERROR` events, only the errors a wrong user or password gives |
+| `ShellInContainer` | any event | the three Falco shell rules, after the exceptions in `security-tooling.md` |
+| `UnexpectedKubernetesAPIClient` | any event | Falco `Contact K8S API Server From Container`, same exceptions |
+| `LiteLLMAuthFailures` | 20 rejected requests in 10m | access log lines with 401, or 403/500 on `/mcp` |
+
+- **LiteLLM answers 500, not 401, on `/mcp` when the key is missing or wrong**, so a broken MCP
+  endpoint fires the same alert. A 403 elsewhere is a valid key asking for an admin route and
+  is not counted.
+- **Never put a log field that can hold a user name, client address, command line or token in
+  a label or annotation** — group by namespace, pod and rule only, and let the reader open
+  VictoriaLogs. Alert text leaves the cluster through Telegram.
+- **Put the count's `filter` after `stats`, and keep `keep_firing_for`** — the window is
+  short, so without it a slow repeat resolves and sends again each time.
+- vmalert evaluates 30s behind real time, so a test event takes up to two minutes to arrive.
+
+Test-fire, one at a time (replace `<domain>` and `<tag>`):
+
+```bash
+# KeycloakLoginFailures: sign in 5 times at https://sso.<domain>/realms/homelab/account
+# with a user name that does not exist, so no real account is locked
+
+# ShellInContainer
+kubectl -n homepage exec -it deploy/homepage -- sh -c exit
+
+# UnexpectedKubernetesAPIClient
+kubectl run falco-test --rm -i --restart=Never --image=curlimages/curl:<tag> \
+  --command -- curl -sk -o /dev/null https://kubernetes.default.svc.cluster.local/version
+
+# LiteLLMAuthFailures
+for i in $(seq 20); do curl -s -o /dev/null https://llm.<domain>/mcp/; done
+```
 
 ## Rules
 
@@ -279,8 +326,8 @@ kubectl get vmservicescrape -A
 
 promtool check rules kubernetes/apps/monitoring/vm-stack/app/vmrules.yml
 
-# VictoriaLogs: both operational, and a collector on every node
-kubectl -n monitoring get vlsingle,vlagent,ds,pvc
+# VictoriaLogs: all operational, and a collector on every node
+kubectl -n monitoring get vlsingle,vlagent,vmalert,ds,pvc
 
 # coverage-audit: unit tests, then a manual run of the CronJob
 python3 -m unittest discover -s kubernetes/apps/monitoring/coverage-audit/tests

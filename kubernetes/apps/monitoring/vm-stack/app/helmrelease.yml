@@ -61,6 +61,12 @@ spec:
     vmalert:
       enabled: true
       spec:
+        ruleNamespaceSelector: {}
+        ruleSelector:
+          matchExpressions:
+            - key: monitoring/datasource
+              operator: NotIn
+              values: [victorialogs]
         resources:
           requests:
             memory: 64Mi
