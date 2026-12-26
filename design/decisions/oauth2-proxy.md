@@ -46,7 +46,6 @@ Keycloak login, so these paths go straight to the app. Each one is a `--skip-aut
 | Prowlarr | `/api/v1/…` | API clients, and `indexer/<id>/newznab` and `/download` in it |
 | Prowlarr | `GET /<id>/api`, `GET /<id>/download` | an outside app that uses Prowlarr as its indexer |
 | changedetection | `/api/v1/` + `watch…`, `tag…`, `tags`, `search`, `import`, `systeminfo`, `changes`, `notifications…` | API clients, the browser extension |
-| changedetection | `GET /rss`, `/rss/watch/<uuid>`, `/rss/tag/<uuid>` | feed readers |
 
 **Suwayomi has no open path**: it checks no key anywhere, so OPDS readers and phone apps
 cannot connect.
@@ -57,8 +56,8 @@ nothing else. `External` only opens routes marked with the `UI` policy: `/initia
 and the static files. **So the API key is the only lock on these paths, from anywhere that
 reaches the Gateway.** A leaked key works until it is rotated.
 
-changedetection answers `403` without its key (`x-api-key`) or feed token (`?token=`). Its
-resources are listed one by one, because each carries its own check and one does not:
+changedetection answers `403` without its key (`x-api-key`). Its API resources
+are listed one by one, because each carries its own check and one does not:
 `/api/v1/full-spec` answers anyone. A new upstream API path is thus closed until it is added.
 
 Behind the login on purpose:
@@ -69,8 +68,10 @@ Behind the login on purpose:
 - `/signalr/…` — it checks a key, but only the web UI is known to use it.
 - `/ping` — no key check, and Gatus asks the app directly.
 - `/api` without a version, and any other spelling (`/API/…`) — no known client needs them.
-- changedetection's `/api/v1/full-spec` and `/rss/` (a redirect) — no key check. `/mcp/v1` —
-  switched off in this deployment.
+- changedetection's feeds, `/rss…` — nobody reads them. They check a token (`?token=`), so they
+  can be opened again (`design/decisions/changedetection.md`, Rules).
+- changedetection's `/api/v1/full-spec` — no key check. `/mcp/v1` — switched off in this
+  deployment.
 
 ## Why this shape
 

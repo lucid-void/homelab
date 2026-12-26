@@ -246,15 +246,6 @@ data:
         conditions:
           - "[STATUS] == 403"
 
-      - name: Changedetection feeds
-        group: apps
-        url: https://changedetection.${CLUSTER_DOMAIN}/rss
-        interval: 1m
-        client:
-          ignore-redirect: true
-        conditions:
-          - "[STATUS] == 403"
-
       - name: Changedetection app
         group: apps
         url: http://changedetection.changedetection.svc.cluster.local:5000

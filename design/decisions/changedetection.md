@@ -1,6 +1,6 @@
 # Changedetection.io
 
-**Contents:** Current state · Rules · Rotate the API key and the feed token · Verify
+**Contents:** Current state · Rules · Verify
 
 **Read before editing:** `kubernetes/apps/changedetection/`, `kubernetes/apps/monitoring/gotify-bootstrap/app/bootstrap.sh`
 
@@ -33,15 +33,15 @@ notifications to private addresses, Gotify included; watch fetches stay blocked)
 `MAX_CONCURRENT_CHROME_PROCESSES`.
 
 Login is Keycloak, through the oauth2-proxy `changedetection-proxy`; the app's own password
-stays unset, or there would be a second prompt. The API and the feeds skip that login and
-need the app's API key or feed token. `networkpolicy.yml` admits only the proxy, Gatus and
+stays unset, or there would be a second prompt. The API skips that login and needs the app's
+API key; the feeds (`/rss…`) do not skip it. `networkpolicy.yml` admits only the proxy, Gatus and
 the kubelet (`design/decisions/oauth2-proxy.md`).
 
 Backups are the `changedetection-backup` CronJob at 01:30 — scale to 0, restic to
 `rclone:filen:backups/restic/changedetection`, scale back up via an `EXIT` trap. Its
 Gotify token comes from `changedetection/gotify-secret`, provisioned by the
 `changedetection-backup` entry in `gotify-bootstrap`. Gatus expects
-`302` at the public `/settings`, `403` on the API and feeds without a key, and
+`302` at the public `/settings`, `403` on the API without a key, and
 `[STATUS] < 400` in-cluster; Homepage has a tile under Apps.
 
 ## Rules
@@ -89,9 +89,13 @@ Gotify token comes from `changedetection/gotify-secret`, provisioned by the
 - **Keep `BASE_URL` pointing at the public hostname** — it prefixes links inside
   notification bodies, so without it alerts arrive with unclickable relative paths.
 - **An in-cluster client needs its own line in `networkpolicy.yml`** — without one its
-  connection times out. Through the public hostname only the API and the feeds work.
-- **The feed token has no reset button** — the UI only regenerates the API key. The app makes
-  a new token at start when none is stored, so remove it and restart (below).
+  connection times out. Through the public hostname only the API works.
+- **Replace the feed token before opening the feeds to feed readers** — it is the only lock on
+  them then, and it has no reset button (the UI regenerates only the API key). The app makes
+  a new token at start when none is stored. Remove `rss_access_token` from
+  `/datastore/changedetection.json` only while the app is stopped: every save by the running
+  app writes its whole settings, old token included. Then add
+  `--skip-auth-route=GET=^/rss(/(watch|tag)/[0-9a-fA-F-]{36})?$` to `changedetection-proxy`.
 - **The backup scales the Deployment to 0 first** — not for SQLite reasons, but because the
   datastore is a multi-file set (a JSON index plus per-watch brotli snapshots and
   screenshots) and restic walking a live tree can capture the index and the files it
@@ -115,28 +119,6 @@ Gotify token comes from `changedetection/gotify-secret`, provisioned by the
   rule otherwise forbids. Re-derive with a 30d p90 and pin `metrics_path="/metrics/cadvisor"`
   in the selector, because the kubelet exports `container_*` from two endpoints and an
   unpinned query doubles every series.
-
-## Rotate the API key and the feed token
-
-API key: *Settings → API → Regenerate API key*. Feed token: this removes it and stops the
-app, the kubelet restarts the container and the app stores a new one. Prints nothing.
-
-```bash
-kubectl exec -i -n changedetection deploy/changedetection -c app -- python3 - <<'EOF'
-import json, os, signal
-p = "/datastore/changedetection.json"
-d = json.load(open(p))
-d["settings"]["application"].pop("rss_access_token", None)
-with open(p + ".new", "w") as f:
-    json.dump(d, f, indent=2)
-os.chmod(p + ".new", 0o600)
-os.replace(p + ".new", p)
-os.kill(1, signal.SIGTERM)
-EOF
-```
-
-The old feed URL must then answer `403`. If it still answers `200`, a save by the running app
-won the race: run it again. Every feed URL carries the token, so copy the new ones from the UI.
 
 ## Verify
 

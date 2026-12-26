@@ -48,7 +48,6 @@ spec:
               - --skip-auth-route=^/api/v1/(tags|search|import|systeminfo|changes|notifications(/(queue|failed))?)$
               - --skip-auth-route=^/api/v1/tag(/[0-9a-fA-F-]{36})?$
               - --skip-auth-route=^/api/v1/watch(/[0-9a-fA-F-]{36}(/favicon|/history(/[A-Za-z0-9_-]+)?|/difference/[A-Za-z0-9_-]+/[A-Za-z0-9_-]+)?)?$
-              - --skip-auth-route=GET=^/rss(/(watch|tag)/[0-9a-fA-F-]{36})?$
             env:
               OAUTH2_PROXY_CLIENT_SECRET:
                 valueFrom:
