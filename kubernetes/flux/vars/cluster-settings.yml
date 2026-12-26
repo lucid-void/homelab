@@ -4,5 +4,7 @@ kind: ConfigMap
 metadata:
   name: cluster-settings
   namespace: flux-system
+  labels:
+    reconcile.fluxcd.io/watch: Enabled
 data:
   CLUSTER_NAME: "homelab-k8s"

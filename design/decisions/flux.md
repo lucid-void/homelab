@@ -13,10 +13,9 @@
 ## Current state
 
 FluxCD reconciles everything under `kubernetes/apps/`. Every `Kustomization` object
-lives in `flux-system`. Only some set `wait: true` — 49 of the 118 `Kustomization`
-objects, mostly operators and infrastructure; most app Kustomizations do not, and none
-sets `healthChecks`. `external-secrets-store` and `homebox-secrets` add
-`healthCheckExprs`. Re-count with:
+lives in `flux-system`. Only some set `wait: true`, mostly operators and
+infrastructure; most app Kustomizations do not, and none sets `healthChecks`.
+`external-secrets-store` and `homebox-secrets` add `healthCheckExprs`. Count them with:
 
 ```bash
 kubectl get kustomizations -A -o json | jq '[.items[] | select(.spec.wait == true)] | length'
@@ -203,6 +202,13 @@ forwarded to Telegram).
   generator produces new **names**, so there is nothing for it to see
   (`--reload-on-create` is off on this install). `force: true` is needed anyway for
   edits to `job.yml` itself.
+- **Label a ConfigMap or Secret with a fixed name that `substituteFrom` or `valuesFrom`
+  reads with `reconcile.fluxcd.io/watch: Enabled`** — without it a changed value waits for
+  the next `interval`. In a SealedSecret the label goes in `spec.template.metadata`. A
+  `configMapGenerator` ConfigMap does not need it: its name changes with its content.
+  The label does nothing for a Reflector mirror such as `flux-system/flux-client-secret`:
+  Reflector does not copy labels, so after rotating that secret run
+  `flux reconcile helmrelease flux-web -n flux-system`.
 - **After adding a new app token to `gotify-bootstrap`, add its Secret to
   `gotify-bootstrap/app/rbac.yml` and update the echo log at the end of the job
   script** — otherwise the Job fails, or under-reports what it provisioned.

@@ -11,6 +11,8 @@ spec:
     metadata:
       name: gitea-oidc-secret
       namespace: gitea
+      labels:
+        reconcile.fluxcd.io/watch: Enabled
       annotations:
         # The Secret this replaces was created by the Zitadel bootstrap Terraform
         # as a plain Secret, and `removed { destroy = false }` leaves it in place.
