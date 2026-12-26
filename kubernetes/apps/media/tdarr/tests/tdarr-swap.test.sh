@@ -158,6 +158,51 @@ mksrc "$T/t.mkv"; mkout "$T/t.mkv" "$T/t.out.mkv"
 exit_is "log: success exits 0" 0 sh "$SWAP" "$T/t.mkv" "$T/t.out.mkv"
 check "log: success writes nothing" test ! -s "$SWAP_LOG"
 
+damage() {
+  "$FFMPEG" -v error -y -i "$1" -map 0 -c copy "-bsf:$2" "noise=amount='if($3,${5:-20},0)'" "$4"
+}
+mkaudio2() {
+  "$FFMPEG" -v error -y -i "$1" -f lavfi -i sine=f=900:d=6 -map 0 -map 1 -c copy -c:a:1 ac3 "$2"
+}
+mksrc "$T/x0.mkv"
+for w in "eq(n,100)" "lt(n,30)" "gte(n,0)"; do
+  damage "$T/x0.mkv" a "$w" "$T/x.mkv"; mkout "$T/x.mkv" "$T/x.out.mkv"
+  : > "$SWAP_LOG"
+  exit_is "inherited audio damage $w exits 0" 0 sh "$SWAP" "$T/x.mkv" "$T/x.out.mkv"
+  check "inherited $w: swapped" is_hevc "$T/x.mkv"
+  check "inherited $w: one log line" logged "SWAPPED WITH INHERITED AUDIO DAMAGE" "$T/x.mkv"
+done
+damage "$T/x0.mkv" a "lt(n,30)" "$T/x.mp4"; mkout "$T/x.mp4" "$T/x.out.mp4" -tag:v hvc1
+exit_is "inherited audio damage in mp4 exits 0" 0 sh "$SWAP" "$T/x.mp4" "$T/x.out.mp4"
+mkaudio2 "$T/x0.mkv" "$T/x2.mkv"; damage "$T/x2.mkv" a:1 "gte(n,20)" "$T/x.mkv"
+mkout "$T/x.mkv" "$T/x.out.mkv" -map 0
+exit_is "inherited damage in second audio track exits 0" 0 sh "$SWAP" "$T/x.mkv" "$T/x.out.mkv"
+mkout "$T/x2.mkv" "$T/x3.mkv" -map 0; damage "$T/x3.mkv" a:1 "gte(n,20)" "$T/x.out.mkv"
+says "damage only in output's second audio track rejected" "audio differs" sh "$SWAP" "$T/x2.mkv" "$T/x.out.mkv"
+
+mkout "$T/x0.mkv" "$T/y0.mkv"
+damage "$T/y0.mkv" v "gte(n,120)" "$T/y.out.mkv" 2
+says "damaged video rejected" "video decode errors" sh "$SWAP" "$T/x0.mkv" "$T/y.out.mkv"
+check "damaged video: original untouched" test -f "$T/x0.mkv"
+damage "$T/y0.mkv" a "eq(n,100)" "$T/y.out.mkv"
+says "audio damaged only in output rejected" "audio differs" sh "$SWAP" "$T/x0.mkv" "$T/y.out.mkv"
+check "output-only audio damage: original untouched" test -f "$T/x0.mkv"
+for w in "eq(n,20)" "lt(n,30)"; do
+  damage "$T/x0.mkv" a "$w" "$T/y.mkv"; mkout "$T/y.mkv" "$T/y1.mkv"
+  damage "$T/y1.mkv" v "gte(n,120)" "$T/y.out.mkv" 2
+  : > "$SWAP_LOG"
+  says "inherited audio $w plus later damaged video rejected" "video decode errors" sh "$SWAP" "$T/y.mkv" "$T/y.out.mkv"
+  check "audio $w plus video: original untouched" test -f "$T/y.mkv"
+  check "audio $w plus video: logged as a failure" logged "VERIFY FAILED: video decode errors" "$T/y.mkv"
+done
+damage "$T/x0.mkv" a "eq(n,20)" "$T/y.mkv"; mkout "$T/y.mkv" "$T/y1.mkv"
+damage "$T/y1.mkv" a "eq(n,200)" "$T/y.out.mkv"
+says "extra audio damage on top of inherited rejected" "audio differs" sh "$SWAP" "$T/y.mkv" "$T/y.out.mkv"
+printf '#!/bin/sh\ncase "$*" in *streamhash*) exit 1 ;; esac\nexec "%s" "$@"\n' "$FFMPEG" > "$T/nohash.sh"; chmod +x "$T/nohash.sh"
+says "failed audio comparison rejected" "could not be hashed" env FFMPEG="$T/nohash.sh" sh "$SWAP" "$T/y.mkv" "$T/y1.mkv"
+printf '#!/bin/sh\ncase "$*" in *copyinkf*) "%s" "$@" | head -c 50000; exit 1 ;; esac\nexec "%s" "$@"\n' "$FFMPEG" "$FFMPEG" > "$T/noread.sh"; chmod +x "$T/noread.sh"
+says "unreadable video stream rejected" "could not be read" env FFMPEG="$T/noread.sh" sh "$SWAP" "$T/y.mkv" "$T/y1.mkv"
+
 exit_is "no args exits 2" 2 sh "$SWAP"
 
 rm -rf "$T" "$TRASH_DIR/run-$$" "$SWAP_LOG"

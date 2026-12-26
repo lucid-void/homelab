@@ -14,12 +14,12 @@ SSIM_SECONDS="$${SSIM_SECONDS:-10}"
 SWAP_LOG="$${SWAP_LOG:-/app/logs/tdarr-swap.log}"
 
 say() { printf 'swap: %s\n' "$*"; }
-log_fail() {
+log_line() {
   line=$(printf '%s | file: %s' "$*" "$orig" | tr '\n' ' ')
   { say "$line" >> "$SWAP_LOG"; } 2>/dev/null || :
 }
-verify_fail() { say "VERIFY FAILED: $*" >&2; log_fail "VERIFY FAILED: $*"; exit 10; }
-swap_fail() { say "SWAP REFUSED: $*" >&2; log_fail "SWAP REFUSED: $*"; exit 20; }
+verify_fail() { say "VERIFY FAILED: $*" >&2; log_line "VERIFY FAILED: $*"; exit 10; }
+swap_fail() { say "SWAP REFUSED: $*" >&2; log_line "SWAP REFUSED: $*"; exit 20; }
 
 [ $# -eq 2 ] || { echo "usage: $0 <original> <output>" >&2; exit 2; }
 orig=$1
@@ -64,8 +64,36 @@ for kind in a s; do
   [ "$l_o" = "$l_n" ] || verify_fail "'$kind' languages '$l_n', original '$l_o'"
 done
 
-errs=$("$FFMPEG" -v error -xerror -i "$out" -f null - 2>&1 </dev/null)
-[ -z "$errs" ] || verify_fail "decode errors: $(printf '%s' "$errs" | head -3 | tr '\n' ' ')"
+brief() { printf '%s' "$1" | head -3 | tr '\n' ' '; }
+decode_audio() {
+  "$FFMPEG" -nostdin -v error -i "$1" -map 0:a -f null - 2>&1 || echo "audio decode exited $?"
+}
+audio_id() {
+  "$FFMPEG" -nostdin -v error -xerror -i "$1" -map 0:a -c copy -f streamhash -hash sha256 - 2>/dev/null \
+    && "$FFPROBE" -v error -select_streams a -show_data_hash sha256 -show_entries stream=extradata_hash -of csv=p=0 -- "$1" 2>/dev/null
+}
+decode_video() {
+  if [ -z "$inherited" ]; then
+    "$FFMPEG" -nostdin -v error -xerror -i "$out" -map 0:v:0 -f null - 2>&1 || echo "video decode exited $?"
+  else
+    { "$FFMPEG" -nostdin -v error -xerror -i "$out" -map 0:v:0 -c copy -copyinkf -f matroska - 2>/dev/null \
+        || echo "video stream could not be read" >&2; } 2>&3 \
+      | "$FFMPEG" -v error -xerror -i - -map 0:v:0 -f null - 2>&1 || echo "video decode exited $?"
+  fi 3>&1
+}
+inherited=
+if [ "$(probe "$out" a stream=index | wc -l)" -gt 0 ]; then
+  errs=$(decode_audio "$out")
+  if [ -n "$errs" ]; then
+    id_o=$(audio_id "$orig") || verify_fail "audio decode errors, and the original's audio could not be hashed: $(brief "$errs")"
+    id_n=$(audio_id "$out") || verify_fail "audio decode errors, and the output's audio could not be hashed: $(brief "$errs")"
+    [ -n "$id_o" ] && [ "$id_o" = "$id_n" ] || verify_fail "audio decode errors, and the audio differs from the original: $(brief "$errs")"
+    [ -n "$(decode_audio "$orig")" ] || verify_fail "audio decode errors that the original does not have: $(brief "$errs")"
+    inherited=$(brief "$errs")
+  fi
+fi
+errs=$(decode_video)
+[ -z "$errs" ] || verify_fail "video decode errors: $(brief "$errs")"
 
 pktstat() {
   "$FFPROBE" -v error -select_streams "$2" -show_entries packet=pts_time -of csv=p=0 -- "$1" \
@@ -130,6 +158,7 @@ sz_o=$(stat -c %s "$orig")
 sz_n=$(stat -c %s "$out")
 [ "$sz_n" -lt "$sz_o" ] || verify_fail "output $sz_n B is not smaller than original $sz_o B"
 say "verified: $sz_o -> $sz_n bytes, no drops or gaps, ssim ok at $SSIM_POINTS points"
+[ -z "$inherited" ] || say "audio damage inherited from the original: $inherited"
 [ "$${VERIFY_ONLY:-}" = 1 ] && exit 0
 
 case "$orig" in
@@ -159,3 +188,5 @@ if ! mv -- "$out" "$dest"; then
   swap_fail "could not move output into place; original restored"
 fi
 say "swapped: $dest (original kept at $trash)"
+[ -z "$inherited" ] || log_line "SWAPPED WITH INHERITED AUDIO DAMAGE: audio is identical to the original: $inherited"
+exit 0

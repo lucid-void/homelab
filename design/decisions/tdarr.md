@@ -19,7 +19,7 @@ the flow, the test encode and the pilot are runtime work still to do (Gitea issu
 - **`tdarr-swap.sh`** (ConfigMap `tdarr-scripts`, mounted at `/scripts` on the node) verifies an
   encode and swaps it in. Exit codes: 0 swapped, 10 verify failed, 20 swap refused, 2 usage.
   Checks: HEVC video, duration within 1 s, same audio and subtitle stream counts and languages,
-  a clean full decode (`-xerror`), output smaller than the source. Playability is checked
+  a clean full decode of the video and of every audio track, output smaller than the source. Playability is checked
   automatically, so nobody has to watch outputs: per-stream packet counts within 0.1% of the
   source (a dropped frame is a skip), no more timestamp gaps over 0.5 s than the source, audio
   and video start offset unchanged (A/V sync), HEVC Main or Main 10 4:2:0 at level 5.1 or lower
@@ -33,6 +33,13 @@ the flow, the test encode and the pilot are runtime work still to do (Gitea issu
   swapped file against its trashed original. The original is renamed into
   `/Media/.tdarr-trash/<relative path>` and touched; the output takes its path. A source that is not H.264, is over 1088 lines, HDR (PQ/HLG)
   or Dolby Vision is refused (exit 20) before anything else, whatever the flow filters let through.
+- **Audio damage is accepted only when the original has it too.** Audio is copied, so the script
+  requires the original to decode with errors as well, and the audio packets (`streamhash` with
+  `-c copy`) and codec headers to be identical in both files. Remuxing between mkv and mp4 does not
+  change the packet hash. If the comparison fails, the swap is rejected. Such a swap logs
+  `SWAPPED WITH INHERITED AUDIO DAMAGE`. Audio and video are decoded in separate passes, so an
+  accepted audio error cannot hide a video error. ffmpeg test-decodes audio when it opens a file,
+  even with only video mapped, so the video of such a file is decoded from a video-only stream.
 - **A failed check or refused swap is also written to the node's container log**, one line with the
   reason, the measured value and the file, so VictoriaLogs keeps it (Tdarr stores the script's
   stderr only in the job report). The script appends to `/app/logs/tdarr-swap.log` (`SWAP_LOG`), and
