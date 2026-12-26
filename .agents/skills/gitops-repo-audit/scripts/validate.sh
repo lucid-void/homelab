@@ -3,6 +3,8 @@
 # Copyright 2023-2026 The Flux authors. All rights reserved.
 # SPDX-License-Identifier: Apache-2.0
 
+# Changed in this repo: also validates .yml files and kustomization.yml overlays.
+
 # This script validates the Flux custom resources and the kustomize
 # overlays using kubeconform against the Flux OpenAPI schemas bundled
 # in the assets directory.
@@ -24,7 +26,7 @@ assets_schemas_dir="$skill_dir/assets/schemas"
 
 # mirror kustomize-controller build options
 kustomize_flags=("--load-restrictor=LoadRestrictionsNone")
-kustomize_config="kustomization.yaml"
+kustomize_configs=("kustomization.yaml" "kustomization.yml")
 
 # skip Kubernetes Secrets due to SOPS fields failing validation
 kubeconform_flags=("-skip=Secret")
@@ -109,7 +111,7 @@ setup_schemas() {
 
 # List files matching glob patterns under root_dir, respecting .gitignore.
 # Outputs null-terminated paths. Falls back to find for non-git directories.
-# Usage: find_files '*.yaml' or find_files '*.tf' 'Chart.yaml'
+# Usage: find_files '*.yaml' '*.yml' or find_files '*.tf' 'Chart.yaml'
 find_files() {
   if git -C "$root_dir" rev-parse --is-inside-work-tree &>/dev/null; then
     # Literal filenames need **/ prefix for recursive matching in git pathspec;
@@ -198,7 +200,7 @@ detect_excluded_dirs() {
 
   while IFS= read -r -d $'\0' file; do
     kustomize_dirs["$(dirname "$file")"]=1
-  done < <(find_files "$kustomize_config")
+  done < <(find_files "${kustomize_configs[@]}")
 }
 
 validate_yaml_syntax() {
@@ -212,7 +214,7 @@ validate_yaml_syntax() {
       echo "ERROR - Invalid YAML syntax in $file" >&2
       errors=$((errors + 1))
     fi
-  done < <(find_files '*.yaml')
+  done < <(find_files '*.yaml' '*.yml')
 }
 
 validate_kubernetes_manifests() {
@@ -225,7 +227,7 @@ validate_kubernetes_manifests() {
     if ! kubeconform "${kubeconform_flags[@]}" "${kubeconform_config[@]}" "${file}"; then
       errors=$((errors + 1))
     fi
-  done < <(find_files '*.yaml')
+  done < <(find_files '*.yaml' '*.yml')
 }
 
 validate_kustomize_overlays() {
@@ -234,13 +236,15 @@ validate_kustomize_overlays() {
     if is_non_kustomize_excluded_dir "$dir"; then
       continue
     fi
-    echo "INFO - Validating kustomize overlay ${file/%$kustomize_config}"
-    kustomize build "${file/%$kustomize_config}" "${kustomize_flags[@]}" | \
+    # not $dir: the exclusion check above overwrites it
+    overlay="$(dirname "$file")"
+    echo "INFO - Validating kustomize overlay $overlay"
+    kustomize build "$overlay" "${kustomize_flags[@]}" | \
       kubeconform "${kubeconform_flags[@]}" "${kubeconform_config[@]}"
     if [[ ${PIPESTATUS[0]} != 0 || ${PIPESTATUS[1]} != 0 ]]; then
       errors=$((errors + 1))
     fi
-  done < <(find_files "$kustomize_config")
+  done < <(find_files "${kustomize_configs[@]}")
 }
 
 # Main

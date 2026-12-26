@@ -8,7 +8,7 @@ the repo's deployment model (single-tenant vs multi-tenant) and infrastructure.
 
 - [ ] **Secrets encryption strategy**: Identify which secret management approach the repo uses — SOPS (look for `sops:` metadata block in Secret manifests and `ENC[` prefixed values in data fields, plus `.spec.decryption` on Flux `Kustomization`), External Secrets Operator (look for `ExternalSecret` or `ClusterSecretStore` resources), or Sealed Secrets (look for `SealedSecret` resources).
 - [ ] **No plain-text secrets in Git**: Flag any `apiVersion: v1` / `kind: Secret` manifest where values are not SOPS-encrypted (no `sops:` metadata block and no `ENC[` prefixed values) as they indicate unencrypted secrets stored in Git
-- [ ] **No plain-text secrets in Kustomize overlays**: Flag any `secretGenerator` in `kustomization.yaml` files that contains `literals`, `envs`, or `files` referencing plaintext files (without `ENC[` SOPS markers). Also check `configMapGenerator` with `literals`, `envs`, or `files` for credential-like values (passwords, keys, tokens, connection strings)
+- [ ] **No plain-text secrets in Kustomize overlays**: Flag any `secretGenerator` in `kustomization.yaml` and `kustomization.yml` files that contains `literals`, `envs`, or `files` referencing plaintext files (without `ENC[` SOPS markers). Also check `configMapGenerator` with `literals`, `envs`, or `files` for credential-like values (passwords, keys, tokens, connection strings)
 
 ## Hardcoded Credentials
 
@@ -17,7 +17,7 @@ Scan for literal credentials patterns in the following places:
 - [ ] **HelmReleases**: Search in `.spec.values:` fields
 - [ ] **Kustomizations**: Search in `.spec.postBuild.substitute:` and `.spec.patches:` fields
 - [ ] **ConfigMaps**: Search in `data:` fields
-- [ ] **Kustomize overlay**: Search in `kustomization.yaml` files for `configMapGenerator` with `literals` or `envs`
+- [ ] **Kustomize overlay**: Search in `kustomization.yaml` and `kustomization.yml` files for `configMapGenerator` with `literals` or `envs`
 
 ## Source Authentication
 
@@ -67,7 +67,7 @@ scans — do not skip any, even if earlier checklist items found no issues.
 Search for files containing `kind: Secret` then check if the same file contains `sops:` metadata block or `ENC[` prefixed values — if neither is present, the Secret is likely unencrypted.
 
 **Find secretGenerator and configMapGenerator with literals or files:**
-Search all `kustomization.yaml` files for `secretGenerator` and `configMapGenerator` blocks.
+Search all `kustomization.yaml` and `kustomization.yml` files for `secretGenerator` and `configMapGenerator` blocks.
 Read each match and check for `literals:`, `envs:`, or `files:` entries. Flag `secretGenerator` with
 `literals`, `envs`, or `files` referencing plaintext content (no `ENC[` SOPS markers) as plain-text secrets in Git.
 Flag `configMapGenerator` `literals`, `envs`, or `files` that contain credential-like values

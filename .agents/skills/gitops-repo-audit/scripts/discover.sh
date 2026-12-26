@@ -3,6 +3,8 @@
 # Copyright 2026 The Flux authors. All rights reserved.
 # SPDX-License-Identifier: Apache-2.0
 
+# Changed in this repo: also scans .yml files and warns when no file is found.
+
 # This script scans a directory for Kubernetes and Flux resources
 # and outputs an inventory report with counts by kind and directory.
 
@@ -67,7 +69,7 @@ check_prerequisites() {
 
 # List files matching glob patterns under root_dir, respecting .gitignore.
 # Outputs null-terminated paths. Falls back to find for non-git directories.
-# Usage: find_files '*.yaml' or find_files '*.tf' 'Chart.yaml'
+# Usage: find_files '*.yaml' '*.yml' or find_files '*.tf' 'Chart.yaml'
 find_files() {
   if git -C "$root_dir" rev-parse --is-inside-work-tree &>/dev/null; then
     # Literal filenames need **/ prefix for recursive matching in git pathspec;
@@ -127,9 +129,10 @@ discover() {
       continue
     fi
     files+=("$file")
-  done < <(find_files '*.yaml')
+  done < <(find_files '*.yaml' '*.yml')
 
   if [[ ${#files[@]} -eq 0 ]]; then
+    echo "WARNING - No .yaml or .yml files found in $root_dir" >&2
     echo '{}'
     return
   fi
