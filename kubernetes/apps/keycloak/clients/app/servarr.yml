@@ -8,17 +8,19 @@ spec:
   keycloakCRName: keycloak
   realm: homelab
   client:
-    displayName: Sonarr, Radarr, Prowlarr
+    displayName: Sonarr, Radarr, Prowlarr, Bazarr
     enabled: true
     loginFlows: [STANDARD]
     redirectUris:
       - https://sonarr.${CLUSTER_DOMAIN}/oauth2/callback
       - https://radarr.${CLUSTER_DOMAIN}/oauth2/callback
       - https://prowlarr.${CLUSTER_DOMAIN}/oauth2/callback
+      - https://bazarr.${CLUSTER_DOMAIN}/oauth2/callback
     webOrigins:
       - https://sonarr.${CLUSTER_DOMAIN}
       - https://radarr.${CLUSTER_DOMAIN}
       - https://prowlarr.${CLUSTER_DOMAIN}
+      - https://bazarr.${CLUSTER_DOMAIN}
     roles: [admin]
     auth:
       method: client-secret

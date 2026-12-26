@@ -120,6 +120,19 @@ spec:
             probes: *probes
             securityContext: *security
             resources: *resources
+      bazarr:
+        annotations: *annotations
+        containers:
+          app:
+            image: *image
+            args:
+              - --config=/etc/oauth2-proxy/oauth2-proxy.cfg
+              - --redirect-url=https://bazarr.${CLUSTER_DOMAIN}/oauth2/callback
+              - --upstream=http://bazarr.media.svc.cluster.local:6767
+            env: *env
+            probes: *probes
+            securityContext: *security
+            resources: *resources
 
     configMaps:
       config:
@@ -166,6 +179,11 @@ spec:
             port: 4180
       prowlarr:
         controller: prowlarr
+        ports:
+          http:
+            port: 4180
+      bazarr:
+        controller: bazarr
         ports:
           http:
             port: 4180

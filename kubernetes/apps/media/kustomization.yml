@@ -10,6 +10,8 @@ resources:
   - ./radarr/database/ks.yml
   - ./radarr/ks.yml
   - ./prowlarr/ks.yml
+  - ./bazarr/database/ks.yml
+  - ./bazarr/ks.yml
   - ./sabnzbd/ks.yml
   - ./seerr/ks.yml
   - ./plex/ks.yml

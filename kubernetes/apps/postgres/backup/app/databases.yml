@@ -9,6 +9,7 @@ data:
     freshrss
     radarr
     sonarr
+    bazarr
     romm
     litellm
     keycloak

@@ -368,6 +368,25 @@ data:
         conditions:
           - "[STATUS] == 200"
 
+      - name: Bazarr
+        group: media
+        url: https://bazarr.${CLUSTER_DOMAIN}
+        interval: 1m
+        client:
+          ignore-redirect: true
+        conditions:
+          - "[STATUS] == 302"
+          - "[CERTIFICATE_EXPIRATION] > 360h"
+        headers:
+          Connection: close
+
+      - name: Bazarr app
+        group: media
+        url: http://bazarr.media.svc.cluster.local:6767/api/system/ping
+        interval: 1m
+        conditions:
+          - "[STATUS] == 200"
+
       - name: SABnzbd
         group: media
         url: https://nzb.${CLUSTER_DOMAIN}

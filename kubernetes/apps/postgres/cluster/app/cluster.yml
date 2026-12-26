@@ -64,6 +64,11 @@ spec:
         inherit: true
         passwordSecret:
           name: sonarr-role-secret
+      - name: bazarr
+        login: true
+        inherit: true
+        passwordSecret:
+          name: bazarr-role-secret
       - name: romm
         login: true
         inherit: true

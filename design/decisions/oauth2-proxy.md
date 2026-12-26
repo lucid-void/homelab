@@ -18,7 +18,7 @@ own login is off, so three things together replace it, and none may be removed a
 
 | Apps | Proxy release | Keycloak client | Group |
 |---|---|---|---|
-| Sonarr, Radarr, Prowlarr | `media/servarr-proxy` | `servarr` | `/servarr/admin` |
+| Sonarr, Radarr, Prowlarr, Bazarr | `media/servarr-proxy` | `servarr` | `/servarr/admin` |
 
 One proxy runs per hostname, as one controller each in a shared HelmRelease: oauth2-proxy
 picks its upstream by path, never by host. Settings live in the `oauth2-proxy.cfg` of that
@@ -50,6 +50,7 @@ reaches the Gateway.** A leaked key works until it is rotated.
 
 Behind the login on purpose:
 
+- Everything on Bazarr — no outside client needs it, and `/` returns its API key in the page.
 - `/MediaCover/…` — the app serves it without a key. Outside clients can use
   `/api/v3/MediaCover/…`, which checks one.
 - `/signalr/…` — it checks a key, but only the web UI is known to use it.
@@ -62,14 +63,16 @@ Behind the login on purpose:
   it, its docs do not list it. It adds a filter to the listener every service shares, so a
   fault there reaches every app. Reconsider once Cilium documents it.
 - **One proxy for all apps** — impossible for apps that each live at `/`, see above.
-- **The app's own OIDC** — only Radarr has it, and it admits one fixed user.
+- **The app's own OIDC** — Radarr's admits one fixed user. Bazarr's is set in its web UI and
+  admits a list of user ids, so neither follows the Keycloak role.
 - **Keeping the app's own login on behind the proxy** — a second prompt. "Disabled for local
   addresses" trusts every pod, and only Sonarr accepts a login passed in by the proxy.
 
 ## Rules
 
-- **Never add a skip-auth route for `/initialize.json`** (Sonarr, Radarr, Prowlarr) — it
-  returns the API key. Gatus asks for it every minute and expects the redirect to Keycloak.
+- **Never add a skip-auth route for `/initialize.json`** (Sonarr, Radarr, Prowlarr) **or `/`**
+  (Bazarr) — it returns the API key. Gatus asks for it every minute and expects the redirect to
+  Keycloak.
 - **Open a path only after finding its key check in the app's source**, for the version we
   run, and testing it without a key: `401`, not `200`. An app without a key check of its own
   gets no open path at all.
@@ -97,8 +100,8 @@ Behind the login on purpose:
 - **A new in-cluster client of a proxied app needs a line in that app's
   `networkpolicy.yml`, and the in-cluster URL** — through the public hostname only the open
   paths work. Symptom of a missing line: a timeout, not a refusal.
-- **One client, group and cookie secret for the three apps means one audience.** Whoever
-  manages one manages all three; they already hold each other's API keys.
+- **One client, group and cookie secret for the four apps means one audience.** Whoever
+  manages one manages all four; they already hold each other's API keys.
 - **The release retries its install forever** — the pods cannot start until Keycloak answers,
   which on a cluster rebuild takes longer than a fixed number of retries.
 

@@ -4,7 +4,7 @@
 
 ## Current state
 
-**Media stack.** sonarr/radarr/prowlarr/sabnzbd/seerr in the `media` namespace, all
+**Media stack.** sonarr/radarr/prowlarr/bazarr/sabnzbd/seerr in the `media` namespace, all
 `bjw-s/app-template`. A new *arr app goes into the log collector's exclude filter first: it
 logs its database password (`design/decisions/monitoring.md`). Linuxserver images run `PUID=2202`/`PGID=2200`. Seerr has no
 linuxserver image — it uses `ghcr.io/seerr-team/seerr` with pod `securityContext`
@@ -29,6 +29,14 @@ an oauth2-proxy asks Keycloak, and each app's `networkpolicy.yml` lists who may 
 plugins reach them, by in-cluster URL and API key. From outside the cluster, their API,
 calendar feeds and Prowlarr's indexer URLs need no Keycloak login: there the app checks its
 API key, and that key is the only lock.
+
+**Bazarr** finds subtitles for what Sonarr and Radarr hold and writes them next to the videos.
+It mounts `media-nfs` at `/Media` like they do, so it needs no path mappings, and calls them
+at their in-cluster URLs with their API keys. Its database is CNPG Postgres, set through
+`POSTGRES_*` variables; the config PVC holds `config.yaml`, logs and caches. Its own login
+stays off (`auth.type: null`, the default), and it sits behind the same oauth2-proxy with no
+open path. The Sonarr, Radarr, language and provider settings are made in its web UI and live
+on the PVC, not in git.
 
 **Manga stack.** Suwayomi-Server (downloader) + Kavita (reader) in `media`, both
 `app-template`, writing/reading `media-nfs` subPath `Manga`. Single `app-template`

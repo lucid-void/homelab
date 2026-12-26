@@ -28,6 +28,10 @@ spec:
             runAsGroup: 2200
             fsGroup: 2200
           volumes:
+            - name: bazarr-config
+              persistentVolumeClaim:
+                claimName: bazarr-config
+                readOnly: true
             - name: crosswatch-config
               persistentVolumeClaim:
                 claimName: crosswatch-config
@@ -107,6 +111,9 @@ spec:
                       key: GOTIFY_TOKEN
                       optional: true
               volumeMounts:
+                - name: bazarr-config
+                  mountPath: /data/bazarr
+                  readOnly: true
                 - name: crosswatch-config
                   mountPath: /data/crosswatch
                   readOnly: true

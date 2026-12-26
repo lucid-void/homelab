@@ -1,0 +1,11 @@
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Database
+metadata:
+  name: bazarr
+  namespace: postgres
+spec:
+  name: bazarr
+  cluster:
+    name: postgres
+  owner: bazarr

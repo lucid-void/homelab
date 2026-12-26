@@ -131,7 +131,8 @@ Linuxserver images with `PUID=2202` / `PGID=2200`. Shared `media-nfs` RWX PVC mo
 | Sonarr | `sonarr.<domain>` | `lscr.io/linuxserver/sonarr` | Config PVC (`nfs-client`) + `media-nfs`. Login: Keycloak through `servarr-proxy` |
 | Radarr | `radarr.<domain>` | `lscr.io/linuxserver/radarr` | Config PVC (`nfs-client`) + `media-nfs`. Login: Keycloak through `servarr-proxy` |
 | Prowlarr | `prowlarr.<domain>` | `lscr.io/linuxserver/prowlarr` | Config PVC (`nfs-client`). Login: Keycloak through `servarr-proxy` |
-| servarr-proxy | — (behind the three hostnames above) | `quay.io/oauth2-proxy/oauth2-proxy` | none — one proxy per app, Keycloak client `servarr`, group `/servarr/admin`; the API paths skip the login and need the app's API key; see `design/decisions/oauth2-proxy.md` |
+| Bazarr | `bazarr.<domain>` | `lscr.io/linuxserver/bazarr` | Config PVC (`nfs-client`) + `media-nfs` (subtitles are written next to the videos). Login: Keycloak through `servarr-proxy` |
+| servarr-proxy | — (behind the four hostnames above) | `quay.io/oauth2-proxy/oauth2-proxy` | none — one proxy per app, Keycloak client `servarr`, group `/servarr/admin`; except on Bazarr, the API paths skip the login and need the app's API key; see `design/decisions/oauth2-proxy.md` |
 | SABnzbd | `nzb.<domain>` | `lscr.io/linuxserver/sabnzbd` | Config PVC (`nfs-client`) + `media-nfs` |
 | Seerr | `seerr.<domain>` | `ghcr.io/seerr-team/seerr` | Config PVC (`nfs-client`) — pod `securityContext` instead of PUID/PGID |
 | Plex | `plex.<domain>` | `lscr.io/linuxserver/plex` | Config PVC (`openebs-hostpath`, pinned to cp-1) + `media-nfs` (readOnly) |
@@ -147,12 +148,12 @@ Linuxserver images with `PUID=2202` / `PGID=2200`. Shared `media-nfs` RWX PVC mo
 | minecraft-proxy | — (LoadBalancer `172.16.20.52:25565`) | `itzg/mc-proxy:java25` (Velocity) | none |
 | minecraft-valkey | — (ClusterIP `:6379`) | `valkey/valkey` | none |
 | minecraft-events | — (no Service) | `ghcr.io/lucid-void/backup-tools` | none |
-| media-config-backup | — (daily CronJob 04:30, no Service) | `ghcr.io/lucid-void/backup-tools` | The eleven `*-config` PVCs of crosswatch, kavita, prowlarr, radarr, romm, sabnzbd, seerr, sonarr, suwayomi, tautulli and tdarr, read-only; restic → rclone-filen |
+| media-config-backup | — (daily CronJob 04:30, no Service) | `ghcr.io/lucid-void/backup-tools` | The twelve `*-config` PVCs of bazarr, crosswatch, kavita, prowlarr, radarr, romm, sabnzbd, seerr, sonarr, suwayomi, tautulli and tdarr, read-only; restic → rclone-filen |
 
 Image tags are pinned in each app's `helmrelease.yml` and are not repeated here; linuxserver
 images always need the full tag (see `design/decisions/images.md`).
 
-Sonarr and Radarr run on CNPG Postgres; their HelmReleases hardcode the CNPG endpoint.
+Sonarr, Radarr and Bazarr run on CNPG Postgres; their HelmReleases hardcode the CNPG endpoint.
 The completed one-shot `migrate-sonarr` and `migrate-radarr` Jobs are still in `media` and
 are **not in git** — never re-apply them: they run `WITH data only, truncate`, which wipes
 the live database and reloads it from a stale `sonarr.db`.
@@ -174,7 +175,7 @@ the `KeycloakOIDCClient`'s `metadata.name`.
 | RomM | `https://romm.<domain>/api/oauth/openid` | `client_secret_basic`. All `OIDC_*` vars come from the sealed `media/romm-oidc-secret` — except `OIDC_ALLOW_REGISTRATION`, pinned to `true` in the HelmRelease, which must stay true for a Keycloak user's first login to create the RomM account, and the non-secret `OIDC_CLAIM_ROLES`/`OIDC_ROLE_*`, also in the HelmRelease |
 | CrossWatch | `https://crosswatch.<domain>/api/app-auth/oidc/callback` | Keycloak OIDC, admin-only: gated on the `admin` client role. Path read from `api/authOidcAPI.py` in the running image (`_callback_url`); the app never shows it in its UI. Issuer is `https://sso.<domain>/realms/homelab` |
 | Proxmox VE | `https://pve.<domain>:8006` (+ `:443`) | Bare-metal host (172.16.20.3), not in-cluster. Redirect = web UI base URL (no path); `client_secret_basic`. Creds in the sealed `keycloak/proxmox-client-secret`, copied into the Proxmox `keycloak` realm manually (`pveum`, username claim `username` → `<user>@keycloak`). Not the default realm, so a Keycloak outage cannot lock the hypervisor out. See `design/runbook/operations.md`. |
-| Sonarr, Radarr, Prowlarr | `https://<app>.<domain>/oauth2/callback` | oauth2-proxy's path, not the app's; one client `servarr` for all three |
+| Sonarr, Radarr, Prowlarr, Bazarr | `https://<app>.<domain>/oauth2/callback` | oauth2-proxy's path, not the app's; one client `servarr` for all four |
 | OpenBao | `https://openbao.<domain>/ui/vault/auth/oidc/oidc/callback` | The second `oidc` is the auth mount's name. `http://localhost:8250/oidc/callback` is for `bao login` on a workstation |
 | Reactive Resume | `https://cv.<domain>/api/auth/callback/custom` | `custom` is the app's fixed id for its generic OAuth provider, not the client id |
 | Grafana | `https://grafana.<domain>/login/generic_oauth` | Role from `role_attribute_path` over `grafana_roles`. **`oauth_allow_insecure_email_lookup` defaults false**, so Grafana matches only on `sub` — a pre-existing user with the same email collides instead of linking |

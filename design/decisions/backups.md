@@ -22,7 +22,7 @@ fail; `KubeJobFailed` reports those.
 | 03:00 | immich-backup | scale to 0 |
 | 03:30 | postgres-backup | none — reads the CNPG read replica |
 | 04:00 | paperless-backup | scale to 0 |
-| 04:30 | media-config-backup | scale to 0: crosswatch, kavita, prowlarr, sabnzbd, seerr, suwayomi, tautulli — sonarr, radarr, romm and tdarr stay up |
+| 04:30 | media-config-backup | scale to 0: crosswatch, kavita, prowlarr, sabnzbd, seerr, suwayomi, tautulli — sonarr, radarr, bazarr, romm and tdarr stay up |
 | 05:00 | gitea-backup | scale to 0 |
 | 06:00 | freshrss-backup | none — the database is in Postgres |
 | 06:15 | telegram-bot-backup | none — small JSON state files |
@@ -183,12 +183,12 @@ rebuild path, or an in-place restore into production.
   override the job would back up into it and `forget --group-by ''` would prune
   Minecraft's snapshots. The generic script refuses to run unless the variable equals
   `rclone:filen:backups/restic/$BACKUP_NAME`.
-- **`media-config-backup` copies sonarr, radarr, romm and tdarr while they run** — the
-  first three keep their database in Postgres, so the PVC is plain config and assets.
+- **`media-config-backup` copies sonarr, radarr, bazarr, romm and tdarr while they run** — the
+  first four keep their database in Postgres, so the PVC is plain config and assets.
   Tdarr's own database is on the PVC and is copied live, on purpose: stopping the server
   nightly would interrupt transcodes that run for hours. Treat a restored Tdarr database
   as possibly inconsistent and be ready to recreate libraries and flows.
-- **`media-config-backup` has no `podAffinity` and runs as `2202:2200`** — its eleven apps
+- **`media-config-backup` has no `podAffinity` and runs as `2202:2200`** — its twelve apps
   sit on different nodes, and the `nfs-client` CSIDriver has `attachRequired: false`, so
   an RWO claim is not held to one node. The uid matches the media apps' `PUID`/`PGID`,
   so files they write `0600` stay readable.

@@ -68,6 +68,10 @@ config:
             href: https://prowlarr.${CLUSTER_DOMAIN}
             description: Indexers
             icon: prowlarr.png
+        - Bazarr:
+            href: https://bazarr.${CLUSTER_DOMAIN}
+            description: Subtitles
+            icon: bazarr.png
         - Sabnzbd:
             href: https://nzb.${CLUSTER_DOMAIN}
             description: Downloader

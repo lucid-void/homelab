@@ -76,7 +76,7 @@ large file whole.
 - self-hosted Renovate, its Gitea account and tokens, its CronJob: renovate.md
 - Gitea Actions, the gitea-runner, the PR checks in `.gitea/workflows/`: gitea-actions.md
 - Keycloak, SSO, OIDC clients, realm, client roles: keycloak.md
-- oauth2-proxy, a Keycloak login for an app without OIDC (Sonarr, Radarr, Prowlarr): oauth2-proxy.md
+- oauth2-proxy, a Keycloak login for an app without OIDC (Sonarr, Radarr, Prowlarr, Bazarr): oauth2-proxy.md
 - Gitea, the primary repo, its push mirror to GitHub: gitea.md
 - FreshRSS, Paperless, or Reactive Resume (OIDC and the app itself): oidc-apps.md
 - Immich: immich.md
@@ -84,7 +84,7 @@ large file whole.
 - Jellyfin the deployment, its Keycloak wiring: jellyfin.md
 - Jellyfin plugins, its theme, the SSO plugin fork: jellyfin-ui.md
 - watch history sync between Plex and Jellyfin, CrossWatch: watch-sync.md
-- sonarr/radarr/prowlarr/sabnzbd/seerr/suwayomi/kavita: media-stack.md
+- sonarr/radarr/prowlarr/bazarr/sabnzbd/seerr/suwayomi/kavita: media-stack.md
 - Tdarr, transcoding, the `.tdarr-trash` directory, shrinking the media library: tdarr.md
 - Minecraft servers, Velocity proxy, world data: minecraft.md
 - RomM: romm.md

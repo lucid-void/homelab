@@ -84,7 +84,7 @@ whichever is reached first; the cap drops whole days, oldest first. Data is on a
 - **Never collect logs from an app that prints credentials** — the collector's
   `excludeFilter` skips the pods `protonmail-bridge-*` (a failed IMAP LOGIN is logged
   with the password) and `sonarr-*`, `radarr-*`, `prowlarr-*` (the Postgres connection
-  string is logged at startup). vlagent matches pod metadata only and cannot redact text
+  string is logged at startup), and `bazarr-*` as a precaution. vlagent matches pod metadata only and cannot redact text
   inside a line, so the whole pod is excluded and its log files are never opened. Add a
   new *arr app, or any other app found doing this, to the filter before it is deployed.
   Only these cases are known; other apps have not been checked.
@@ -244,7 +244,8 @@ whichever is reached first; the cap drops whole days, oldest first. Data is on a
     `ignore-redirect`, so a `200` (login gone, API key readable) goes red. `<App> API` asks
     for an open API path without a key and asserts `401`: `200` means the app no longer
     checks its key, `302` that outside API clients are cut off. `<App> app` asks the app
-    itself at its in-cluster URL.
+    itself at its in-cluster URL. **Bazarr** asserts `302` on `/`, which holds its API key, and
+    has no API check because no path is open.
   - **Synology DSM** is checked at `nas.<domain>:5001`, not `synology.<domain>:5001`: DSM
     routes by hostname and the second name gets a `404` page. The unauthenticated
     `SYNO.API.Info` query returns `200` even when it fails, so the check asserts

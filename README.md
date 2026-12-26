@@ -47,7 +47,7 @@ UniFi network (UDM SE + USW Pro HD 24 PoE, VLANs 2/10/20), the Proxmox host runn
 ### Media
 - **Plex** — `plex.<domain>`, config on `openebs-hostpath`
 - **Jellyfin** — `jellyfin.<domain>`, Keycloak OIDC, config on `openebs-hostpath` (cp-2, deliberately not Plex's node)
-- **Sonarr, Radarr, Prowlarr, SABnzbd, Seerr** — `bjw-s/app-template`, `media-nfs` RWX PVC
+- **Sonarr, Radarr, Prowlarr, Bazarr, SABnzbd, Seerr** — `bjw-s/app-template`, `media-nfs` RWX PVC
 - **Tdarr** — `tdarr.<domain>`, transcode queue; the node runs on `llm-1`
 - **Tautulli** — `tautulli.<domain>`, Plex stats, its own login (no OIDC in Tautulli)
 - **CrossWatch** — `crosswatch.<domain>`, Plex ↔ Jellyfin watch-history sync, Keycloak admin-gated

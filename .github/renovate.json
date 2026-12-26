@@ -353,9 +353,9 @@
       "groupSlug": "linuxserver"
     },
     {
-      "description": "linuxserver.io images with a three-part upstream version: `5.1.2-ls270`. No build segment, so this needs its own regex — a rule requiring one would silently fail to parse the tag and put us back to 'no update available'. Tautulli rides along — its tags are the same shape with a leading `v` (`v2.19.2-ls257`).",
+      "description": "linuxserver.io images with a three-part upstream version: `5.1.2-ls270`. No build segment, so this needs its own regex — a rule requiring one would silently fail to parse the tag and put us back to 'no update available'. Tautulli and Bazarr ride along — their tags are the same shape with a leading `v` (`v2.19.2-ls257`).",
       "matchDatasources": ["docker"],
-      "matchPackageNames": ["lscr.io/linuxserver/sabnzbd", "lscr.io/linuxserver/tautulli"],
+      "matchPackageNames": ["lscr.io/linuxserver/sabnzbd", "lscr.io/linuxserver/tautulli", "lscr.io/linuxserver/bazarr"],
       "versioning": "regex:^v?(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)-ls(?<revision>\\d+)$",
       "groupName": "linuxserver",
       "groupSlug": "linuxserver"

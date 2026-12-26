@@ -12,7 +12,7 @@ spec:
   k8sCollector:
     enabled: true
     excludeFilter: >-
-      kubernetes.pod_name:~"^(protonmail-bridge|sonarr|radarr|prowlarr)-"
+      kubernetes.pod_name:~"^(protonmail-bridge|sonarr|radarr|prowlarr|bazarr)-"
       or (kubernetes.pod_namespace:=security kubernetes.pod_name:~"^scan-vulnerabilityreport-")
     logsPath: /logs/containers
   tmpDataPath: /var/lib/vlagent-data
