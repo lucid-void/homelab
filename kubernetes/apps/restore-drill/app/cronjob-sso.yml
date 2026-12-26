@@ -141,7 +141,7 @@ spec:
                 - >-
                   /usr/lib/postgresql/19/bin/initdb -D /pgdata/data --auth=trust -U postgres
                   && exec /usr/lib/postgresql/19/bin/postgres -D /pgdata/data
-                  -c listen_addresses=127.0.0.1
+                  -c listen_addresses=127.0.0.1 -c unix_socket_directories=/tmp
               volumeMounts:
                 - name: pgdata
                   mountPath: /pgdata
