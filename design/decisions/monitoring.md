@@ -393,7 +393,7 @@ kubectl -n monitoring get vlsingle,vlagent,vmalert,ds,pvc
 docker run --rm -e NODE_NAME=test --tmpfs /data \
   -v "$PWD/kubernetes/apps/monitoring/audit-log/app:/config:ro" \
   -v "$PWD/kubernetes/apps/monitoring/audit-log/tests:/tests:ro" \
-  timberio/vector:<tag> test /config/vector.yaml /tests/filter.yaml
+  timberio/vector:<tag> test /config/vector.toml /tests/filter.toml
 
 # coverage-audit: unit tests, then a manual run of the CronJob
 python3 -m unittest discover -s kubernetes/apps/monitoring/coverage-audit/tests

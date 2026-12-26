@@ -10,5 +10,5 @@ configMapGenerator:
   - name: audit-log-config
     namespace: monitoring
     files:
-      - vector.yaml
+      - vector.toml
       - filter.vrl

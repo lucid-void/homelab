@@ -1,0 +1,31 @@
+data_dir = "/data"
+
+[sources.audit_file]
+type = "file"
+include = ["/audit/kube-apiserver.log"]
+max_line_bytes = 1048576
+
+[sources.metrics]
+type = "internal_metrics"
+scrape_interval_secs = 30
+
+[transforms.filter]
+type = "remap"
+inputs = ["audit_file"]
+file = "/config/filter.vrl"
+drop_on_abort = true
+drop_on_error = true
+
+[sinks.victorialogs]
+type = "http"
+inputs = ["filter"]
+uri = "http://vlsingle-victorialogs.monitoring.svc.cluster.local:9428/insert/jsonline?_stream_fields=log,node"
+compression = "gzip"
+encoding.codec = "json"
+framing.method = "newline_delimited"
+healthcheck.enabled = false
+
+[sinks.exporter]
+type = "prometheus_exporter"
+inputs = ["metrics"]
+address = "0.0.0.0:9598"
