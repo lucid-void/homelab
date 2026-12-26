@@ -286,33 +286,87 @@ data:
 
       - name: Sonarr
         group: media
-        url: https://sonarr.${CLUSTER_DOMAIN}/ping
+        url: https://sonarr.${CLUSTER_DOMAIN}/initialize.json
         interval: 1m
+        client:
+          ignore-redirect: true
         conditions:
-          - "[STATUS] == 200"
+          - "[STATUS] == 302"
           - "[CERTIFICATE_EXPIRATION] > 360h"
         headers:
           Connection: close
+
+      - name: Sonarr API
+        group: media
+        url: https://sonarr.${CLUSTER_DOMAIN}/api/v3/system/status
+        interval: 1m
+        client:
+          ignore-redirect: true
+        conditions:
+          - "[STATUS] == 401"
+
+      - name: Sonarr app
+        group: media
+        url: http://sonarr.media.svc.cluster.local:8989/ping
+        interval: 1m
+        conditions:
+          - "[STATUS] == 200"
 
       - name: Radarr
         group: media
-        url: https://radarr.${CLUSTER_DOMAIN}/ping
+        url: https://radarr.${CLUSTER_DOMAIN}/initialize.json
         interval: 1m
+        client:
+          ignore-redirect: true
         conditions:
-          - "[STATUS] == 200"
+          - "[STATUS] == 302"
           - "[CERTIFICATE_EXPIRATION] > 360h"
         headers:
           Connection: close
 
-      - name: Prowlarr
+      - name: Radarr API
         group: media
-        url: https://prowlarr.${CLUSTER_DOMAIN}/ping
+        url: https://radarr.${CLUSTER_DOMAIN}/api/v3/system/status
+        interval: 1m
+        client:
+          ignore-redirect: true
+        conditions:
+          - "[STATUS] == 401"
+
+      - name: Radarr app
+        group: media
+        url: http://radarr.media.svc.cluster.local:7878/ping
         interval: 1m
         conditions:
           - "[STATUS] == 200"
+
+      - name: Prowlarr
+        group: media
+        url: https://prowlarr.${CLUSTER_DOMAIN}/initialize.json
+        interval: 1m
+        client:
+          ignore-redirect: true
+        conditions:
+          - "[STATUS] == 302"
           - "[CERTIFICATE_EXPIRATION] > 360h"
         headers:
           Connection: close
+
+      - name: Prowlarr API
+        group: media
+        url: https://prowlarr.${CLUSTER_DOMAIN}/api/v1/system/status
+        interval: 1m
+        client:
+          ignore-redirect: true
+        conditions:
+          - "[STATUS] == 401"
+
+      - name: Prowlarr app
+        group: media
+        url: http://prowlarr.media.svc.cluster.local:9696/ping
+        interval: 1m
+        conditions:
+          - "[STATUS] == 200"
 
       - name: SABnzbd
         group: media

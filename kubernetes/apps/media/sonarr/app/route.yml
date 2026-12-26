@@ -15,5 +15,5 @@ spec:
     - sonarr.${CLUSTER_DOMAIN}
   rules:
     - backendRefs:
-        - name: sonarr
-          port: 8989
+        - name: servarr-proxy-sonarr
+          port: 4180

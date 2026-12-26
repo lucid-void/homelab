@@ -76,6 +76,7 @@ large file whole.
 - self-hosted Renovate, its Gitea account and tokens, its CronJob: renovate.md
 - Gitea Actions, the gitea-runner, the PR checks in `.gitea/workflows/`: gitea-actions.md
 - Keycloak, SSO, OIDC clients, realm, client roles: keycloak.md
+- oauth2-proxy, a Keycloak login for an app without OIDC (Sonarr, Radarr, Prowlarr): oauth2-proxy.md
 - Gitea, the primary repo, its push mirror to GitHub: gitea.md
 - FreshRSS, Paperless, or Reactive Resume (OIDC and the app itself): oidc-apps.md
 - Immich: immich.md

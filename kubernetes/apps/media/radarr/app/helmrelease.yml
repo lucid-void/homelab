@@ -34,6 +34,7 @@ spec:
               TZ: Europe/Brussels
               PUID: "2202"
               PGID: "2200"
+              RADARR__AUTH__METHOD: External
               RADARR__POSTGRES__HOST: postgres-rw.postgres.svc.cluster.local
               RADARR__POSTGRES__PORT: "5432"
               RADARR__POSTGRES__USER: radarr

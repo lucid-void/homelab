@@ -1,0 +1,14 @@
+---
+apiVersion: bitnami.com/v1alpha1
+kind: SealedSecret
+metadata:
+  name: servarr-proxy-secret
+  namespace: media
+spec:
+  encryptedData:
+    client-secret: REPLACE_ME_not_sealed_yet
+    cookie-secret: REPLACE_ME_not_sealed_yet
+  template:
+    metadata:
+      name: servarr-proxy-secret
+      namespace: media

@@ -23,6 +23,13 @@ addresses as local, but it can sidestep the per-address login lockout. With no l
 SABnzbd trusts every private range, which is wider. On a first install there is no file
 yet, so the container does nothing until the next start.
 
+**Sonarr, Radarr and Prowlarr have no login of their own** (`<APP>__AUTH__METHOD=External`):
+an oauth2-proxy asks Keycloak, and each app's `networkpolicy.yml` lists who may skip it
+(`design/decisions/oauth2-proxy.md`). They reach each other, and Seerr and Jellyfin's
+plugins reach them, by in-cluster URL and API key. From outside the cluster, their API,
+calendar feeds and Prowlarr's indexer URLs need no Keycloak login: there the app checks its
+API key, and that key is the only lock.
+
 **Manga stack.** Suwayomi-Server (downloader) + Kavita (reader) in `media`, both
 `app-template`, writing/reading `media-nfs` subPath `Manga`. Single `app-template`
 HelmRelease: controller `app` (`ghcr.io/suwayomi/suwayomi-server`, port `4567`,

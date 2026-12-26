@@ -1,0 +1,15 @@
+---
+apiVersion: bitnami.com/v1alpha1
+kind: SealedSecret
+metadata:
+  name: servarr-client-secret
+  namespace: keycloak
+spec:
+  encryptedData:
+    secret: REPLACE_ME_not_sealed_yet
+  template:
+    metadata:
+      labels:
+        operator.keycloak.org/kind: KeycloakOIDCClient
+      name: servarr-client-secret
+      namespace: keycloak

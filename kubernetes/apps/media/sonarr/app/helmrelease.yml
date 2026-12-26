@@ -34,6 +34,7 @@ spec:
               TZ: Europe/Brussels
               PUID: "2202"
               PGID: "2200"
+              SONARR__AUTH__METHOD: External
               SONARR__POSTGRES__HOST: postgres-rw.postgres.svc.cluster.local
               SONARR__POSTGRES__PORT: "5432"
               SONARR__POSTGRES__USER: sonarr

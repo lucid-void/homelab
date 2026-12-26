@@ -15,5 +15,5 @@ spec:
     - prowlarr.${CLUSTER_DOMAIN}
   rules:
     - backendRefs:
-        - name: prowlarr
-          port: 9696
+        - name: servarr-proxy-prowlarr
+          port: 4180

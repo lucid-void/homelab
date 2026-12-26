@@ -1,0 +1,179 @@
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: servarr-proxy
+  namespace: media
+spec:
+  interval: 30m
+  chart:
+    spec:
+      chart: app-template
+      version: "3.7.3"
+      sourceRef:
+        kind: HelmRepository
+        name: bjw-s
+        namespace: flux-system
+  install:
+    remediation:
+      retries: -1
+  upgrade:
+    cleanupOnFail: true
+    remediation:
+      retries: 3
+  values:
+    defaultPodOptions:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+
+    controllers:
+      sonarr:
+        annotations: &annotations
+          reloader.stakater.com/auto: "true"
+        containers:
+          app:
+            image: &image
+              repository: quay.io/oauth2-proxy/oauth2-proxy
+              tag: v7.15.6
+            args:
+              - --config=/etc/oauth2-proxy/oauth2-proxy.cfg
+              - --redirect-url=https://sonarr.${CLUSTER_DOMAIN}/oauth2/callback
+              - --upstream=http://sonarr.media.svc.cluster.local:8989
+              - --skip-auth-route=^/api/v3(/[A-Za-z0-9_-][A-Za-z0-9._-]*)+/?$
+              - --skip-auth-route=GET=^/feed/v3/calendar/Sonarr\.ics$
+            env: &env
+              OAUTH2_PROXY_CLIENT_SECRET:
+                valueFrom:
+                  secretKeyRef:
+                    name: servarr-proxy-secret
+                    key: client-secret
+              OAUTH2_PROXY_COOKIE_SECRET:
+                valueFrom:
+                  secretKeyRef:
+                    name: servarr-proxy-secret
+                    key: cookie-secret
+            probes: &probes
+              liveness:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /oauth2/ping
+                    port: 4180
+                  periodSeconds: 30
+                  timeoutSeconds: 5
+                  failureThreshold: 5
+              readiness:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /oauth2/ready
+                    port: 4180
+                  periodSeconds: 10
+                  timeoutSeconds: 5
+                  failureThreshold: 3
+            securityContext: &security
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities:
+                drop: ["ALL"]
+            resources: &resources
+              requests:
+                cpu: 5m
+                memory: 32Mi
+              limits:
+                memory: 128Mi
+      radarr:
+        annotations: *annotations
+        containers:
+          app:
+            image: *image
+            args:
+              - --config=/etc/oauth2-proxy/oauth2-proxy.cfg
+              - --redirect-url=https://radarr.${CLUSTER_DOMAIN}/oauth2/callback
+              - --upstream=http://radarr.media.svc.cluster.local:7878
+              - --skip-auth-route=^/api/v3(/[A-Za-z0-9_-][A-Za-z0-9._-]*)+/?$
+              - --skip-auth-route=GET=^/feed/v3/calendar/Radarr\.ics$
+            env: *env
+            probes: *probes
+            securityContext: *security
+            resources: *resources
+      prowlarr:
+        annotations: *annotations
+        containers:
+          app:
+            image: *image
+            args:
+              - --config=/etc/oauth2-proxy/oauth2-proxy.cfg
+              - --redirect-url=https://prowlarr.${CLUSTER_DOMAIN}/oauth2/callback
+              - --upstream=http://prowlarr.media.svc.cluster.local:9696
+              - --skip-auth-route=^/api/v1(/[A-Za-z0-9_-][A-Za-z0-9._-]*)+/?$
+              - --skip-auth-route=GET=^/[0-9]+/(api|download)$
+            env: *env
+            probes: *probes
+            securityContext: *security
+            resources: *resources
+
+    configMaps:
+      config:
+        data:
+          oauth2-proxy.cfg: |
+            http_address = "0.0.0.0:4180"
+            reverse_proxy = false
+
+            provider = "oidc"
+            oidc_issuer_url = "https://sso.${CLUSTER_DOMAIN}/realms/homelab"
+            client_id = "servarr"
+            scope = "openid profile email"
+            code_challenge_method = "S256"
+            insecure_oidc_skip_nonce = false
+            skip_provider_button = true
+
+            oidc_groups_claim = "servarr_roles"
+            allowed_groups = ["admin"]
+            email_domains = ["*"]
+            insecure_oidc_allow_unverified_email = true
+
+            cookie_name = "__Host-servarr"
+            cookie_secure = true
+            cookie_samesite = "lax"
+            cookie_refresh = "15m"
+
+            pass_basic_auth = false
+            pass_user_headers = false
+
+            ping_path = "/oauth2/ping"
+            ready_path = "/oauth2/ready"
+            request_logging = false
+
+    service:
+      sonarr:
+        controller: sonarr
+        ports:
+          http:
+            port: 4180
+      radarr:
+        controller: radarr
+        ports:
+          http:
+            port: 4180
+      prowlarr:
+        controller: prowlarr
+        ports:
+          http:
+            port: 4180
+
+    persistence:
+      config:
+        type: configMap
+        identifier: config
+        globalMounts:
+          - path: /etc/oauth2-proxy
+            readOnly: true
