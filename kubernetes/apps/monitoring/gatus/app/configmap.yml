@@ -227,13 +227,40 @@ data:
 
       - name: Changedetection
         group: apps
-        url: https://changedetection.${CLUSTER_DOMAIN}
+        url: https://changedetection.${CLUSTER_DOMAIN}/settings
         interval: 1m
+        client:
+          ignore-redirect: true
         conditions:
-          - "[STATUS] < 400"
+          - "[STATUS] == 302"
           - "[CERTIFICATE_EXPIRATION] > 360h"
         headers:
           Connection: close
+
+      - name: Changedetection API
+        group: apps
+        url: https://changedetection.${CLUSTER_DOMAIN}/api/v1/systeminfo
+        interval: 1m
+        client:
+          ignore-redirect: true
+        conditions:
+          - "[STATUS] == 403"
+
+      - name: Changedetection feeds
+        group: apps
+        url: https://changedetection.${CLUSTER_DOMAIN}/rss
+        interval: 1m
+        client:
+          ignore-redirect: true
+        conditions:
+          - "[STATUS] == 403"
+
+      - name: Changedetection app
+        group: apps
+        url: http://changedetection.changedetection.svc.cluster.local:5000
+        interval: 1m
+        conditions:
+          - "[STATUS] < 400"
 
       - name: Obsidian LiveSync
         group: apps
@@ -421,11 +448,20 @@ data:
         group: media
         url: https://suwayomi.${CLUSTER_DOMAIN}
         interval: 1m
+        client:
+          ignore-redirect: true
         conditions:
-          - "[STATUS] < 400"
+          - "[STATUS] == 302"
           - "[CERTIFICATE_EXPIRATION] > 360h"
         headers:
           Connection: close
+
+      - name: Suwayomi app
+        group: media
+        url: http://suwayomi-app.media.svc.cluster.local:4567
+        interval: 1m
+        conditions:
+          - "[STATUS] < 400"
 
       - name: Kavita
         group: media

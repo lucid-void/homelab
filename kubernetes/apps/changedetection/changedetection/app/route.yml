@@ -15,5 +15,5 @@ spec:
     - changedetection.${CLUSTER_DOMAIN}
   rules:
     - backendRefs:
-        - name: changedetection
-          port: 5000
+        - name: changedetection-proxy
+          port: 4180

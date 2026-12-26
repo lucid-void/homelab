@@ -52,7 +52,7 @@ UniFi network (UDM SE + USW Pro HD 24 PoE, VLANs 2/10/20), the Proxmox host runn
 - **Tautulli** — `tautulli.<domain>`, Plex stats, its own login (no OIDC in Tautulli)
 - **CrossWatch** — `crosswatch.<domain>`, Plex ↔ Jellyfin watch-history sync, Keycloak admin-gated
 - **Minecraft** — `matcha` (plugins) & `vanilla` (plugin-free) via Velocity proxy, `172.16.20.52:25565`, `openebs-hostpath` worlds
-- **Suwayomi** — manga downloader, `suwayomi.<domain>`
+- **Suwayomi** — manga downloader, `suwayomi.<domain>`, Keycloak login through oauth2-proxy
 - **Kavita** — ebook reader, `kavita.<domain>`
 - **RomM** — `romm.<domain>`, ROM library + emulator, Keycloak OIDC
 
@@ -82,7 +82,7 @@ UniFi network (UDM SE + USW Pro HD 24 PoE, VLANs 2/10/20), the Proxmox host runn
 
 ### Search / utility
 - **Degoog** — `degoog.<domain>`, self-hosted search engine aggregator
-- **Changedetection.io** — `changedetection.<domain>`, page-change watches, its own login
+- **Changedetection.io** — `changedetection.<domain>`, page-change watches, Keycloak login through oauth2-proxy
 - **OpenSpeedTest** — `speed.<domain>`, browser speed test through the shared Gateway
 
 ### AI / LLM

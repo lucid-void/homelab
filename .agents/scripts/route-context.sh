@@ -85,6 +85,10 @@ case "$P" in
                                           emit design/decisions/watch-sync.md ;;&
   kubernetes/apps/media/servarr-proxy/*|kubernetes/apps/media/sonarr/app/*|kubernetes/apps/media/radarr/app/*|kubernetes/apps/media/prowlarr/app/*|kubernetes/apps/media/bazarr/app/*|kubernetes/apps/keycloak/clients/app/servarr*.yml)
                                           emit design/decisions/oauth2-proxy.md ;;&
+  kubernetes/apps/changedetection/changedetection-proxy/*|kubernetes/apps/changedetection/changedetection/app/*|kubernetes/apps/keycloak/clients/app/changedetection*.yml)
+                                          emit design/decisions/oauth2-proxy.md ;;&
+  kubernetes/apps/media/suwayomi-proxy/*|kubernetes/apps/media/suwayomi/app/*|kubernetes/apps/keycloak/clients/app/suwayomi*.yml)
+                                          emit design/decisions/oauth2-proxy.md ;;&
 
   # --- single-service app namespaces ---
   kubernetes/apps/gitea/*)               emit design/decisions/gitea.md ;;&

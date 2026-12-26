@@ -1,0 +1,23 @@
+---
+apiVersion: k8s.keycloak.org/v2alpha1
+kind: KeycloakOIDCClient
+metadata:
+  name: changedetection
+  namespace: keycloak
+spec:
+  keycloakCRName: keycloak
+  realm: homelab
+  client:
+    displayName: Changedetection
+    enabled: true
+    loginFlows: [STANDARD]
+    redirectUris:
+      - https://changedetection.${CLUSTER_DOMAIN}/oauth2/callback
+    webOrigins:
+      - https://changedetection.${CLUSTER_DOMAIN}
+    roles: [admin]
+    auth:
+      method: client-secret
+      secretRef:
+        name: changedetection-client-secret
+        key: secret

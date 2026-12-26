@@ -246,6 +246,9 @@ whichever is reached first; the cap drops whole days, oldest first. Data is on a
     checks its key, `302` that outside API clients are cut off. `<App> app` asks the app
     itself at its in-cluster URL. **Bazarr** asserts `302` on `/`, which holds its API key, and
     has no API check because no path is open.
+  - **changedetection and Suwayomi assert `302`** the same way, and have an `app` check each.
+    `Changedetection API` and `Changedetection feeds` assert `403`, the app's answer to a
+    missing key or token.
   - **Synology DSM** is checked at `nas.<domain>:5001`, not `synology.<domain>:5001`: DSM
     routes by hostname and the second name gets a `404` page. The unauthenticated
     `SYNO.API.Info` query returns `200` even when it fails, so the check asserts

@@ -1,0 +1,137 @@
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: suwayomi-proxy
+  namespace: media
+spec:
+  interval: 30m
+  chart:
+    spec:
+      chart: app-template
+      version: "3.7.3"
+      sourceRef:
+        kind: HelmRepository
+        name: bjw-s
+        namespace: flux-system
+  install:
+    remediation:
+      retries: -1
+  upgrade:
+    cleanupOnFail: true
+    remediation:
+      retries: 3
+  values:
+    defaultPodOptions:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+
+    controllers:
+      app:
+        annotations:
+          reloader.stakater.com/auto: "true"
+        containers:
+          app:
+            image:
+              repository: quay.io/oauth2-proxy/oauth2-proxy
+              tag: v7.15.6
+            args:
+              - --config=/etc/oauth2-proxy/oauth2-proxy.cfg
+              - --redirect-url=https://suwayomi.${CLUSTER_DOMAIN}/oauth2/callback
+              - --upstream=http://suwayomi-app.media.svc.cluster.local:4567
+            env:
+              OAUTH2_PROXY_CLIENT_SECRET:
+                valueFrom:
+                  secretKeyRef:
+                    name: suwayomi-proxy-secret
+                    key: client-secret
+              OAUTH2_PROXY_COOKIE_SECRET:
+                valueFrom:
+                  secretKeyRef:
+                    name: suwayomi-proxy-secret
+                    key: cookie-secret
+            probes:
+              liveness:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /oauth2/ping
+                    port: 4180
+                  periodSeconds: 30
+                  timeoutSeconds: 5
+                  failureThreshold: 5
+              readiness:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /oauth2/ready
+                    port: 4180
+                  periodSeconds: 10
+                  timeoutSeconds: 5
+                  failureThreshold: 3
+            securityContext:
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities:
+                drop: ["ALL"]
+            resources:
+              requests:
+                cpu: 5m
+                memory: 32Mi
+              limits:
+                memory: 128Mi
+
+    configMaps:
+      config:
+        data:
+          oauth2-proxy.cfg: |
+            http_address = "0.0.0.0:4180"
+            reverse_proxy = false
+
+            provider = "oidc"
+            oidc_issuer_url = "https://sso.${CLUSTER_DOMAIN}/realms/homelab"
+            client_id = "suwayomi"
+            scope = "openid profile email"
+            code_challenge_method = "S256"
+            insecure_oidc_skip_nonce = false
+            skip_provider_button = true
+
+            oidc_groups_claim = "suwayomi_roles"
+            allowed_groups = ["admin"]
+            email_domains = ["*"]
+            insecure_oidc_allow_unverified_email = true
+
+            cookie_name = "__Host-suwayomi"
+            cookie_secure = true
+            cookie_samesite = "lax"
+            cookie_refresh = "15m"
+
+            pass_basic_auth = false
+            pass_user_headers = false
+
+            ping_path = "/oauth2/ping"
+            ready_path = "/oauth2/ready"
+            request_logging = false
+
+    service:
+      app:
+        controller: app
+        ports:
+          http:
+            port: 4180
+
+    persistence:
+      config:
+        type: configMap
+        identifier: config
+        globalMounts:
+          - path: /etc/oauth2-proxy
+            readOnly: true

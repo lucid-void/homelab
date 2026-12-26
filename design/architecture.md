@@ -174,6 +174,8 @@ namespace backed by CNPG Postgres, deployed by the official Keycloak Operator.
   oauth2-proxy per hostname sits between the Gateway and the app, and a network policy closes
   the way round it. Except on Bazarr, the API paths skip the login and rely on the app's API key
   (`design/decisions/oauth2-proxy.md`)
+- changedetection and Suwayomi get the same, each with its own client. changedetection's API
+  and feeds stay open and rely on its key and token; Suwayomi has no open path
 - OIDC clients are `KeycloakOIDCClient` CRs, each with a sealed client secret that git
   owns rather than one the IdP issues
 

@@ -1,0 +1,23 @@
+---
+apiVersion: k8s.keycloak.org/v2alpha1
+kind: KeycloakOIDCClient
+metadata:
+  name: suwayomi
+  namespace: keycloak
+spec:
+  keycloakCRName: keycloak
+  realm: homelab
+  client:
+    displayName: Suwayomi
+    enabled: true
+    loginFlows: [STANDARD]
+    redirectUris:
+      - https://suwayomi.${CLUSTER_DOMAIN}/oauth2/callback
+    webOrigins:
+      - https://suwayomi.${CLUSTER_DOMAIN}
+    roles: [admin]
+    auth:
+      method: client-secret
+      secretRef:
+        name: suwayomi-client-secret
+        key: secret

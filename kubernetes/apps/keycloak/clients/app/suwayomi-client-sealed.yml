@@ -1,0 +1,16 @@
+---
+# PLACEHOLDER, not sealed yet: `design/decisions/oauth2-proxy.md`, "Create or rotate the secrets".
+apiVersion: bitnami.com/v1alpha1
+kind: SealedSecret
+metadata:
+  name: suwayomi-client-secret
+  namespace: keycloak
+spec:
+  encryptedData:
+    secret: REPLACE_ME_not_sealed_yet
+  template:
+    metadata:
+      labels:
+        operator.keycloak.org/kind: KeycloakOIDCClient
+      name: suwayomi-client-secret
+      namespace: keycloak

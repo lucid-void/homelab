@@ -2,7 +2,8 @@
 
 **Contents:** Current state · Open without a login · Why this shape · Rules · Create or rotate the secrets · Add an app · Verify
 
-**Read before editing:** `kubernetes/apps/media/servarr-proxy/`, and `route.yml`,
+**Read before editing:** `servarr-proxy/`, `suwayomi-proxy/` (both `kubernetes/apps/media/`),
+`kubernetes/apps/changedetection/changedetection-proxy/`, and `route.yml`,
 `networkpolicy.yml` or the login settings of any app in the table below.
 
 ## Current state
@@ -19,10 +20,13 @@ own login is off, so three things together replace it, and none may be removed a
 | Apps | Proxy release | Keycloak client | Group |
 |---|---|---|---|
 | Sonarr, Radarr, Prowlarr, Bazarr | `media/servarr-proxy` | `servarr` | `/servarr/admin` |
+| changedetection | `changedetection/changedetection-proxy` | `changedetection` | `/changedetection/admin` |
+| Suwayomi | `media/suwayomi-proxy` | `suwayomi` | `/suwayomi/admin` |
 
-One proxy runs per hostname, as one controller each in a shared HelmRelease: oauth2-proxy
-picks its upstream by path, never by host. Settings live in the `oauth2-proxy.cfg` of that
-release; only the callback, the upstream and the open paths differ per app.
+One proxy runs per hostname: oauth2-proxy picks its upstream by path, never by host. Apps
+with the same people share a HelmRelease, one controller each. Settings live in the
+`oauth2-proxy.cfg` of each release; the callback, the upstream and the open paths are
+arguments per app.
 
 **Failure is closed.** Proxy down: that app answers 503 through the Gateway, while
 in-cluster clients carry on. Keycloak down: no new logins, and open sessions end at their
@@ -41,12 +45,21 @@ Keycloak login, so these paths go straight to the app. Each one is a `--skip-aut
 | Radarr | `GET /feed/v3/calendar/Radarr.ics` | calendar subscriptions |
 | Prowlarr | `/api/v1/…` | API clients, and `indexer/<id>/newznab` and `/download` in it |
 | Prowlarr | `GET /<id>/api`, `GET /<id>/download` | an outside app that uses Prowlarr as its indexer |
+| changedetection | `/api/v1/` + `watch…`, `tag…`, `tags`, `search`, `import`, `systeminfo`, `changes`, `notifications…` | API clients, the browser extension |
+| changedetection | `GET /rss`, `/rss/watch/<uuid>`, `/rss/tag/<uuid>` | feed readers |
 
-The app rejects a request without the right key on all of them, also with its login set to
-`External`: these routes fall under the app's fallback policy, which accepts an API key and
+**Suwayomi has no open path**: it checks no key anywhere, so OPDS readers and phone apps
+cannot connect.
+
+Sonarr, Radarr and Prowlarr reject a request without the right key on all of theirs, also
+with their login set to `External`: these routes fall under the app's fallback policy, which accepts an API key and
 nothing else. `External` only opens routes marked with the `UI` policy: `/initialize.json`
 and the static files. **So the API key is the only lock on these paths, from anywhere that
 reaches the Gateway.** A leaked key works until it is rotated.
+
+changedetection answers `403` without its key (`x-api-key`) or feed token (`?token=`). Its
+resources are listed one by one, because each carries its own check and one does not:
+`/api/v1/full-spec` answers anyone. A new upstream API path is thus closed until it is added.
 
 Behind the login on purpose:
 
@@ -56,6 +69,8 @@ Behind the login on purpose:
 - `/signalr/…` — it checks a key, but only the web UI is known to use it.
 - `/ping` — no key check, and Gatus asks the app directly.
 - `/api` without a version, and any other spelling (`/API/…`) — no known client needs them.
+- changedetection's `/api/v1/full-spec` and `/rss/` (a redirect) — no key check. `/mcp/v1` —
+  switched off in this deployment.
 
 ## Why this shape
 
@@ -76,6 +91,9 @@ Behind the login on purpose:
 - **Open a path only after finding its key check in the app's source**, for the version we
   run, and testing it without a key: `401`, not `200`. An app without a key check of its own
   gets no open path at all.
+- **Never switch off "API access token security check enabled" in changedetection** — its API
+  is open without a login, so that one box hands it to everyone. `Changedetection API` in
+  Gatus goes red on it.
 - **Anchor every `--skip-auth-route` at both ends, and allow no `%`, `\` or segment that
   starts with a dot.** The proxy matches the path after decoding it once and refuses `..`
   and `//` itself; the pattern must hold without that help.
@@ -108,7 +126,8 @@ Behind the login on purpose:
 ## Create or rotate the secrets
 
 Makes a random client secret and cookie secret in memory and writes both sealed files.
-Nothing is printed. From the repo root, for `servarr`:
+Nothing is printed. From the repo root, for `servarr`; for another client change the three
+arguments on the first line (client, namespace, folder of the proxy):
 
 ```bash
 bash -euo pipefail -s -- servarr media kubernetes/apps/media/servarr-proxy/app <<'EOF'
@@ -153,7 +172,7 @@ Rotating signs everyone out. Commit both files together: they hold the same clie
    so follow it for an hour before trusting an absence.
 4. Turn the app's own login off last, in the same PR.
 5. Gatus checks: the public URL expects `302`, the in-cluster URL expects the app, and an
-   open API path without a key expects `401`. There a `200` means the app stopped checking
+   open API path without a key expects `401` (changedetection: `403`). There a `200` means the app stopped checking
    its key, and a `302` means the open path is gone.
 
 ## Verify
@@ -162,5 +181,8 @@ Rotating signs everyone out. Commit both files together: they hold the same clie
 kubectl -n media get pods -l app.kubernetes.io/name=servarr-proxy
 curl -s -o /dev/null -w '%{http_code}\n' https://sonarr.<domain>/initialize.json   # 302, never 200
 curl -s -o /dev/null -w '%{http_code}\n' https://sonarr.<domain>/api/v3/system/status   # 401: the app asks for its key
+curl -s -o /dev/null -w '%{http_code}\n' https://changedetection.<domain>/settings   # 302, never 200: the page holds the API key
+curl -s -o /dev/null -w '%{http_code}\n' https://changedetection.<domain>/api/v1/systeminfo   # 403
+curl -s -o /dev/null -w '%{http_code}\n' https://suwayomi.<domain>/api/opds/v1.2   # 302
 kubectl -n media get ciliumnetworkpolicies
 ```

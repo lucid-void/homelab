@@ -15,5 +15,5 @@ spec:
     - suwayomi.${CLUSTER_DOMAIN}
   rules:
     - backendRefs:
-        - name: suwayomi-app
-          port: 4567
+        - name: suwayomi-proxy
+          port: 4180

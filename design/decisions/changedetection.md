@@ -1,5 +1,7 @@
 # Changedetection.io
 
+**Contents:** Current state · Rules · Rotate the API key and the feed token · Verify
+
 **Read before editing:** `kubernetes/apps/changedetection/`, `kubernetes/apps/monitoring/gotify-bootstrap/app/bootstrap.sh`
 
 ## Current state
@@ -30,14 +32,17 @@ App env: `BASE_URL`, `PORT`, `PLAYWRIGHT_DRIVER_URL`, `TZ`, `DISABLE_VERSION_CHE
 notifications to private addresses, Gotify included; watch fetches stay blocked). Browser env: `SCREEN_WIDTH`, `SCREEN_HEIGHT`, `SCREEN_DEPTH`,
 `MAX_CONCURRENT_CHROME_PROCESSES`.
 
-Authentication is changedetection's own password, set once in the UI and stored in the
-datastore. There is no OIDC and no SSO client.
+Login is Keycloak, through the oauth2-proxy `changedetection-proxy`; the app's own password
+stays unset, or there would be a second prompt. The API and the feeds skip that login and
+need the app's API key or feed token. `networkpolicy.yml` admits only the proxy, Gatus and
+the kubelet (`design/decisions/oauth2-proxy.md`).
 
 Backups are the `changedetection-backup` CronJob at 01:30 — scale to 0, restic to
 `rclone:filen:backups/restic/changedetection`, scale back up via an `EXIT` trap. Its
 Gotify token comes from `changedetection/gotify-secret`, provisioned by the
-`changedetection-backup` entry in `gotify-bootstrap`. Gatus checks the hostname with
-`[STATUS] < 400`; Homepage has a tile under Apps.
+`changedetection-backup` entry in `gotify-bootstrap`. Gatus expects
+`302` at the public `/settings`, `403` on the API and feeds without a key, and
+`[STATUS] < 400` in-cluster; Homepage has a tile under Apps.
 
 ## Rules
 
@@ -73,7 +78,7 @@ Gotify token comes from `changedetection/gotify-secret`, provisioned by the
 - **Probes and health checks must accept 3xx, not assert `== 200`** — `/` answers 200 with
   no password set and 302 to the login page once one is set, so a 200-only condition turns
   red the moment the built-in password is enabled. The kubelet treats 200-399 as healthy;
-  the Gatus condition is `[STATUS] < 400` for the same reason.
+  the in-cluster Gatus condition is `[STATUS] < 400` for the same reason.
 - **Raising `MAX_CONCURRENT_CHROME_PROCESSES` requires raising the `browser` memory limit
   in the same change** — each Chrome process costs roughly 300-400Mi, so raising the count
   without the limit gets the container OOMKilled mid-fetch. Excess fetches queue rather
@@ -83,10 +88,10 @@ Gotify token comes from `changedetection/gotify-secret`, provisioned by the
   at the domain root, so enabling it produces wrong generated URLs.
 - **Keep `BASE_URL` pointing at the public hostname** — it prefixes links inside
   notification bodies, so without it alerts arrive with unclickable relative paths.
-- **This service is VPN-gated, not behind SSO** — upstream has no OIDC support, so the
-  only authentication is the built-in password set in the UI, the same position as
-  Obsidian LiveSync. Do not add a `KeycloakOIDCClient` for it expecting a login
-  flow to appear.
+- **An in-cluster client needs its own line in `networkpolicy.yml`** — without one its
+  connection times out. Through the public hostname only the API and the feeds work.
+- **The feed token has no reset button** — the UI only regenerates the API key. The app makes
+  a new token at start when none is stored, so remove it and restart (below).
 - **The backup scales the Deployment to 0 first** — not for SQLite reasons, but because the
   datastore is a multi-file set (a JSON index plus per-watch brotli snapshots and
   screenshots) and restic walking a live tree can capture the index and the files it
@@ -110,6 +115,28 @@ Gotify token comes from `changedetection/gotify-secret`, provisioned by the
   rule otherwise forbids. Re-derive with a 30d p90 and pin `metrics_path="/metrics/cadvisor"`
   in the selector, because the kubelet exports `container_*` from two endpoints and an
   unpinned query doubles every series.
+
+## Rotate the API key and the feed token
+
+API key: *Settings → API → Regenerate API key*. Feed token: this removes it and stops the
+app, the kubelet restarts the container and the app stores a new one. Prints nothing.
+
+```bash
+kubectl exec -i -n changedetection deploy/changedetection -c app -- python3 - <<'EOF'
+import json, os, signal
+p = "/datastore/changedetection.json"
+d = json.load(open(p))
+d["settings"]["application"].pop("rss_access_token", None)
+with open(p + ".new", "w") as f:
+    json.dump(d, f, indent=2)
+os.chmod(p + ".new", 0o600)
+os.replace(p + ".new", p)
+os.kill(1, signal.SIGTERM)
+EOF
+```
+
+The old feed URL must then answer `403`. If it still answers `200`, a save by the running app
+won the race: run it again. Every feed URL carries the token, so copy the new ones from the UI.
 
 ## Verify
 
