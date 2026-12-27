@@ -43,7 +43,7 @@ spec:
               PAPERLESS_DBPASS:
                 valueFrom:
                   secretKeyRef:
-                    name: paperless-role-secret
+                    name: paperless-role-password
                     key: password
               PAPERLESS_REDIS: redis://paperless-valkey:6379
               PAPERLESS_URL: https://paperless.${CLUSTER_DOMAIN}

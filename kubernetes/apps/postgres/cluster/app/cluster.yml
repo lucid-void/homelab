@@ -48,7 +48,7 @@ spec:
         login: true
         inherit: true
         passwordSecret:
-          name: paperless-role-secret
+          name: paperless-role-password
       - name: gitea
         login: true
         inherit: true
