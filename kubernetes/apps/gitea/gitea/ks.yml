@@ -15,6 +15,7 @@ spec:
     - name: shared-gateway
     - name: sealed-secrets
     - name: keycloak-clients
+    - name: keycloak-client-secrets
   path: ./kubernetes/apps/gitea/gitea/app
   prune: true
   sourceRef:
@@ -30,3 +31,23 @@ spec:
       - kind: Secret
         name: cluster-secrets
         optional: false
+  patches:
+    - target:
+        kind: HelmRelease
+        name: gitea
+      patch: |
+        - op: remove
+          path: /spec/valuesFrom
+        - op: add
+          path: /spec/values/gitea/oauth
+          value:
+            - name: Keycloak
+              provider: openidConnect
+              existingSecret: gitea-oidc-client
+              autoDiscoverUrl: https://sso.${CLUSTER_DOMAIN}/realms/homelab/.well-known/openid-configuration
+              scopes: openid email profile
+              groupClaimName: gitea_roles
+              adminGroup: admin
+        - op: replace
+          path: /spec/values/deployment/annotations/secret.reloader.stakater.com~1reload
+          value: gitea-role-password,gitea-oidc-client

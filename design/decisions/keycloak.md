@@ -258,7 +258,7 @@ client's roles into one list, and `admin` on one app reads as `admin` on all of 
 
 | App | Reads the claim through | Without the claim at login |
 |---|---|---|
-| Gitea | `groupClaimName`, `adminGroup` in `gitea-oidc-secret` | Not checked |
+| Gitea | `groupClaimName`, `adminGroup` in `gitea/ks.yml` | Not checked |
 | Grafana | `role_attribute_path`, strict | Login refused |
 | Immich | `roleClaim` in the `immich-oidc-client` template | Role left as it is |
 | Jellyfin | SSO plugin `RoleClaim`, `AdminRoles` | See `jellyfin.md` |

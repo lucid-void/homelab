@@ -63,9 +63,8 @@ The chart fails to render with both `valkey` and `valkey-cluster` enabled, and
 
 **OIDC.** Callback URI: `https://gitea.<domain>/user/oauth2/Keycloak/callback` — the
 provider name segment is case-sensitive and must match `gitea.oauth[].name` exactly.
-The sealed `gitea-oidc-secret` carries a `values.yaml` key containing the full
-`gitea.oauth` list (`key`, `secret`, `autoDiscoverUrl`, `groupClaimName`, `adminGroup`).
-The HelmRelease reads it through `valuesFrom`. `groupClaimName: gitea_roles` and `adminGroup: admin` make an SSO
+The `gitea.oauth` list is a patch in `gitea/ks.yml`; the client secret is generated
+(`keycloak.md`) and read through the chart's `existingSecret`. `groupClaimName: gitea_roles` and `adminGroup: admin` make an SSO
 account's admin flag follow its Keycloak role at each login. The local admin account from
 the chart is not an SSO account and keeps its flag.
 
@@ -73,9 +72,8 @@ the chart is not an SSO account and keeps its flag.
 renaming the provider in `gitea.oauth[].name` creates a *second* source rather than
 renaming the first — the login page then shows both buttons. Deleting the old source
 unlinks every account that was linked through it, so delete it only after a successful
-login through the new one. Flux's helm-controller also does **not** watch `valuesFrom`
-Secrets: after changing one, `flux reconcile helmrelease gitea -n gitea --force`, or the
-pod restarts with the old values. `DISABLE_REGISTRATION: false` +
+login through the new one. The chart updates the source at every pod start, so a rotation
+needs no step in Gitea. `DISABLE_REGISTRATION: false` +
 `ALLOW_ONLY_EXTERNAL_REGISTRATION: true` allows OIDC self-register.
 
 **Local admin account.** `void`, a break-glass login beside SSO; nothing in the repo

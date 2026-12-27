@@ -22,5 +22,5 @@ spec:
     auth:
       method: client-secret
       secretRef:
-        name: gitea-client-secret
+        name: gitea-oidc-client
         key: secret
