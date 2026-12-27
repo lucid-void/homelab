@@ -23,8 +23,7 @@ CNPG 1.31's removal of in-tree Barman Cloud support is a non-event here. Apps th
 own quiesced backup job are excluded from `postgres-backup`'s `databases.yml` list.
 
 **Passwords.** One Secret per managed role in the `postgres` namespace is the single source
-of truth. For the roles in `role-passwords/app/externalsecrets.yml` it is
-`{app}-role-password`, generated in the cluster (next section). For every other app it is `{app}-role-secret`, a SealedSecret. Reflector
+of truth: `{app}-role-password`, generated in the cluster (next section). Reflector
 (in `kube-system`) mirrors each one into the app namespace via
 `reflector.v1.k8s.emberstack.com/reflection-auto-*` annotations on the Secret template, so
 no app needs a duplicate. Apps read the `password` key via `secretKeyRef`.

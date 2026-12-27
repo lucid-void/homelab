@@ -4,18 +4,18 @@
 
 ## Overview
 
-Two secret systems coexist, plus one substitution mechanism built on the first, and a third for one app and for scripts:
+Two secret systems coexist, plus one substitution mechanism built on the first, and a third for a few apps and for scripts:
 
 | System | Scope | Stored in git? | Use case |
 |---|---|---|---|
 | **Sealed Secrets** | Kubernetes app secrets | Yes (encrypted) | All application secrets in `kubernetes/apps/` |
 | **SOPS + age** | Talos, OpenTofu and Packer secrets | Yes (encrypted) | `kubernetes/talos/talsecret.sops.yaml`, `kubernetes/talos/talenv.sops.yaml`, `infra/terraform/secrets.sops.tfvars`, `infra/packer/credentials.sops.pkr.hcl` |
-| **OpenBao** | Homebox's API-key pepper through ESO; the areas `tools` (scripts) and `breakglass` | No, only the `ExternalSecret` that points at it | `kubernetes/apps/homebox/homebox/secrets/`; see `design/decisions/openbao.md` |
+| **OpenBao** | Homebox's API-key pepper and a few service tokens through ESO; the areas `tools` (scripts) and `breakglass` | No, only the `ExternalSecret` that points at it | `kubernetes/apps/*/*/secrets/`; see `design/decisions/openbao.md`, "Service tokens" |
 | **Flux `substituteFrom`** | The Cloudflare API token | Placeholder only | Two raw `Secret` manifests filled from the sealed `cluster-secrets` — see below |
 
 SOPS is **not** used for Kubernetes application secrets — only for Talos, OpenTofu and
 Packer (rules in `.sops.yaml`, wired up in the `justfile`). All k8s app secrets are
-SealedSecrets, except Homebox's pepper in OpenBao. **Seal a new app secret as usual.** An app
+SealedSecrets, except the ones in OpenBao. **Seal a new app secret as usual.** An app
 may move to OpenBao, but getting an OpenBao backup back is unproven, a risk the owner accepted:
 keep the sealed copy of a moved secret until a restore has worked. OpenBao's own unseal key,
 break-glass password and OIDC secret stay sealed for good.
@@ -241,12 +241,12 @@ here: kubeseal and the key backup.
 Each managed role has one Secret in the `postgres` namespace, which CNPG reads:
 
 ```
-postgres/<app>-role-secret  →  key: password
+postgres/<app>-role-password  →  keys: username, password
 ```
 
-These are the **single source of truth** for database passwords. They are SealedSecrets,
-except the `postgres/<app>-role-password` ones, which External Secrets generates
-(`design/decisions/cnpg.md`, "Generated passwords").
+External Secrets generates it in the cluster. It is the **single source of truth**, and it is
+in git in no form: nothing to seal. How it works and how to rotate one:
+`design/decisions/cnpg.md`, "Generated passwords".
 
 ### Onboarding a new app database (full recipe)
 
@@ -255,45 +255,36 @@ the role only exists if it's declared in the cluster's `managed.roles`. Miss thi
 app crashloops with `password authentication failed` / the Database reports
 `role "<app>" does not exist`. All five steps are required:
 
-1. **Managed role** — add an entry to `managed.roles` in
+1. **Role password** — copy an ExternalSecret in
+   `kubernetes/apps/postgres/role-passwords/app/externalsecrets.yml`. Change both names to
+   `<app>-role-password`, the `username`, the `homelab/rotated` date and the two Reflector
+   namespaces.
+2. **Managed role** — add an entry to `managed.roles` in
    `kubernetes/apps/postgres/cluster/app/cluster.yml` (`name`, `login: true`,
-   `passwordSecret.name: <app>-role-secret`). *This is what actually creates the role.*
-2. **Role password** — `<app>-role-secret` SealedSecret in the `postgres` namespace,
-   with the Reflector annotations below to mirror it into the app namespace.
+   `passwordSecret.name: <app>-role-password`). *This is what actually creates the role.*
 3. **Database CR** — a `Database` resource (`owner: <app>`) in the app's `database/app/`.
 4. **Backup** — add `<app>` to `kubernetes/apps/postgres/backup/app/databases.yml`
    (unless the app has its own quiesced backup CronJob).
 5. **Network policy** — add the app's pods, and its own backup Job if it has one, to
    `kubernetes/apps/postgres/cluster/app/networkpolicy.yml`.
 
-### Cross-Namespace Access via Reflector
+### Using it in the app
 
-Apps need the DB password in their own namespace. **Reflector** (in `kube-system`) mirrors the secret automatically.
-
-On the SealedSecret template in `kubernetes/apps/<app>/database/app/role-sealed.yml` (which
-seals to a Secret in the `postgres` namespace), add annotations:
-
-```yaml
-metadata:
-  name: myapp-role-secret
-  namespace: postgres
-  annotations:
-    reflector.v1.k8s.emberstack.com/reflection-allowed: "true"
-    reflector.v1.k8s.emberstack.com/reflection-allowed-namespaces: "myapp"
-    reflector.v1.k8s.emberstack.com/reflection-auto-enabled: "true"
-    reflector.v1.k8s.emberstack.com/reflection-auto-namespaces: "myapp"
-```
-
-Reflector watches for changes to `postgres/myapp-role-secret` and syncs it to `myapp/myapp-role-secret`. The app then references:
+**Reflector** (in `kube-system`) copies the Secret into the app's namespace, through the
+annotations in the ExternalSecret's `target.template`. The app references the copy:
 
 ```yaml
 env:
   - name: DB_PASSWORD
     valueFrom:
       secretKeyRef:
-        name: myapp-role-secret
+        name: myapp-role-password
         key: password
 ```
+
+Give the app's controller `reloader.stakater.com/auto: "true"`, or
+`secret.reloader.stakater.com/reload: myapp-role-password`, so that it restarts when the
+password changes.
 
 ---
 
