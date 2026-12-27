@@ -14,6 +14,7 @@ spec:
     - name: shared-gateway
     - name: sealed-secrets
     - name: keycloak-clients
+    - name: keycloak-client-secrets
   path: ./kubernetes/apps/freshrss/freshrss/app
   prune: true
   sourceRef:
@@ -29,3 +30,18 @@ spec:
       - kind: Secret
         name: cluster-secrets
         optional: false
+  patches:
+    - target:
+        kind: HelmRelease
+        name: freshrss
+      patch: |
+        - op: add
+          path: /spec/values/controllers/app/containers/app/env/OIDC_CLIENT_SECRET
+          value:
+            valueFrom:
+              secretKeyRef:
+                name: freshrss-oidc-client
+                key: secret
+        - op: replace
+          path: /spec/values/controllers/app/annotations/secret.reloader.stakater.com~1reload
+          value: freshrss-role-password,freshrss-oidc-client

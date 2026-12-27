@@ -10,9 +10,9 @@ Required env vars: `OIDC_CLIENT_CRYPTO_KEY` (session passphrase),
 `OIDC_REMOTE_USER_CLAIM`, `OIDC_X_FORWARDED_HEADERS` (real header names, not PHP var
 names, and only `X-Forwarded-Proto`: the Gateway sends no `X-Forwarded-Host` or `-Port`,
 and each listed header a request lacks logs a warning). The probes use `/api/`, which
-answers 200 without a login; `/` redirects to Keycloak. Client ID, client secret and the
-crypto key all come from the sealed `freshrss-oidc-secret` via `envFrom` — never inline
-them in the HelmRelease: the GitHub copy of this repo is public.
+answers 200 without a login; `/` redirects to Keycloak. The client secret is generated
+(`keycloak.md`); client ID and crypto key come from the sealed `freshrss-oidc-secret` via
+`envFrom` — never inline them in the HelmRelease: the GitHub copy of this repo is public.
 
 **FreshRSS reads its database password only from `data/config.php` on the volume**; the image
 ignores a `DB_PASS` variable. So the init container `db-password` writes the password from

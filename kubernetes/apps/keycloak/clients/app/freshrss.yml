@@ -19,5 +19,5 @@ spec:
     auth:
       method: client-secret
       secretRef:
-        name: freshrss-client-secret
+        name: freshrss-oidc-client
         key: secret
