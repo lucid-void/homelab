@@ -11,7 +11,7 @@ label (cluster-default `baseline`).
 
 **No chat or embedding model runs in the cluster.** Every LiteLLM model points at a server
 outside the cluster and is declared in `litellm/app/config-configmap.yml`; each server's
-address and key come from the `litellm-providers` Secret. The in-cluster server
+address and key come from OpenBao, entry `ai/litellm` (`openbao.md`, "Service tokens"). The in-cluster server
 (`llama-swap`, with the model names `local-smart`, `local-fast` and `local-embed`) was tried
 and deleted: on the CPU-only `llm-1` it decoded at 8.4–8.9 tok/s, so weigh that before bringing one back without a GPU.
 
@@ -62,15 +62,15 @@ Telegram bot (`design/decisions/telegram-bot.md`).
   cannot edit a Git model. Keys saved in the UI are encrypted with `LITELLM_SALT_KEY`:
   rotate it and they are unreadable, and a database restore needs the same key.
 - **A UI credential replaces a Git `credential_list` entry of the same name** — never reuse
-  a Git credential name in the UI: it would hide a wrong value in `litellm-providers`.
-- **Keep provider addresses out of Git and PR text** — they go in `litellm-providers` with
+  a Git credential name in the UI: it would hide a wrong value in OpenBao.
+- **Keep provider addresses out of Git and PR text** — they go in OpenBao with
   the keys, because the GitHub mirror is public.
 - **Write model costs as `3.0e-07`** (dot and signed exponent) — YAML reads `3e-7` as a string.
 - **`STORE_MODEL_IN_DB` also lets settings saved in the UI override `config.yaml`** — general,
   router and LiteLLM settings in the database win on conflict. A `store_model_in_db: true`
   saved there keeps the feature on even after the env var is removed.
 - **There is no cloud model or fallback, by choice.** Adding one is a new owner decision.
-  Seal its key apart from `litellm-secret` (in `litellm-providers` or its own Secret), so
+  Seal its key apart from `litellm-secret` (in the OpenBao entry `ai/litellm`), so
   re-sealing `litellm-secret` from the gitignored plaintext can't drop it.
 - **Never bump Clef's `python` image minor/major** — the venv at `/data/venv` is built by the `setup` initContainer on the `clef-data` PVC under the interpreter it first ran with; a new minor leaves it pointing at a missing interpreter and wrong-ABI wheels. Renovate is told to skip it (`.github/renovate.json`); to move, delete the venv on the PVC and let `setup` rebuild.
 - **Never run Clef from a GGUF in `llama-server`** — the community GGUFs hold only the Qwen
