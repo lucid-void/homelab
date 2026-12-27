@@ -13,7 +13,8 @@ embedded Valkey persists to an `emptyDir` at `/redis-data` — kept off NFS beca
 mounted at `/romm/library`, organised as `Games/roms/<platform>/…`.
 
 `ROMM_AUTH_SECRET_KEY` (session signing, ≥32 bytes, must stay stable) comes from the
-`romm-secret` SealedSecret. `HASHEOUS_API_ENABLED=true` gives keyless metadata; IGDB
+`romm-secret` SealedSecret. The IGDB keys come from OpenBao (`openbao.md`, "Service tokens").
+`HASHEOUS_API_ENABLED=true` gives keyless metadata; IGDB
 (Twitch dev app) is optional.
 
 OIDC via Keycloak: `client_secret_basic`, redirect `…/api/oauth/openid`. All `OIDC_*`

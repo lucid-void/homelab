@@ -2,6 +2,32 @@
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
 metadata:
+  name: &app romm-secrets
+  namespace: flux-system
+spec:
+  targetNamespace: media
+  commonMetadata:
+    labels:
+      app.kubernetes.io/name: *app
+  dependsOn:
+    - name: external-secrets-store
+  path: ./kubernetes/apps/media/romm/secrets
+  prune: true
+  sourceRef:
+    kind: GitRepository
+    name: home-kubernetes
+  wait: true
+  healthCheckExprs:
+    - apiVersion: external-secrets.io/v1
+      kind: ExternalSecret
+      current: has(status.conditions) && status.conditions.exists(c, c.type == 'Ready' && c.status == 'True')
+  interval: 30m
+  retryInterval: 2m
+  timeout: 2m
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
   name: &app romm
   namespace: flux-system
 spec:
@@ -13,6 +39,7 @@ spec:
     - name: media-nfs
     - name: shared-gateway
     - name: romm-database
+    - name: romm-secrets
   path: ./kubernetes/apps/media/romm/app
   prune: true
   sourceRef:
@@ -28,3 +55,14 @@ spec:
       - kind: Secret
         name: cluster-secrets
         optional: false
+  patches:
+    - target:
+        kind: HelmRelease
+        name: romm
+      patch: |
+        - op: test
+          path: /spec/values/controllers/app/containers/app/envFrom/1/secretRef/name
+          value: romm-igdb-secret
+        - op: replace
+          path: /spec/values/controllers/app/containers/app/envFrom/1/secretRef/name
+          value: romm-igdb-openbao
