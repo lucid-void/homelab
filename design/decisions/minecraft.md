@@ -18,7 +18,7 @@ Routing is raw TCP, not the Gateway: **Velocity** (Service `minecraft-proxy`, im
 `itzg/mc-proxy`, pinned to a **3.x** build) owns `172.16.20.52:25565` on its own
 pool-b address (`lbipam.cilium.io/ips`) and selects the backend from the handshake
 hostname via `[forced-hosts]`. Backends run `ONLINE_MODE=FALSE`, trusting Velocity's
-signed modern forwarding (`velocity-secret`); Services stay ClusterIP-only.
+signed modern forwarding (`velocity-openbao`, from OpenBao); Services stay ClusterIP-only.
 `proxies.velocity.*` is applied via itzg `PATCH_DEFINITIONS` as a patch against
 `paper-global.yml`, not a mounted replacement.
 
