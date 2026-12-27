@@ -43,7 +43,7 @@ spec:
         login: true
         inherit: true
         passwordSecret:
-          name: freshrss-role-secret
+          name: freshrss-role-password
       - name: paperless
         login: true
         inherit: true
