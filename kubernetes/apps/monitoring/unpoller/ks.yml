@@ -2,6 +2,32 @@
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
 metadata:
+  name: &app unpoller-secrets
+  namespace: flux-system
+spec:
+  targetNamespace: monitoring
+  commonMetadata:
+    labels:
+      app.kubernetes.io/name: *app
+  dependsOn:
+    - name: external-secrets-store
+  path: ./kubernetes/apps/monitoring/unpoller/secrets
+  prune: true
+  sourceRef:
+    kind: GitRepository
+    name: home-kubernetes
+  wait: true
+  healthCheckExprs:
+    - apiVersion: external-secrets.io/v1
+      kind: ExternalSecret
+      current: has(status.conditions) && status.conditions.exists(c, c.type == 'Ready' && c.status == 'True')
+  interval: 30m
+  retryInterval: 2m
+  timeout: 2m
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
   name: &app unpoller
   namespace: flux-system
 spec:
@@ -12,6 +38,7 @@ spec:
   dependsOn:
     - name: vm-stack
     - name: sealed-secrets
+    - name: unpoller-secrets
   path: ./kubernetes/apps/monitoring/unpoller/app
   prune: true
   sourceRef:
@@ -27,3 +54,28 @@ spec:
   wait: true
   interval: 30m
   timeout: 5m
+  patches:
+    - target:
+        kind: Deployment
+        name: unpoller
+      patch: |
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata:
+          name: unpoller
+        spec:
+          template:
+            spec:
+              containers:
+                - name: unpoller
+                  env:
+                    - name: UP_UNIFI_DEFAULT_USER
+                      valueFrom:
+                        secretKeyRef:
+                          name: unpoller-openbao
+                          key: UP_UNIFI_DEFAULT_USER
+                    - name: UP_UNIFI_DEFAULT_PASS
+                      valueFrom:
+                        secretKeyRef:
+                          name: unpoller-openbao
+                          key: UP_UNIFI_DEFAULT_PASS

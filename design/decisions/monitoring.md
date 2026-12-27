@@ -64,7 +64,7 @@ overrun it would prevent.
 ### UnPoller — UniFi network metrics
 
 `monitoring/unpoller` logs in to the UDM SE (`https://172.16.20.254`) with a local
-read-only account, sealed as `unpoller-credentials`. The five dashboards are upstream's
+read-only account from the OpenBao entry `monitoring/unpoller`. The five dashboards are upstream's
 set for sites, clients, gateway, switches and access points, pointed at the
 `VictoriaMetrics` datasource.
 
