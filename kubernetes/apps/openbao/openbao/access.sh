@@ -262,6 +262,12 @@ app_secrets() {
   copy_secret monitoring/telegram-bot monitoring freshrss-api-secret FRESHRSS_USER FRESHRSS_API_PASSWORD
   copy_secret media/tdarr media tdarr-api apiKey
   copy_secret media/tdarr monitoring tdarr-exporter-api TDARR_API_KEY=apiKey # one key, two Secrets
+  copy_secret ai/litellm ai litellm-providers SPARK1_API_BASE SPARK1_API_KEY SPARK2_API_BASE SPARK2_API_KEY
+  copy_secret monitoring/unpoller monitoring unpoller-credentials UP_UNIFI_DEFAULT_USER UP_UNIFI_DEFAULT_PASS
+  copy_secret media/minecraft media minecraft-secret RCON_PASSWORD
+  copy_secret media/minecraft-proxy media velocity-secret CFG_VELOCITY_SECRET
+  copy_secret media/minecraft-proxy media velocity-secret forwarding.secret=CFG_VELOCITY_SECRET # one value, two keys
+  copy_secret degoog/degoog degoog degoog-secret DEGOOG_SETTINGS_PASSWORDS
   [ "$different" = 0 ] \
     || die "$different value(s) in OpenBao differ or are missing. Those entries were left alone. Do not merge a move of that app"
   say "Every value is in OpenBao and equal to its sealed copy. Changes made: $changed."

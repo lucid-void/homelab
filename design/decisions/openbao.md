@@ -257,10 +257,15 @@ nobody could open it to read them.
 
 | Entry in `kv` | Secret ESO writes | Sealed copy | A new value reaches the app |
 |---|---|---|---|
+| `ai/litellm` | `ai/litellm-providers-openbao` | `litellm-providers` | Reloader restarts LiteLLM |
+| `degoog/degoog` | `degoog/degoog-openbao` | `degoog-secret` | Reloader restarts Degoog; everyone logs in to its settings again |
 | `renovate/renovate` | `renovate/renovate-openbao` | `renovate-secret` | at its next hourly run |
+| `media/minecraft` | `media/minecraft-openbao` | `minecraft-secret` | Reloader restarts the servers that run |
+| `media/minecraft-proxy` | `media/velocity-openbao` | `velocity-secret`, one value under two keys | Reloader restarts the proxy and the servers that run; players drop |
 | `media/romm` | `media/romm-igdb-openbao` | `romm-igdb-secret` | Reloader restarts RomM |
 | `media/tdarr` | `media/tdarr-api-openbao`, `monitoring/tdarr-exporter-openbao` | `tdarr-api`, `tdarr-exporter-api` | Reloader restarts the node and the exporter; the node's running encode starts over |
 | `monitoring/telegram-bot` | `monitoring/freshrss-api-openbao` | `freshrss-api-secret` | Reloader restarts the bot |
+| `monitoring/unpoller` | `monitoring/unpoller-openbao` | `unpoller-credentials` | Reloader restarts UnPoller |
 
 **Change a token:**
 
@@ -280,6 +285,15 @@ means step 4 is still open.
 - `gitea-runner-secret` and `gitea-runner-nix-secret`: a registration token is used once per
   runner, which then keeps its own credential on its PVC. The pods mount the Secret at every
   start, so moving it would only add a way for the PR checks to stop.
+- `keycloak-smtp` and everything else Keycloak and its realm need: people log in to OpenBao
+  through Keycloak, so Keycloak must not wait for OpenBao.
+- `gotify-secret` of the backup jobs: they report failures, like `telegram-secret`. Most copies
+  are not sealed at all: the `gotify-bootstrap` Job creates them.
+- Keys that encrypt data or sign sessions (LiteLLM's `litellm-secret`, the `SECRET_KEY` kind):
+  until an OpenBao restore has worked. Losing such a key loses the data.
+- `kavita-admin-secret`: it creates the first admin. Kavita keeps its own copy after that, so a
+  new value in OpenBao would not change the password and would break the bootstrap Job's login.
+- OIDC client secrets: they need a plan of their own, because Keycloak holds the other half.
 
 ## Adding an app
 
