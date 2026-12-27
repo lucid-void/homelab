@@ -64,8 +64,9 @@ overrun it would prevent.
 ### UnPoller — UniFi network metrics
 
 `monitoring/unpoller` logs in to the UDM SE (`https://172.16.20.254`) with a local
-read-only account, sealed as `unpoller-credentials`. The dashboards are upstream's
-set for sites, clients, gateway and switches, pointed at the `VictoriaMetrics` datasource.
+read-only account, sealed as `unpoller-credentials`. The five dashboards are upstream's
+set for sites, clients, gateway, switches and access points, pointed at the
+`VictoriaMetrics` datasource.
 
 - **It cannot show which addresses a client talks to.** UnPoller has no collector for
   UniFi's traffic flows, so it can't find a device that uses `1.1.1.1` directly. That is
@@ -77,6 +78,10 @@ set for sites, clients, gateway and switches, pointed at the `VictoriaMetrics` d
 - **The UDM's certificate is not verified.** It is self-signed for `unifi.local`, not for its
   IP. Pinning it (`ssl_cert_paths`) would break polling each time the UDM renews it, so
   the account must stay read-only and used for nothing else.
+- **Two access point metrics exist but stay at 0**: `unpoller_device_vap_ccq_ratio` (on the
+  U7 Pros) and `unpoller_device_bytes_total` (on every access point). The access point
+  dashboard uses `unpoller_device_vap_satisfaction_ratio` and the summed per-network byte
+  counters instead. Satisfaction is `-0.01` for a network with no clients, so filter `>= 0`.
 - **Keep the dashboards' ConfigMaps out of Flux substitution** (the `substitute: disabled`
   annotation): one of them contains `${__series.name}`, which Flux would blank.
 

@@ -26,3 +26,6 @@ configMapGenerator:
   - name: grafana-dashboard-unifi-switches
     files:
       - unifi-switches.json=./switches.dashboard
+  - name: grafana-dashboard-unifi-access-points
+    files:
+      - unifi-access-points.json=./access-points.dashboard
