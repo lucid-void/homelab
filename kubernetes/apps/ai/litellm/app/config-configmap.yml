@@ -6,7 +6,67 @@ metadata:
   namespace: ai
 data:
   config.yaml: |
-    model_list: []
+    model_list:
+      - model_name: openai/glimmer
+        litellm_params:
+          model: openai/glimmer
+          custom_llm_provider: openai
+          litellm_credential_name: local-spark1
+        model_info:
+          input_cost_per_token: 3.0e-07
+          output_cost_per_token: 1.2e-06
+          cache_read_input_token_cost: 4.0e-08
+          max_input_tokens: 524288
+          max_output_tokens: 524288
+          max_tokens: 524288
+          supports_vision: false
+          supports_reasoning: true
+          supports_function_calling: true
+          reasoning_effort_levels: [low, medium, high, xhigh]
+      - model_name: openai/nano
+        litellm_params:
+          model: openai/nano
+          custom_llm_provider: openai
+          litellm_credential_name: local-spark1
+        model_info:
+          input_cost_per_token: 1.05e-07
+          output_cost_per_token: 3.0e-07
+          cache_read_input_token_cost: 1.05e-07
+          max_input_tokens: 524288
+          max_output_tokens: 524288
+          max_tokens: 524288
+          supports_vision: false
+          supports_reasoning: true
+          supports_function_calling: true
+          reasoning_effort_levels: [low, high, max]
+      - model_name: Qwen4
+        litellm_params:
+          model: qwen4-35b-a3b-fp8
+          custom_llm_provider: hosted_vllm
+          litellm_credential_name: local-spark2
+        model_info:
+          input_cost_per_token: 6.0e-08
+          output_cost_per_token: 3.6e-07
+          cache_read_input_token_cost: 3.0e-09
+          max_input_tokens: 262144
+          max_output_tokens: 32768
+          max_tokens: 262144
+          supports_vision: true
+          supports_reasoning: true
+          supports_function_calling: true
+          reasoning_effort_levels: [low, high, xhigh]
+
+    credential_list:
+      - credential_name: local-spark1
+        credential_values:
+          api_base: os.environ/SPARK1_API_BASE
+          api_key: os.environ/SPARK1_API_KEY
+        credential_info: {}
+      - credential_name: local-spark2
+        credential_values:
+          api_base: os.environ/SPARK2_API_BASE
+          api_key: os.environ/SPARK2_API_KEY
+        credential_info: {}
 
     general_settings:
       master_key: os.environ/LITELLM_MASTER_KEY

@@ -41,6 +41,8 @@ spec:
             envFrom:
               - secretRef:
                   name: litellm-oidc-secret
+              - secretRef:
+                  name: litellm-providers
             env:
               TZ: Europe/Brussels
               PROXY_BASE_URL: https://llm.${CLUSTER_DOMAIN}

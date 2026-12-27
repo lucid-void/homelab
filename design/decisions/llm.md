@@ -9,11 +9,11 @@
 `LiteLLM` routes requests at `llm.<domain>`; there is no chat UI. Namespace `ai`, no PSA
 label (cluster-default `baseline`).
 
-**No chat or embedding model runs in the cluster.** Every LiteLLM model is added in its
-admin UI, points at a server outside the cluster, and lives only in Postgres; `model_list`
-in Git is empty. The in-cluster server (`llama-swap`, with the model names `local-smart`,
-`local-fast` and `local-embed`) was tried and deleted: on the CPU-only `llm-1` it decoded
-at 8.4–8.9 tok/s, so weigh that before bringing one back without a GPU.
+**No chat or embedding model runs in the cluster.** Every LiteLLM model points at a server
+outside the cluster and is declared in `litellm/app/config-configmap.yml`; each server's
+address and key come from the `litellm-providers` Secret. The in-cluster server
+(`llama-swap`, with the model names `local-smart`, `local-fast` and `local-embed`) was tried
+and deleted: on the CPU-only `llm-1` it decoded at 8.4–8.9 tok/s, so weigh that before bringing one back without a GPU.
 
 ## Clef (decision model)
 
@@ -56,16 +56,22 @@ Telegram bot (`design/decisions/telegram-bot.md`).
   key** — a key minted before a model existed rejects it with an unhelpful
   key-not-allowed-to-access-model error rather than erroring usefully; adding a model
   means updating existing keys via `/key/update`.
-- **Models added in LiteLLM's admin UI are not in Git** — `STORE_MODEL_IN_DB: "True"`
-  stores them in the `litellm` database. An entry in Git's `model_list` would load next to
-  them, but the UI cannot edit it. Their provider keys are encrypted with `LITELLM_SALT_KEY`:
+- **Add and change models in Git, not in the admin UI** — `STORE_MODEL_IN_DB: "True"` stays
+  on, so a model saved in the UI lands in the `litellm` database and loads next to the Git
+  ones; under the same `model_name` the router splits requests between the two. The UI
+  cannot edit a Git model. Keys saved in the UI are encrypted with `LITELLM_SALT_KEY`:
   rotate it and they are unreadable, and a database restore needs the same key.
+- **A UI credential replaces a Git `credential_list` entry of the same name** — never reuse
+  a Git credential name in the UI: it would hide a wrong value in `litellm-providers`.
+- **Keep provider addresses out of Git and PR text** — they go in `litellm-providers` with
+  the keys, because the GitHub mirror is public.
+- **Write model costs as `3.0e-07`** (dot and signed exponent) — YAML reads `3e-7` as a string.
 - **`STORE_MODEL_IN_DB` also lets settings saved in the UI override `config.yaml`** — general,
   router and LiteLLM settings in the database win on conflict. A `store_model_in_db: true`
   saved there keeps the feature on even after the env var is removed.
 - **There is no cloud model or fallback, by choice.** Adding one is a new owner decision.
-  If it goes in Git, seal its key as its own
-  Secret, so re-sealing `litellm-secret` from the gitignored plaintext can't drop it.
+  Seal its key apart from `litellm-secret` (in `litellm-providers` or its own Secret), so
+  re-sealing `litellm-secret` from the gitignored plaintext can't drop it.
 - **Never bump Clef's `python` image minor/major** — the venv at `/data/venv` is built by the `setup` initContainer on the `clef-data` PVC under the interpreter it first ran with; a new minor leaves it pointing at a missing interpreter and wrong-ABI wheels. Renovate is told to skip it (`.github/renovate.json`); to move, delete the venv on the PVC and let `setup` rebuild.
 - **Never run Clef from a GGUF in `llama-server`** — the community GGUFs hold only the Qwen
   backbone; the `joint_head` is a separate file and the decision logic is Cloudflare's
@@ -98,7 +104,7 @@ kubectl get node llm-1 -o jsonpath='{.status.allocatable.memory}{"\n"}'
 # only DaemonSets, Clef and the Tdarr node should land here
 kubectl get pods -A --field-selector spec.nodeName=llm-1
 
-# models LiteLLM serves (all from its database)
+# models LiteLLM serves
 curl -s https://llm.<domain>/v1/models -H "Authorization: Bearer <virtual-key>"
 
 # end to end through the router
