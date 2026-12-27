@@ -9,6 +9,8 @@ spec:
   commonMetadata:
     labels:
       app.kubernetes.io/name: *app
+  dependsOn:
+    - name: keycloak-client-secrets
   path: ./kubernetes/apps/media/servarr-proxy/app
   prune: true
   sourceRef:
@@ -24,3 +26,28 @@ spec:
       - kind: Secret
         name: cluster-secrets
         optional: false
+  patches:
+    - target:
+        kind: HelmRelease
+        name: servarr-proxy
+      patch: |
+        - op: replace
+          path: /spec/values/controllers/sonarr/containers/app/env/OAUTH2_PROXY_CLIENT_SECRET/valueFrom/secretKeyRef
+          value:
+            name: servarr-oidc-client
+            key: secret
+        - op: replace
+          path: /spec/values/controllers/radarr/containers/app/env/OAUTH2_PROXY_CLIENT_SECRET/valueFrom/secretKeyRef
+          value:
+            name: servarr-oidc-client
+            key: secret
+        - op: replace
+          path: /spec/values/controllers/prowlarr/containers/app/env/OAUTH2_PROXY_CLIENT_SECRET/valueFrom/secretKeyRef
+          value:
+            name: servarr-oidc-client
+            key: secret
+        - op: replace
+          path: /spec/values/controllers/bazarr/containers/app/env/OAUTH2_PROXY_CLIENT_SECRET/valueFrom/secretKeyRef
+          value:
+            name: servarr-oidc-client
+            key: secret

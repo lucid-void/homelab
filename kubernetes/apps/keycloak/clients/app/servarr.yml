@@ -25,5 +25,5 @@ spec:
     auth:
       method: client-secret
       secretRef:
-        name: servarr-client-secret
+        name: servarr-oidc-client
         key: secret
