@@ -2,6 +2,32 @@
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
 metadata:
+  name: &app degoog-secrets
+  namespace: flux-system
+spec:
+  targetNamespace: degoog
+  commonMetadata:
+    labels:
+      app.kubernetes.io/name: *app
+  dependsOn:
+    - name: external-secrets-store
+  path: ./kubernetes/apps/degoog/degoog/secrets
+  prune: true
+  sourceRef:
+    kind: GitRepository
+    name: home-kubernetes
+  wait: true
+  healthCheckExprs:
+    - apiVersion: external-secrets.io/v1
+      kind: ExternalSecret
+      current: has(status.conditions) && status.conditions.exists(c, c.type == 'Ready' && c.status == 'True')
+  interval: 30m
+  retryInterval: 2m
+  timeout: 2m
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
   name: &app degoog
   namespace: flux-system
 spec:
@@ -11,6 +37,7 @@ spec:
       app.kubernetes.io/name: *app
   dependsOn:
     - name: shared-gateway
+    - name: degoog-secrets
   path: ./kubernetes/apps/degoog/degoog/app
   prune: true
   sourceRef:
@@ -26,3 +53,14 @@ spec:
       - kind: Secret
         name: cluster-secrets
         optional: false
+  patches:
+    - target:
+        kind: HelmRelease
+        name: degoog
+      patch: |
+        - op: test
+          path: /spec/values/controllers/app/containers/app/env/DEGOOG_SETTINGS_PASSWORDS/valueFrom/secretKeyRef/name
+          value: degoog-secret
+        - op: replace
+          path: /spec/values/controllers/app/containers/app/env/DEGOOG_SETTINGS_PASSWORDS/valueFrom/secretKeyRef/name
+          value: degoog-openbao
