@@ -19,5 +19,5 @@ spec:
     auth:
       method: client-secret
       secretRef:
-        name: paperless-client-secret
+        name: paperless-oidc-client
         key: secret

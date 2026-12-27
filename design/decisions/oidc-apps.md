@@ -29,8 +29,8 @@ path shape is `/accounts/oidc/<provider_id>/`, not `/accounts/<provider_id>/`. M
 set `PAPERLESS_APPS: "allauth.socialaccount.providers.openid_connect"`, or the provider
 is never registered in `INSTALLED_APPS` and the login button never appears. Also needs
 `PAPERLESS_ACCOUNT_DEFAULT_HTTP_PROTOCOL=https` and
-`PAPERLESS_ACCOUNT_EMAIL_VERIFICATION=none`. Config lives in the sealed
-`paperless-oidc-secret`.
+`PAPERLESS_ACCOUNT_EMAIL_VERIFICATION=none`. The JSON is a template in
+`kubernetes/apps/keycloak/client-secrets/app/externalsecrets.yml`.
 
 **`provider_id` is part of the callback URI**, so changing it changes the URI that must
 be registered on the IdP side, and it also keys the `socialaccount_socialaccount` rows
