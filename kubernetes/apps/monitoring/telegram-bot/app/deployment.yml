@@ -61,6 +61,10 @@ spec:
             - secretRef:
                 name: freshrss-api-secret
                 optional: true
+            # Same keys from OpenBao; the last one wins. Optional, so alerts never wait for OpenBao.
+            - secretRef:
+                name: freshrss-api-openbao
+                optional: true
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true

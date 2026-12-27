@@ -85,8 +85,11 @@ on the class. The core needs no change.
   most 20 s: once that budget is spent the remaining low-priority messages are forwarded
   unjudged and no drops are recorded. Mute is checked before each message, so muting mid-batch
   stops judging.
-- **The news module needs the sealed `freshrss-api-secret`** (`FRESHRSS_USER`,
-  `FRESHRSS_API_PASSWORD` = FreshRSS's API password, which bypasses OIDC/2FA). Without it the
+- **The news module needs `FRESHRSS_USER` and `FRESHRSS_API_PASSWORD`** (FreshRSS's API password,
+  which bypasses OIDC/2FA). They come from OpenBao (`openbao.md`, "Service tokens"), and from the
+  sealed `freshrss-api-secret` while `freshrss-api-openbao` does not exist. **Keep both optional
+  and never let this app depend on `telegram-bot-secrets`**, or alerts wait for OpenBao. Reloader
+  does not react to a Secret that first appears; it does to every later change. Without them the
   module is simply not registered and the log says so; it needs BOTH keys non-empty.
   `DIGEST_HOURS` is validated (a comma list of hours 0-23; any bad value logs and falls back
   to 8,18).
