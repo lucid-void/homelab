@@ -12,6 +12,7 @@ spec:
   dependsOn:
     - name: shared-gateway
     - name: am-gotify-bridge
+    - name: keycloak-client-secrets
   path: ./kubernetes/apps/monitoring/vm-stack/app
   prune: true
   sourceRef:
@@ -27,3 +28,19 @@ spec:
   wait: false
   interval: 30m
   timeout: 15m
+  patches:
+    - target:
+        kind: HelmRelease
+        name: vm-stack
+      patch: |
+        - op: add
+          path: /spec/values/grafana/envValueFrom
+          value:
+            GF_AUTH_GENERIC_OAUTH_CLIENT_SECRET:
+              secretKeyRef:
+                name: grafana-oidc-client
+                key: secret
+        - op: add
+          path: /spec/values/grafana/annotations
+          value:
+            secret.reloader.stakater.com/reload: grafana-oidc-client
