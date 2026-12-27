@@ -290,8 +290,9 @@ password changes.
 
 ## OIDC Client Secrets
 
-Every app's OIDC credentials are **sealed in git**, not issued by the IdP. Each
-`KeycloakOIDCClient` CR points at a `keycloak/<app>-client-secret` via
+An app's OIDC client secret is **sealed in git** or **generated in the cluster**, never issued
+by the IdP. Generated ones: `design/decisions/keycloak.md`, "Generated client secrets". For a
+sealed one, the `KeycloakOIDCClient` CR points at a `keycloak/<app>-client-secret` via
 `client.auth.secretRef`, and the matching app-side Secret carries the same value in
 whatever shape the app wants. Two formats are used:
 

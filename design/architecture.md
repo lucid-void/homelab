@@ -176,8 +176,8 @@ namespace backed by CNPG Postgres, deployed by the official Keycloak Operator.
   (`design/decisions/oauth2-proxy.md`)
 - changedetection and Suwayomi get the same, each with its own client. changedetection's API
   and feeds stay open and rely on its key and token; Suwayomi has no open path
-- OIDC clients are `KeycloakOIDCClient` CRs, each with a sealed client secret that git
-  owns rather than one the IdP issues
+- OIDC clients are `KeycloakOIDCClient` CRs, each with a client secret that is
+  sealed in git or generated in the cluster, never issued by the IdP
 
 ---
 

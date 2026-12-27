@@ -7,6 +7,7 @@
 - Current state
 - Client provisioning
 - Per-service entitlement
+- Generated client secrets
 - Role claims — how `admin` reaches an app
 - Account re-linking — the cost of changing IdP
 - Realm mail
@@ -196,10 +197,49 @@ Drive the admin REST API over `https://sso.<domain>` instead, and re-read with a
 full GET. Clearing a flow override needs a full client PUT with the field set to
 `{"browser": "", "direct_grant": ""}` — sending `{}` is treated as no change.
 
-**Client secrets are owned by git**, sealed, named `keycloak/<app>-client-secret`, and
-handed to Keycloak through `client.auth.secretRef`. A realm rebuild therefore does not
-reissue credentials — the opposite of the Zitadel arrangement, where a DB reset
-silently rotated every app's secret.
+## Generated client secrets
+
+A client secret is either sealed in git, as `keycloak/<app>-client-secret` with a second sealed
+copy for the app, or generated in the cluster. Generated: Suwayomi. The operator hands it to
+Keycloak through `client.auth.secretRef`.
+
+`kubernetes/apps/keycloak/client-secrets/` (Kustomization `keycloak-client-secrets`) holds one
+`Password` generator, `oidc-client`, and one ExternalSecret per client. The settings and what
+makes a new value are the same as for database passwords: `cnpg.md`, "Generated passwords".
+
+```
+ExternalSecret ──> Secret keycloak/<app>-oidc-client ──> Keycloak operator writes it into the client
+                                                    └──> Reflector copy in the app's namespace ──> Reloader restarts the app
+```
+
+**Rotate:** change the client's `homelab/rotated` annotation in `externalsecrets.yml` and merge.
+The app has the new value within seconds. The operator only looks every 60 seconds, so logins
+fail for up to a minute, on the callback page. An open session that refreshes in that minute fails
+the same way, and works again after it. A changed `secretRef` is taken at once.
+
+- **`keycloak-clients` does not wait for `keycloak-client-secrets`.** Without the Secret, only
+  that client reports `HasErrors` and keeps its old value in Keycloak; the operator tries again
+  by itself. The app does wait, so both sides stay on the old value while ESO is down.
+- **After restoring an older Keycloak database, rotate every generated secret.** The database
+  holds an old value, and the operator only writes when the hash in the client's status changes.
+- **A deleted Secret does not come back.** Rotate to repair it.
+
+**Move another client here:**
+
+1. Copy the ExternalSecret. Change the names, the annotation date and the Reflector namespaces.
+   Keep the `operator.keycloak.org/kind` label. An app that needs the value inside a JSON or YAML
+   block, or under another name, gets an extra key under `template.data`.
+2. Point the client's `secretRef` at `<app>-oidc-client`.
+3. In the app's `ks.yml`, add `dependsOn: keycloak-client-secrets` and point the app at the copy
+   with `patches`, as Suwayomi's does. Only the client secret moves: a cookie secret, crypto key
+   or `AUTH_SECRET` in the same sealed file stays where it is.
+4. Check that Reloader restarts the app on the new Secret, and that the app takes the value at
+   every start. An app that keeps it in its own settings cannot move.
+5. Keep both sealed files until the app has run on the new Secret for a while.
+
+**These stay sealed:** `openbao` (it keeps its own copy, see `openbao.md`), `keycloak-admin` (made
+by hand in the master realm, and without it the operator can write no client at all), and
+`proxmox`, `jellyfin` and `crosswatch` (typed in by hand on the other side).
 
 ## Role claims — how `admin` reaches an app
 
@@ -305,7 +345,8 @@ next restart, which can be days later.
   form-encoded client-credentials body, and Keycloak answers `401
   invalid_client_credentials` while the stored secret matches byte-for-byte.
 - **Label every client Secret `operator.keycloak.org/kind: KeycloakOIDCClient`**, in the
-  SealedSecret's `spec.template.metadata.labels`. Since operator 26.8 an unlabelled Secret
+  SealedSecret's `spec.template.metadata.labels` or the ExternalSecret's
+  `target.template.metadata.labels`. Since operator 26.8 an unlabelled Secret
   fails reconciliation with `Secret ... not found with ... label`. Logins keep working and
   `keycloak-clients` runs `wait: false`, so nothing reports it: all eleven clients failed
   for 11 days after the bump in #263, and role and secret changes silently did nothing.

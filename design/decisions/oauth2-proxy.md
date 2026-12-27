@@ -126,6 +126,10 @@ Behind the login on purpose:
 
 ## Create or rotate the secrets
 
+**Suwayomi's client secret is generated**: rotate it as in `keycloak.md`, "Generated client
+secrets". Open sessions survive that. The script below does not change it for `suwayomi`; it only
+makes a new cookie secret there, which signs everyone out.
+
 Makes a random client secret and cookie secret in memory and writes both sealed files.
 Nothing is printed. From the repo root, for `servarr`; for another client change the three
 arguments on the first line (client, namespace, folder of the proxy):
@@ -160,7 +164,7 @@ YAML
 EOF
 ```
 
-Rotating signs everyone out. Commit both files together: they hold the same client secret.
+Rotating with this script signs everyone out. Commit both files together: they hold the same client secret.
 
 ## Add an app
 

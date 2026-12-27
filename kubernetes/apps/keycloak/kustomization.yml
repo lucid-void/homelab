@@ -7,5 +7,6 @@ resources:
   - ./operator/ks.yml
   - ./keycloak/ks.yml
   - ./realm/ks.yml
+  - ./client-secrets/ks.yml
   - ./clients/ks.yml
   - ./entitlements/ks.yml

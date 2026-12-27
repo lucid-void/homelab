@@ -57,7 +57,7 @@ Every service is reachable only on the internal network or via Netbird VPN.
 | Service | Namespace | Kind | Hostname | Auth | Notes |
 |---|---|---|---|---|---|
 | Keycloak | keycloak | Keycloak CR (operator) | `sso.<domain>` | Self (OIDC provider) | **The identity provider.** Official Keycloak Operator from a tag-pinned GitRepository; realm `homelab` from a `KeycloakRealmImport`; CNPG Postgres. Service is `keycloak-service`. Realm mail via a socat sidecar to the Proton Bridge |
-| Keycloak clients | keycloak | KeycloakOIDCClient CRs | — | — | One CR per app under `kubernetes/apps/keycloak/clients/`, each with a sealed `<app>-client-secret` that git owns. Requires the EXPERIMENTAL `client-admin-api:v2` server feature |
+| Keycloak clients | keycloak | KeycloakOIDCClient CRs | — | — | One CR per app under `kubernetes/apps/keycloak/clients/`, each with a client secret that is sealed or generated in the cluster (`design/decisions/keycloak.md`). Requires the EXPERIMENTAL `client-admin-api:v2` server feature |
 | keycloak-entitlements | keycloak | Job | — | — | Converges role mappers, groups, group→role mappings and browser-flow gates from `entitlements.conf`. Re-runs ~hourly and reports changes to Gotify. See `design/decisions/keycloak.md` |
 | sso-audit | postgres | CronJob | — | — | Daily 07:15. Read-only comparison of Keycloak's gates and admin roles against Gitea, Immich, Paperless and RomM; mismatches go to Gotify |
 

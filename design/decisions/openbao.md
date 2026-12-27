@@ -293,7 +293,8 @@ means step 4 is still open.
   until an OpenBao restore has worked. Losing such a key loses the data.
 - `kavita-admin-secret`: it creates the first admin. Kavita keeps its own copy after that, so a
   new value in OpenBao would not change the password and would break the bootstrap Job's login.
-- OIDC client secrets: they need a plan of their own, because Keycloak holds the other half.
+- OIDC client secrets: Keycloak must not wait for OpenBao. They are generated in the cluster or
+  stay sealed: `keycloak.md`, "Generated client secrets".
 
 ## Adding an app
 
