@@ -103,6 +103,8 @@ Within `kubernetes/apps/`, each namespace has a top-level `kustomization.yml` th
 gateway-api
   └── cilium
         └── cilium-config (L2 pools)
+        └── external-secrets
+              └── postgres-role-passwords ─→ postgres-cluster
         └── sealed-secrets
               └── cert-manager
                     └── cert-manager-config (ClusterIssuer)

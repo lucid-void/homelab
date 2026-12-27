@@ -24,7 +24,8 @@ openbao-unseal (SealedSecret) ──unseals──> OpenBao ──ESO──> Secr
   unseals itself. One replica may be lost; with two lost, reads stop but every Secret ESO
   already wrote stays.
 - **ESO** uses its HashiCorp Vault provider, which ESO documents for OpenBao. Its native
-  OpenBao provider is still alpha.
+  OpenBao provider is still alpha. ESO also generates Bazarr's database password, which is in
+  neither OpenBao nor Sealed Secrets: `cnpg.md`, "Generated passwords".
 - **Why OpenBao**: the ESO store. Infisical was rejected because its
   SSO needs a paid licence.
 - **Login**: Keycloak client `openbao`, admin only. Role `admin` has to be named; without a
@@ -262,8 +263,10 @@ Only for a secret that is not in the list under "No circular dependency".
 2. Once Homebox runs on that, remove the `homebox-secrets` Kustomization. Its ExternalSecret
    has to go while ESO still runs, because ESO clears its finalizer. The Secret
    `homebox-openbao` stays; nothing in git manages it any more, so delete it by hand.
-3. Then remove `kubernetes/apps/external-secrets/` and `kubernetes/apps/openbao/`, the
-   Keycloak client and its `entitlements.conf` block, and the monitoring entries.
+3. Then remove `kubernetes/apps/external-secrets/external-secrets/store/` with its
+   Kustomization and `kubernetes/apps/openbao/`, the
+   Keycloak client and its `entitlements.conf` block, and the monitoring entries. Keep ESO
+   itself: `postgres-cluster` depends on it.
 4. The `openbao` namespace and its PVCs stay on purpose (`prune: disabled`). Delete them by
    hand when nothing in them is needed; deleting the PVCs deletes the data.
 
@@ -276,8 +279,8 @@ Only for a secret that is not in the list under "No circular dependency".
 - **Always `creationPolicy: Orphan`, never `Owner` (the default).** `Owner` ties the Secret to
   the ExternalSecret: a revert, a prune or an ESO uninstall deletes the Secret the app runs
   on, and `deletionPolicy: Retain` does not stop that. The price: a
-  Secret deleted by hand returns at the next refresh, not at once, and an unused one has to
-  be cleaned up by hand.
+  Secret deleted by hand returns at the next refresh, not at once (with `refreshPolicy:
+  OnChange` not at all), and an unused one has to be cleaned up by hand.
 - **A new client of OpenBao needs a rule in `networkpolicy.yml`**, or it times out. That
   includes a renamed ESO release or backup job: both are matched by `app.kubernetes.io/name`.
 - **Use the `-distroless` image.** The Alpine and UBI variants carried Critical CVEs, which

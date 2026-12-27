@@ -24,6 +24,8 @@ spec:
   values:
     controllers:
       app:
+        annotations:
+          secret.reloader.stakater.com/reload: bazarr-role-password
         replicas: 1
         containers:
           app:
@@ -42,7 +44,7 @@ spec:
               POSTGRES_PASSWORD:
                 valueFrom:
                   secretKeyRef:
-                    name: bazarr-role-secret
+                    name: bazarr-role-password
                     key: password
             probes:
               liveness: &probes

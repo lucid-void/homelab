@@ -20,6 +20,9 @@ may move to OpenBao, but getting an OpenBao backup back is unproven, a risk the 
 keep the sealed copy of a moved secret until a restore has worked. OpenBao's own unseal key,
 break-glass password and OIDC secret stay sealed for good.
 
+One more exception: Bazarr's database password is in git in no form and not in OpenBao.
+External Secrets generates it in the cluster (`design/decisions/cnpg.md`, "Generated passwords").
+
 ---
 
 ## Sealed Secrets
@@ -235,13 +238,15 @@ here: kubeseal and the key backup.
 
 ## CNPG Database Passwords
 
-CloudNativePG automatically creates a Secret for each managed role:
+Each managed role has one Secret in the `postgres` namespace, which CNPG reads:
 
 ```
 postgres/<app>-role-secret  →  key: password
 ```
 
-These are the **single source of truth** for database passwords. They are not SealedSecrets — CNPG manages them directly.
+These are the **single source of truth** for database passwords. They are SealedSecrets,
+except `postgres/bazarr-role-password`, which External Secrets generates
+(`design/decisions/cnpg.md`, "Generated passwords").
 
 ### Onboarding a new app database (full recipe)
 

@@ -23,7 +23,7 @@ Every service is reachable only on the internal network or via Netbird VPN.
 | Sealed Secrets | kube-system | HelmRelease | — | — | Controller name `sealed-secrets-controller`; key rotation disabled |
 | OpenBao | openbao | HelmRelease | `openbao.<domain>` | Keycloak OIDC (client `openbao`, gate `admin`); break-glass only from inside a pod | Secrets store for Homebox and for scripts; 3 replicas, Raft on `openebs-hostpath`. See `design/decisions/openbao.md` |
 | openbao-backup | openbao | CronJob | — | — | Daily 00:30; Raft snapshot over the API; restic → rclone-filen |
-| External Secrets Operator | external-secrets | HelmRelease | — | — | Copies OpenBao values into Secrets; `ClusterSecretStore` `openbao`, limited to the `homebox` namespace |
+| External Secrets Operator | external-secrets | HelmRelease | — | — | Copies OpenBao values into Secrets; `ClusterSecretStore` `openbao`, limited to the `homebox` namespace. Generates Bazarr's database password |
 | Reflector | kube-system | HelmRelease | — | — | Mirrors Secrets/ConfigMaps across namespaces |
 | flux-operator | flux-system | HelmRelease | — | — | Installs Flux from the `FluxInstance` `flux`; see `design/decisions/flux.md` |
 | flux-web | flux-system | HelmRelease (flux-operator chart, `web.serverOnly`) | `flux.<domain>` (HTTPRoute) | Keycloak OIDC, client `flux`; `user` → `flux-web-viewer` (no Secrets), `admin` → `flux-web-admin` | Flux Web UI; its own Kustomization so it cannot block the operator |

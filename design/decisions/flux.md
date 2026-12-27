@@ -15,7 +15,7 @@
 FluxCD reconciles everything under `kubernetes/apps/`. Every `Kustomization` object
 lives in `flux-system`. Only some set `wait: true`, mostly operators and
 infrastructure; most app Kustomizations do not, and none sets `healthChecks`.
-`external-secrets-store` and `homebox-secrets` add `healthCheckExprs`. Count them with:
+`external-secrets-store`, `homebox-secrets` and `postgres-role-passwords` add `healthCheckExprs`. Count them with:
 
 ```bash
 kubectl get kustomizations -A -o json | jq '[.items[] | select(.spec.wait == true)] | length'

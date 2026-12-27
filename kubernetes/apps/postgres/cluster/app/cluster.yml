@@ -68,7 +68,7 @@ spec:
         login: true
         inherit: true
         passwordSecret:
-          name: bazarr-role-secret
+          name: bazarr-role-password
       - name: romm
         login: true
         inherit: true

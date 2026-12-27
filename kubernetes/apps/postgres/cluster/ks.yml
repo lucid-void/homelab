@@ -12,6 +12,7 @@ spec:
   dependsOn:
     - name: cnpg
     - name: sealed-secrets
+    - name: postgres-role-passwords
   path: ./kubernetes/apps/postgres/cluster/app
   prune: true
   sourceRef:
