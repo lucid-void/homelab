@@ -41,6 +41,7 @@ spec:
     - name: sealed-secrets
     - name: keycloak-clients
     - name: litellm-secrets
+    - name: keycloak-client-secrets
   path: ./kubernetes/apps/ai/litellm/app
   prune: true
   sourceRef:
@@ -67,3 +68,10 @@ spec:
         - op: replace
           path: /spec/values/controllers/app/containers/app/envFrom/1/secretRef/name
           value: litellm-providers-openbao
+        - op: add
+          path: /spec/values/controllers/app/containers/app/env/GENERIC_CLIENT_SECRET
+          value:
+            valueFrom:
+              secretKeyRef:
+                name: litellm-oidc-client
+                key: secret

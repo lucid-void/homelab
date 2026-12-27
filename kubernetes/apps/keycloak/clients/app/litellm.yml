@@ -19,5 +19,5 @@ spec:
     auth:
       method: client-secret
       secretRef:
-        name: litellm-client-secret
+        name: litellm-oidc-client
         key: secret
