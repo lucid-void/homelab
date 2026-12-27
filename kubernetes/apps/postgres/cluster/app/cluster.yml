@@ -58,7 +58,7 @@ spec:
         login: true
         inherit: true
         passwordSecret:
-          name: radarr-role-secret
+          name: radarr-role-password
       - name: sonarr
         login: true
         inherit: true
