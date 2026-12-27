@@ -14,7 +14,6 @@ One job: routine changes to a running cluster. Tools and conventions: [CONTEXT.m
 - [Upgrade Postgres to a new major version (CNPG)](#upgrade-postgres-to-a-new-major-version-cnpg)
 - [Add a New Secret](#add-a-new-secret)
 - [Rotate the Gitea database password](#rotate-the-gitea-database-password)
-- [Rotate the Kavita OIDC client secret](#rotate-the-kavita-oidc-client-secret)
 - [Add a New Application](#add-a-new-application)
 - [Force Flux Reconciliation](#force-flux-reconciliation)
 - [Re-run gotify-bootstrap (after Gotify DB reset)](#re-run-gotify-bootstrap-after-gotify-db-reset)
@@ -397,54 +396,6 @@ and keeps applying it while Gitea is down, so these fixes need no working Gitea:
 makes another new one, which is fine. If Gitea is down and it needs a new commit, follow
 [Gitea down: point Flux at GitHub](recovery.md#gitea-down-point-flux-at-github) and push the
 commit to GitHub `main`.
-
-## Rotate the Kavita OIDC client secret
-
-> **Untested on the cluster.** The seal script is tested with a throwaway certificate;
-> the rollout is written from the manifests and the operator's sources.
-
-Two sealed files hold the same value and must change in one commit:
-`kubernetes/apps/keycloak/clients/app/kavita-client-sealed.yml` (Keycloak's side) and
-`kubernetes/apps/media/kavita/app/oidc-sealed.yml` (Kavita's side).
-
-**The two sides do not switch at the same moment.** Kavita restarts as soon as its Secret
-changes (Reloader), and its init container rewrites `appsettings.json` on the
-`kavita-config` volume. The Keycloak operator does not watch the client Secret; it polls
-it every 60 seconds. SSO login to Kavita can fail for a few minutes. Nothing else uses
-this secret, and the local admin account still works.
-
-1. Note the client's current state:
-   `kubectl get keycloakoidcclient kavita -n keycloak -o jsonpath='{.status.hash}{"\n"}'`
-2. On a new branch from current `main`, run
-   `kubernetes/apps/media/kavita/seal-oidc-secret.sh`. It never shows the value. `git diff`
-   must show one changed line in each of the two files.
-3. Commit both together, push, open the PR on Gitea and merge it. Not between 04:30 and
-   05:00: `media-config-backup` scales Kavita to 0. To speed Flux up, run
-   `flux reconcile kustomization keycloak-clients --with-source` and
-   `flux reconcile kustomization kavita`.
-4. Verify Keycloak: the hash from step 1 has changed and `HasErrors` is `False`:
-   ```bash
-   kubectl get keycloakoidcclient kavita -n keycloak -o jsonpath='{.status.hash}{"  "}{.status.conditions[?(@.type=="HasErrors")].status}{"\n"}'
-   ```
-5. Verify Kavita: the pod is new, and its init container merged the value:
-   ```bash
-   kubectl get pods -n media -l app.kubernetes.io/name=kavita
-   kubectl logs -n media deploy/kavita -c oidc-config
-   ```
-   Then log in to Kavita through SSO in a private window.
-
-**If login still fails after five minutes** and step 4 is good, restart Kavita once:
-`kubectl rollout restart deploy/kavita -n media`. A `kavita-bootstrap` Job that started
-just before the change can write the old value back into `appsettings.json`; the init
-container corrects it at the next start. If the hash did not change, check
-`kubectl get sealedsecret kavita-client-secret -n keycloak` and
-`kubectl logs -n keycloak deploy/keycloak-operator --since=10m`.
-
-**To go back**, revert the commit (both files together), then rotate again to a new value.
-
-**After restoring an older Keycloak database**, Kavita's login fails: the database holds
-the old client secret, and the operator only writes to Keycloak when the hash in the
-client's status changes. Run this rotation again.
 
 ## Add a New Application
 

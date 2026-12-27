@@ -19,5 +19,5 @@ spec:
     auth:
       method: client-secret
       secretRef:
-        name: kavita-client-secret
+        name: kavita-oidc-client
         key: secret

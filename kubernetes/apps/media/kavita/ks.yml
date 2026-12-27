@@ -12,6 +12,7 @@ spec:
   dependsOn:
     - name: media-nfs
     - name: shared-gateway
+    - name: keycloak-client-secrets
   path: ./kubernetes/apps/media/kavita/app
   prune: true
   force: true
@@ -28,3 +29,15 @@ spec:
       - kind: Secret
         name: cluster-secrets
         optional: false
+  patches:
+    - target:
+        kind: HelmRelease
+        name: kavita
+      patch: |
+        - op: add
+          path: /spec/values/controllers/app/initContainers/oidc-config/env/OIDC_CLIENT_SECRET
+          value:
+            valueFrom:
+              secretKeyRef:
+                name: kavita-oidc-client
+                key: secret
