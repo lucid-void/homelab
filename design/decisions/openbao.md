@@ -66,8 +66,9 @@ OpenBao configures itself once, on empty storage, from the `initialize` blocks i
 - **A failed init request is permanent.** OpenBao marks the storage failed and refuses to
   unseal. With nothing stored yet and
   `allow-init` on: scale to 0, delete all three PVCs, scale back to 3.
-- **The Keycloak config is the one request allowed to fail**, because writing it contacts
-  Keycloak. "First login" step 3 repeats it.
+- **Two requests may fail.** The Keycloak config, because writing it contacts Keycloak: "First
+  login" step 3 repeats it. The fake `tools/test/demo`, because a new KV mount refuses writes
+  for a moment: `access.sh apply` repeats it.
 
 ## No circular dependency
 
