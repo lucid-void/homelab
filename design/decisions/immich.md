@@ -4,7 +4,8 @@
 
 ## Current state
 
-OIDC via Keycloak. Historically this was a Zitadel Web app (not Native — Native rejects `https://` redirect
+OIDC via Keycloak. The whole config file is a template in
+`kubernetes/apps/keycloak/client-secrets/app/externalsecrets.yml`. Historically this was a Zitadel Web app (not Native — Native rejects `https://` redirect
 URIs), with `/api/oauth/mobile-redirect` as the redirect URI, proxying to
 `app.immich:///oauth-callback`. `oauth.roleClaim` is `immich_roles`, so admin follows
 Keycloak on every login. A login with no readable role leaves the account as it is.

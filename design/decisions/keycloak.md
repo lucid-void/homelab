@@ -260,7 +260,7 @@ client's roles into one list, and `admin` on one app reads as `admin` on all of 
 |---|---|---|
 | Gitea | `groupClaimName`, `adminGroup` in `gitea-oidc-secret` | Not checked |
 | Grafana | `role_attribute_path`, strict | Login refused |
-| Immich | `roleClaim` in `immich-oidc-config` | Role left as it is |
+| Immich | `roleClaim` in the `immich-oidc-client` template | Role left as it is |
 | Jellyfin | SSO plugin `RoleClaim`, `AdminRoles` | See `jellyfin.md` |
 | Kavita | `syncUserSettings`, `rolesClaim` (`design/decisions/media-stack.md`) | New account refused; existing account loses its roles |
 | Paperless | `PAPERLESS_SOCIAL_ACCOUNT_SYNC_GROUPS_CLAIM`, `..._SYNC_SUPERUSER_GROUP` | **Superuser removed** |
