@@ -1,23 +1,24 @@
 # OpenBao and External Secrets Operator
 
-**Contents:** Current state · Bootstrap · No circular dependency · Sealed files · First login · Recovery keys · Script logins · Adding an entry by hand · Break-glass copies · Adding an app · Rollback · Rules · Residual risks · Verify
+**Contents:** Current state · Bootstrap · No circular dependency · Sealed files · First login · Recovery keys · Script logins · Adding an entry by hand · Break-glass copies · Service tokens · Adding an app · Rollback · Rules · Residual risks · Verify
 
-**Read before editing:** `kubernetes/apps/openbao/`, `kubernetes/apps/external-secrets/`, `kubernetes/apps/homebox/homebox/secrets/`, `kubernetes/apps/keycloak/clients/app/openbao.yml`
+**Read before editing:** `kubernetes/apps/openbao/`, `kubernetes/apps/external-secrets/`, `kubernetes/apps/*/*/secrets/`, `kubernetes/apps/keycloak/clients/app/openbao.yml`
 
 Restoring a snapshot: `design/runbook/recovery.md`, "Restore OpenBao from a snapshot".
 
 ## Current state
 
 OpenBao stores secrets, and External Secrets Operator (ESO) copies them into Kubernetes
-Secrets. One app uses it: Homebox, for its API-key pepper. Scripts on a workstation have
-their own areas and logins ("Script logins"). Everything else is in Sealed Secrets.
+Secrets. Homebox's API-key pepper and a few service tokens come from it ("Service tokens").
+Scripts on a workstation have their own areas and logins ("Script logins"). Everything else is
+in Sealed Secrets.
 
 **Getting an OpenBao backup back is unproven.** The owner accepted that risk, so a secret may
 move here before a restore has worked. Keep the sealed copy of every moved secret until one
 has: `design/runbook/recovery.md`, "Restore OpenBao from a snapshot".
 
 ```
-openbao-unseal (SealedSecret) ──unseals──> OpenBao ──ESO──> Secret homebox/homebox-openbao ──> Homebox
+openbao-unseal (SealedSecret) ──unseals──> OpenBao ──ESO──> Secret <namespace>/<name>-openbao ──> app
 ```
 
 - **OpenBao**: three replicas, Raft on `openebs-hostpath`, static seal, so a restarted pod
@@ -75,19 +76,22 @@ OpenBao configures itself once, on empty storage, from the `initialize` blocks i
 
 Never store in OpenBao anything that is needed to start or restore it. These stay in Sealed
 Secrets: the unseal key, the break-glass password, the OIDC client secret, the shared restic
-and rclone credentials, Flux's deploy keys and `cluster-secrets`.
+and rclone credentials, Flux's deploy keys and `cluster-secrets`. `telegram-secret` stays there
+too: it is the way alerts reach the phone, and that must work while OpenBao is down or empty.
 
 - OpenBao waits only for sealed-secrets, cert-manager and openebs. Its CA is private, so it
   needs no ACME, DNS or internet.
 - Keycloak down: only the Keycloak login fails. Unsealing, ESO and break-glass still work.
 - OpenBao or ESO down, or ESO removed: the Secrets already written stay (`creationPolicy:
   Orphan` and `deletionPolicy: Retain`).
-- OpenBao or its value missing: `homebox-secrets` is not ready, and Flux holds back every change
-  to Homebox until the ExternalSecret syncs. A running Homebox stays as it is; a new one is not
-  deployed.
+- OpenBao or its value missing: the app's `*-secrets` Kustomization is not ready, and Flux holds
+  back every change to that app until the ExternalSecret syncs. A running app stays as it is; a
+  new one is not deployed. `telegram-bot` does not wait: only its news login comes from here, and
+  it falls back to the sealed copy.
 - Cluster rebuild: git has `allow-init` off, so `openbao-0` waits in `Init:0/1` until it is
-  turned on. OpenBao then comes up configured but empty, and Homebox is not deployed until the
-  snapshot is restored.
+  turned on. OpenBao then comes up configured but empty. Homebox and the apps under "Service
+  tokens", except the bot, are not deployed until the snapshot is restored or the values are
+  copied in again: "First login" step 4.
 
 ## Sealed files
 
@@ -151,6 +155,8 @@ kubectl exec -it -n openbao openbao-0 -c openbao -- \
    kubectl get secret -n homebox homebox-secret -o jsonpath='{.data.HBOX_AUTH_API_KEY_PEPPER}' \
      | base64 -d | bao kv put -mount=kv homebox/app HBOX_AUTH_API_KEY_PEPPER=-
    ```
+   The service tokens go in with `access.sh app-secrets` ("Service tokens"), once the Keycloak
+   login works.
 5. `bao token revoke -self`.
    Then set `allow-init` to `"false"` in `bootstrap-configmap.yml` and merge that.
 6. Log in at `https://openbao.<domain>` with method OIDC and the role left empty. "Missing
@@ -247,22 +253,67 @@ needed exactly when OpenBao or Keycloak is down. Change the offline copy first.
 OpenBao's own unseal key, break-glass password and recovery key never go only into OpenBao:
 nobody could open it to read them.
 
+## Service tokens
+
+| Entry in `kv` | Secret ESO writes | Sealed copy | A new value reaches the app |
+|---|---|---|---|
+| `renovate/renovate` | `renovate/renovate-openbao` | `renovate-secret` | at its next hourly run |
+| `media/romm` | `media/romm-igdb-openbao` | `romm-igdb-secret` | Reloader restarts RomM |
+| `media/tdarr` | `media/tdarr-api-openbao`, `monitoring/tdarr-exporter-openbao` | `tdarr-api`, `tdarr-exporter-api` | Reloader restarts the node and the exporter; the node's running encode starts over |
+| `monitoring/telegram-bot` | `monitoring/freshrss-api-openbao` | `freshrss-api-secret` | Reloader restarts the bot |
+
+**Change a token:**
+
+1. Issue the new one at its source.
+2. In the browser: `kv`, the entry, "Create new version". Keep the other keys.
+3. ESO copies it within an hour, and the app follows as in the table. Revoke the old one after that.
+4. Seal the new value into the sealed copy too. A rebuild without a snapshot starts from it.
+
+**`access.sh app-secrets`** copies every sealed copy in the table into OpenBao and makes the
+`external-secrets` policy live. It prints `copied`, `same` or `DIFFERENT` per key, never a value.
+An entry with a value that differs is left alone and the script fails. After a token change that
+means step 4 is still open.
+
+**Not moved, on purpose:**
+
+- `telegram-secret`: see "No circular dependency".
+- `gitea-runner-secret` and `gitea-runner-nix-secret`: a registration token is used once per
+  runner, which then keeps its own credential on its PVC. The pods mount the Secret at every
+  start, so moving it would only add a way for the PR checks to stop.
+
 ## Adding an app
 
 Only for a secret that is not in the list under "No circular dependency".
 
-1. Store the value: `bao kv put -mount=kv <namespace>/<app> KEY=-`, value on stdin.
-2. Allow the path: add it to `policy-eso` in `init.hcl` **and** live with
-   `bao policy write external-secrets -`.
-3. Allow the namespace: `conditions` in `external-secrets/store/clustersecretstore.yml`.
-4. Add an `ExternalSecret` with a **new** target name, in its own Kustomization with
-   `wait: true` and `healthCheckExprs` that the app depends on. Copy Homebox's, with
+1. Add a line to `app_secrets` in `access.sh`, with the path `<namespace>/<app>` and the same keys.
+   Two Secrets with one value share one entry.
+2. Allow the namespace: `conditions` in `external-secrets/store/clustersecretstore.yml`.
+3. Add an `ExternalSecret` with a **new** target name, in its own Kustomization with
+   `wait: true` and `healthCheckExprs` that the app depends on. Copy RomM's, with
    `creationPolicy: Orphan`. Without the expression the app does not wait (`flux.md`, "Rules").
-5. Keep the SealedSecret until an OpenBao restore has worked.
+4. Point the app at the new Secret with `patches` in its `ks.yml`, not in the app's own files.
+   At a merge Flux may apply the new files before the new `dependsOn`; a patch arrives together
+   with it. In a list, put a `test` in front of the `replace`, as RomM does.
+5. Check that the app restarts on a change: `reloader.stakater.com/auto: "true"`, unless it is a
+   CronJob.
+6. **Put the value in OpenBao before the merge:** run `access.sh app-secrets` from the pull
+   request's branch.
+7. Keep the SealedSecret until an OpenBao restore has worked.
+
+**The `external-secrets` policy reads all of `kv/data/*`.** Paths per app would protect nothing:
+every namespace shares the one store and its login, and ESO can already read each Secret in the
+cluster. They would only add a live policy change to every move. So `kv` holds only
+values meant for a Kubernetes Secret. Script tokens and break-glass accounts have their own mounts,
+which ESO cannot read.
 
 ## Rollback
 
-1. Homebox: in `kubernetes/apps/homebox/homebox/ks.yml`, remove the `patches` block and the
+One app: revert its commit. It returns to the sealed copy, so check first that the copy still
+holds the current value. The `*-openbao` Secret stays; delete it by hand.
+
+All of it:
+
+1. Do that for every app under "Service tokens". Homebox: in `kubernetes/apps/homebox/homebox/ks.yml`, remove the `patches` block and the
    `homebox-secrets` line under `dependsOn`. It returns to `homebox-secret`, which the
    SealedSecret still maintains with the same value.
 2. Once Homebox runs on that, remove the `homebox-secrets` Kustomization. Its ExternalSecret

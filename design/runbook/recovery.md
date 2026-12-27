@@ -353,6 +353,9 @@ the unseal key the snapshot was made with. Apps keep running on the Secrets they
    ```
    Then issue the bots' login again: `design/decisions/openbao.md`, "Script logins".
 
+If the restore does not work, fill an empty OpenBao from the sealed copies:
+`design/decisions/openbao.md`, "First login" step 4.
+
 ## Disaster recovery: rebuild application data from Filen
 
 > **Untested.** Written from the repo state. It strings existing procedures

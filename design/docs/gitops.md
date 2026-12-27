@@ -119,7 +119,7 @@ gateway-api
                                                                       └── freshrss
               └── democratic-csi
               └── openebs
-                    └── openbao (also cert-manager) ─→ external-secrets-store ─→ homebox-secrets ─→ homebox
+                    └── openbao (also cert-manager) ─→ external-secrets-store ─→ <app>-secrets ─→ homebox, renovate, romm, tdarr, tdarr-monitoring
               └── reflector
               └── shared-gateway
                     └── immich

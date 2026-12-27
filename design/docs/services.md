@@ -21,9 +21,9 @@ Every service is reachable only on the internal network or via Netbird VPN.
 | Cilium | kube-system | HelmRelease | — | — | CNI, Gateway API controller, kube-proxy replacement |
 | Gateway API CRDs | kube-system | Kustomization (git) | — | — | experimental channel bundle; installs HTTPRoute, GRPCRoute, TCPRoute (v1), etc. |
 | Sealed Secrets | kube-system | HelmRelease | — | — | Controller name `sealed-secrets-controller`; key rotation disabled |
-| OpenBao | openbao | HelmRelease | `openbao.<domain>` | Keycloak OIDC (client `openbao`, gate `admin`); break-glass only from inside a pod | Secrets store for Homebox and for scripts; 3 replicas, Raft on `openebs-hostpath`. See `design/decisions/openbao.md` |
+| OpenBao | openbao | HelmRelease | `openbao.<domain>` | Keycloak OIDC (client `openbao`, gate `admin`); break-glass only from inside a pod | Secrets store for Homebox, a few service tokens and scripts; 3 replicas, Raft on `openebs-hostpath`. See `design/decisions/openbao.md` |
 | openbao-backup | openbao | CronJob | — | — | Daily 00:30; Raft snapshot over the API; restic → rclone-filen |
-| External Secrets Operator | external-secrets | HelmRelease | — | — | Copies OpenBao values into Secrets; `ClusterSecretStore` `openbao`, limited to the `homebox` namespace. Generates the `{app}-role-password` database passwords |
+| External Secrets Operator | external-secrets | HelmRelease | — | — | Copies OpenBao values into Secrets; `ClusterSecretStore` `openbao`, limited to the namespaces in its `conditions`. Generates the `{app}-role-password` database passwords |
 | Reflector | kube-system | HelmRelease | — | — | Mirrors Secrets/ConfigMaps across namespaces |
 | flux-operator | flux-system | HelmRelease | — | — | Installs Flux from the `FluxInstance` `flux`; see `design/decisions/flux.md` |
 | flux-web | flux-system | HelmRelease (flux-operator chart, `web.serverOnly`) | `flux.<domain>` (HTTPRoute) | Keycloak OIDC, client `flux`; `user` → `flux-web-viewer` (no Secrets), `admin` → `flux-web-admin` | Flux Web UI; its own Kustomization so it cannot block the operator |

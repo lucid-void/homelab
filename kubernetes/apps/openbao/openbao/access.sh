@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
-# Logins for scripts, on the running OpenBao. See design/decisions/openbao.md, "Script logins".
-#   access.sh apply        make the script areas, policies and logins of init.hcl live
-#   access.sh bots-login   issue or replace the bots' login on this machine
-# Needs BAO_ADDR. `apply` also needs kubectl. Safe to run again.
+# Owner steps on the running OpenBao. See design/decisions/openbao.md.
+#   access.sh apply         make the script areas, policies and logins of init.hcl live
+#   access.sh bots-login    issue or replace the bots' login on this machine
+#   access.sh app-secrets   copy the apps' sealed values into OpenBao; never overwrites one
+# Needs BAO_ADDR. `apply` and `app-secrets` also need kubectl. Safe to run again.
 set -euo pipefail
 set +x
 umask 077
@@ -12,6 +13,7 @@ init=$here/app/bootstrap-configmap.yml
 bots_dir=$HOME/.config/openbao/bots
 bots_role=auth/approle/role/bots
 changed=0
+different=0
 new_accessor=""
 tmp=""
 
@@ -172,6 +174,7 @@ apply() {
   ensure_mount sys/mounts/breakglass '{"type":"kv","description":"Second copy of the break-glass accounts, admin only","options":{"version":"2"}}'
   ensure_policy shell
   ensure_policy bots
+  ensure_policy external-secrets
   ensure_mount sys/auth/approle '{"type":"approle"}'
   ensure sys/auth/approle/tune '{"max_lease_ttl":7776000}' # caps secret_id_ttl too
   ensure "$bots_role" '{"token_policies":["bots"],"token_ttl":900,"token_max_ttl":3600,"secret_id_ttl":7776000}'
@@ -189,6 +192,79 @@ apply() {
   ensure_demo
   ensure_default_role
   say "Done: $changed changed."
+}
+
+# kv_entry <path>: {version, data} of an entry in kv; version 0 when there is none.
+kv_entry() {
+  local out
+  if out=$(bao kv get -mount=kv -format=json "$1" 2>&1); then
+    jq -c '{version: .data.metadata.version, data: (.data.data // {})}' <<<"$out"
+  else
+    case $out in
+      *"No value found"*) say '{"version":0,"data":{}}' ;;
+      *) die "cannot read kv/$1" ;;
+    esac
+  fi
+}
+
+# compare <wanted> <entry>: one line per key, "<same|missing|DIFFERENT> <key>", never a value.
+compare() {
+  printf '%s\n%s\n' "$1" "$2" | jq -rs '.[0] as $want | .[1].data as $have | $want | to_entries[]
+    | .key as $key | .value as $value
+    | (if ($have | has($key) | not) then "missing" elif $have[$key] == $value then "same" else "DIFFERENT" end)
+      + " " + $key'
+}
+
+# copy_secret <kv path> <namespace> <secret> <key>[=<key in OpenBao>]...
+# Adds what is missing. An entry with a value that differs is left alone as a whole, so that an
+# old and a new half of one login never mix.
+copy_secret() {
+  local path=$1 ns=$2 name=$3 raw want entry before after state key
+  shift 3
+  raw=$(kubectl get secret -n "$ns" "$name" -o jsonpath='{.data}') || die "cannot get Secret $ns/$name"
+  want=$(printf '%s' "$raw" | jq -ce '. as $secret
+    | [$ARGS.positional[] | split("=") | . as [$from, $to]
+        | ($secret[$from] // "") as $b64
+        | if $b64 == "" or ($b64 | @base64d | @base64) != $b64 then error("bad")
+          else {(($to // $from)): ($b64 | @base64d)} end]
+    | add' --args "$@" 2>/dev/null) || die "Secret $ns/$name: a key is empty, missing or binary, of: $*"
+  unset raw
+  entry=$(kv_entry "$path")
+  before=$(compare "$want" "$entry")
+
+  if grep -q '^missing ' <<<"$before" && ! grep -q '^DIFFERENT ' <<<"$before"; then
+    # -cas refuses the write if the entry changed in between.
+    printf '%s\n%s\n' "$want" "$entry" | jq -cs '.[0] + .[1].data' \
+      | bao kv put -mount=kv -cas="$(jq .version <<<"$entry")" "$path" - >/dev/null 2>&1 \
+      || die "cannot write kv/$path"
+    entry=$(kv_entry "$path")
+    changed=$((changed + 1))
+    ! compare "$want" "$entry" | grep -qv '^same ' || die "kv/$path is not as written"
+  fi
+  after=$(compare "$want" "$entry")
+
+  while read -r state key; do
+    if [ "$state" != same ]; then
+      different=$((different + 1))
+    elif grep -qxF "missing $key" <<<"$before"; then
+      state=copied
+    fi
+    printf '%-10s kv/%s %s, from %s/%s\n' "$state" "$path" "$key" "$ns" "$name"
+  done <<<"$after"
+}
+
+app_secrets() {
+  command -v kubectl >/dev/null || die "kubectl is missing"
+  admin_login
+  ensure_policy external-secrets
+  copy_secret renovate/renovate renovate renovate-secret RENOVATE_TOKEN GITHUB_COM_TOKEN
+  copy_secret media/romm media romm-igdb-secret IGDB_CLIENT_ID IGDB_CLIENT_SECRET
+  copy_secret monitoring/telegram-bot monitoring freshrss-api-secret FRESHRSS_USER FRESHRSS_API_PASSWORD
+  copy_secret media/tdarr media tdarr-api apiKey
+  copy_secret media/tdarr monitoring tdarr-exporter-api TDARR_API_KEY=apiKey # one key, two Secrets
+  [ "$different" = 0 ] \
+    || die "$different value(s) in OpenBao differ or are missing. Those entries were left alone. Do not merge a move of that app"
+  say "Every value is in OpenBao and equal to its sealed copy. Changes made: $changed."
 }
 
 # Prove the login in $tmp works before it replaces the old one.
@@ -238,8 +314,8 @@ bots_login() {
 }
 
 case "${1:-}" in
-  apply | bots-login) ;;
-  *) sed -n '2,5s/^# //p' "${BASH_SOURCE[0]}"; exit 2 ;;
+  apply | bots-login | app-secrets) ;;
+  *) sed -n '2,6s/^# //p' "${BASH_SOURCE[0]}"; exit 2 ;;
 esac
 [ -n "${BAO_ADDR:-}" ] || die "set BAO_ADDR to https://openbao.<domain>"
 for tool in bao jq; do command -v "$tool" >/dev/null || die "$tool is missing"; done
@@ -250,4 +326,5 @@ trap 'exit 130' INT TERM HUP
 case "$1" in
   apply) apply ;;
   bots-login) bots_login ;;
+  app-secrets) app_secrets ;;
 esac

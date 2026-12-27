@@ -95,7 +95,7 @@ data:
         path      = "sys/policies/acl/external-secrets"
         data = {
           policy = <<EOT
-    path "kv/data/homebox/*" {
+    path "kv/data/*" {
       capabilities = ["read"]
     }
     EOT
