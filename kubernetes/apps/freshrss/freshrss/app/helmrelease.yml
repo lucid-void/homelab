@@ -25,6 +25,32 @@ spec:
     controllers:
       app:
         initContainers:
+          # FreshRSS reads its database password only from data/config.php on the volume.
+          db-password:
+            image: &image
+              repository: freshrss/freshrss
+              tag: "1.31.0"
+            securityContext:
+              runAsNonRoot: true
+              runAsUser: 33
+              runAsGroup: 33
+              allowPrivilegeEscalation: false
+              capabilities:
+                drop: ["ALL"]
+            env:
+              DB_PASS:
+                valueFrom:
+                  secretKeyRef:
+                    name: freshrss-role-secret
+                    key: password
+            command: ["php", "cli/reconfigure.php", "--db-password", "$(DB_PASS)"]
+            resources:
+              requests:
+                memory: 64Mi
+                cpu: 25m
+              limits:
+                memory: 256Mi
+
           extensions:
             image:
               repository: alpine
@@ -56,9 +82,7 @@ spec:
 
         containers:
           app:
-            image:
-              repository: freshrss/freshrss
-              tag: "1.31.0"
+            image: *image
             env:
               TZ: Europe/Brussels
               FRESHRSS_ENV: production
@@ -68,11 +92,6 @@ spec:
               DB_PORT: "5432"
               DB_BASE: freshrss
               DB_USER: freshrss
-              DB_PASS:
-                valueFrom:
-                  secretKeyRef:
-                    name: freshrss-role-secret
-                    key: password
               OIDC_ENABLED: "1"
               OIDC_PROVIDER_METADATA_URL: "https://sso.${CLUSTER_DOMAIN}/realms/homelab/.well-known/openid-configuration"
               OIDC_SCOPES: "openid email profile"

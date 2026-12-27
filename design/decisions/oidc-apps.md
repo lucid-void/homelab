@@ -14,6 +14,14 @@ answers 200 without a login; `/` redirects to Keycloak. Client ID, client secret
 crypto key all come from the sealed `freshrss-oidc-secret` via `envFrom` — never inline
 them in the HelmRelease: the GitHub copy of this repo is public.
 
+**FreshRSS reads its database password only from `data/config.php` on the volume**; the image
+ignores a `DB_PASS` variable. So the init container `db-password` writes the password from
+the Secret into that file at every start, with FreshRSS's own `cli/reconfigure.php`. It runs
+as `www-data` (uid 33), like the web server, so FreshRSS can still save its settings. On an
+empty volume it changes nothing and the web installer starts. The tool saves the whole file,
+as the settings page does, so every setting in it stays at its current value when an upgrade
+changes a default. `config.php.bak.php` beside it can hold the previous password.
+
 **Paperless** goes via django-allauth 65.x: `PAPERLESS_SOCIALACCOUNT_PROVIDERS` JSON env
 var with `openid_connect.APPS[].provider_id = "keycloak"`. Callback URI:
 `https://paperless.<domain>/accounts/oidc/keycloak/login/callback/` — allauth 65.x's
@@ -77,6 +85,9 @@ version boundary — which is why it is pinned rather than left to inference.
   Keycloak gate limits who can log in.
 - **Keep Reactive Resume's liveness probe on TCP** — `/api/health` fails while Postgres is
   down, so using it for liveness would restart a healthy app during a database outage.
+- **Never remove FreshRSS's `db-password` init container to roll something back** — the file
+  keeps the last password it was given, so after the next change FreshRSS cannot log in. The
+  pod can still say Ready, because `/api/` does not touch the database.
 - **Use FreshRSS's `/i/oidc/` redirect path, never `/i/?get=oidc`** — the latter does not
   exist; it belonged to a removed OIDC library.
 

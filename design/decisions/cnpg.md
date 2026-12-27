@@ -101,7 +101,9 @@ change to the generator do not make one.
    of the app, backup jobs included (`grep -rn '{app}-role-secret' kubernetes`).
 3. Set `secret.reloader.stakater.com/reload: {app}-role-password` on the app's controller,
    unless it has `reloader.stakater.com/auto: "true"`, which already covers the Secret.
-4. Check that the app takes the password from its environment, not from a config file.
+4. Check that the app takes the password from its environment, not from a config file. If it
+   keeps its own copy, first add a step that rewrites the copy at every start, in its own
+   commit, so that the move can be reverted without it (FreshRSS: `oidc-apps.md`).
 5. Keep the SealedSecret until the app has run on the new Secret for a while.
 
 ## Rules
