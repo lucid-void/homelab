@@ -1,6 +1,6 @@
 # OpenBao and External Secrets Operator
 
-**Contents:** Current state · Bootstrap · No circular dependency · Sealed files · First login · Recovery keys · Adding an app · Rollback · Rules · Residual risks · Verify
+**Contents:** Current state · Bootstrap · No circular dependency · Sealed files · First login · Recovery keys · Script logins · Adding an entry by hand · Break-glass copies · Adding an app · Rollback · Rules · Residual risks · Verify
 
 **Read before editing:** `kubernetes/apps/openbao/`, `kubernetes/apps/external-secrets/`, `kubernetes/apps/homebox/homebox/secrets/`, `kubernetes/apps/keycloak/clients/app/openbao.yml`
 
@@ -8,9 +8,13 @@ Restoring a snapshot: `design/runbook/recovery.md`, "Restore OpenBao from a snap
 
 ## Current state
 
-A pilot. OpenBao stores secrets, External Secrets Operator (ESO) copies them into
-Kubernetes Secrets, and one value uses it: Homebox's API-key pepper. Everything else stays
-in Sealed Secrets. **No other app moves until the restore test in Gitea issue #199 has passed.**
+OpenBao stores secrets, and External Secrets Operator (ESO) copies them into Kubernetes
+Secrets. One app uses it: Homebox, for its API-key pepper. Scripts on a workstation have
+their own areas and logins ("Script logins"). Everything else is in Sealed Secrets.
+
+**Getting an OpenBao backup back is unproven.** The owner accepted that risk, so a secret may
+move here before a restore has worked. Keep the sealed copy of every moved secret until one
+has: `design/runbook/recovery.md`, "Restore OpenBao from a snapshot".
 
 ```
 openbao-unseal (SealedSecret) ──unseals──> OpenBao ──ESO──> Secret homebox/homebox-openbao ──> Homebox
@@ -23,7 +27,8 @@ openbao-unseal (SealedSecret) ──unseals──> OpenBao ──ESO──> Secr
   OpenBao provider is still alpha.
 - **Why OpenBao**: the ESO store. Infisical was rejected because its
   SSO needs a paid licence.
-- **Login**: Keycloak client `openbao`, admin only. Break-glass is the local user
+- **Login**: Keycloak client `openbao`, admin only. Role `admin` has to be named; without a
+  role the login gets the small `shell` policy. Break-glass is the local user
   `breakglass`, accepted only from inside an OpenBao pod.
 - **Listeners**: 8200 with TLS from a private cert-manager CA (ESO, Raft, backup) and 8300
   plain HTTP for the Gateway only. Cilium checks a backend certificate only against a CA in
@@ -136,7 +141,7 @@ kubectl exec -it -n openbao openbao-0 -c openbao -- \
    during self-initialization. Repeat the request:
    ```bash
    bao write auth/oidc/config oidc_discovery_url="https://sso.<domain>/realms/homelab" \
-     oidc_client_id=openbao oidc_client_secret=@/openbao/oidc/client-secret default_role=admin
+     oidc_client_id=openbao oidc_client_secret=@/openbao/oidc/client-secret default_role=shell
    ```
 4. Copy Homebox's pepper in without showing it. It must be the same value: a new one
    invalidates every Homebox API key.
@@ -146,7 +151,8 @@ kubectl exec -it -n openbao openbao-0 -c openbao -- \
    ```
 5. `bao token revoke -self`.
    Then set `allow-init` to `"false"` in `bootstrap-configmap.yml` and merge that.
-6. Log in at `https://openbao.<domain>` with method OIDC, role `admin` or empty.
+6. Log in at `https://openbao.<domain>` with method OIDC and role `admin`. With the role
+   empty the page says "Missing auth_url": the default role `shell` has no browser login.
 
 Without the CLI, break-glass also works in a browser:
 `kubectl port-forward -n openbao pod/openbao-0 8300`, then `http://localhost:8300/ui`,
@@ -163,10 +169,80 @@ bao operator rotate-keys -init -target=recovery -key-shares=1 -key-threshold=1
 
 It prints the key once. Store it off the rack, next to the unseal key.
 
+## Script logins
+
+| Path | Keys | Who reads it |
+|---|---|---|
+| `tools/shell/<service>` | any | login `shell`, which also writes it |
+| `tools/bots/gitea` | `token` | login `bots`, read only |
+| `tools/bots/litellm` | `api-key` | login `bots`, read only |
+| `tools/bots/proxmox-ro` | `token-id`, `token-secret` | login `bots`, read only |
+| `tools/test/demo` | `value`, a fake one | both, and both write it |
+| `breakglass/<service>` | any | `admin` only |
+
+- **`shell`**: OIDC role for the owner's shell, 1 hour, at most 8. It is the default role:
+  `bao login -method=oidc`.
+- **`bots`**: AppRole for scripts, 15 minutes, at most 1 hour. Its secret ID is valid 90 days.
+- Neither can list or delete, or reach `kv` or `breakglass`. Both also carry the built-in
+  `default` policy, which fnox needs to revoke its token and look up the mount.
+- `tools/bots/*` is written only with the admin login, in the browser.
+
+`kubernetes/apps/openbao/openbao/access.sh` makes this part of `init.hcl` live. It reads the two
+policies from that file; the mounts, roles and lifetimes are repeated in the script, so change
+both. It logs in as `admin`, writes only what differs, and revokes its token at the end.
+
+A machine without a browser needs the login port forwarded. Run this where the browser is, and
+the script in that session:
+
+```bash
+ssh -L 8250:localhost:8250 <machine>
+```
+
+```bash
+export BAO_ADDR=https://openbao.<domain>
+kubernetes/apps/openbao/openbao/access.sh apply        # after a change to init.hcl
+kubernetes/apps/openbao/openbao/access.sh bots-login   # new secret ID on this machine
+```
+
+- **`bots-login`** writes `role-id` and `secret-id` to `~/.config/openbao/bots`, tests them, then
+  revokes every other secret ID of the role. So only one machine holds this login at a time.
+- **Run `bots-login` again before the 90 days end**, and after a restore or rebuild. Nothing
+  warns; the scripts then fail with `invalid role or secret ID`.
+- **A write to `auth/oidc/config` replaces the whole config**, and the client secret cannot be
+  read back. Send every field again. The script pipes the secret from `openbao-oidc`.
+- **The auth mount's `max_lease_ttl` caps `secret_id_ttl`.** It is 32 days unless tuned, and
+  the role still shows 90 days. Check `expiration_time` of the secret ID instead.
+- **`shell` cannot use `fnox set` on one field of a deleted entry.** fnox then reads
+  `tools/metadata/...`, which is refused. `bao kv put` works and needs no extra right.
+
+## Adding an entry by hand
+
+The value must not reach the shell history, the process list or the screen.
+
+- **Browser**, for `tools/bots/*` and `breakglass/*`: log in with role `admin`, open the
+  engine, "Create secret". The value field stays masked unless you press the eye.
+- **Shell**, for `tools/shell/*`, in bash or zsh:
+  ```bash
+  export BAO_ADDR=https://openbao.<domain>
+  export BAO_TOKEN=$(bao login -method=oidc -token-only)
+  read -rs v                              # paste the value, press Enter; nothing shows
+  printf %s "$v" | bao kv put -mount=tools shell/<service> <key>=-
+  unset v
+  bao token revoke -self; unset BAO_TOKEN
+  ```
+  `kv put` replaces all keys of the entry. Use `kv patch` to add or change one.
+
+## Break-glass copies
+
+An entry in `breakglass` is a second copy. The main copy is offline, because these accounts are
+needed exactly when OpenBao or Keycloak is down. Change the offline copy first.
+
+OpenBao's own unseal key, break-glass password and recovery key never go only into OpenBao:
+nobody could open it to read them.
+
 ## Adding an app
 
-Only after the restore test has passed, and only for a secret that is not in the list under
-"No circular dependency".
+Only for a secret that is not in the list under "No circular dependency".
 
 1. Store the value: `bao kv put -mount=kv <namespace>/<app> KEY=-`, value on stdin.
 2. Allow the path: add it to `policy-eso` in `init.hcl` **and** live with
@@ -175,7 +251,7 @@ Only after the restore test has passed, and only for a secret that is not in the
 4. Add an `ExternalSecret` with a **new** target name, in its own Kustomization with
    `wait: true` and `healthCheckExprs` that the app depends on. Copy Homebox's, with
    `creationPolicy: Orphan`. Without the expression the app does not wait (`flux.md`, "Rules").
-5. Keep the SealedSecret until the app has run on the new Secret for a while.
+5. Keep the SealedSecret until an OpenBao restore has worked.
 
 ## Rollback
 
@@ -223,6 +299,8 @@ Only after the restore test has passed, and only for a secret that is not in the
 - **ESO can read and write every Secret in the cluster** (the chart's ClusterRole). Limiting
   it to namespaces means one ESO per namespace.
 - **The shared restic and rclone credentials are now in one more namespace**, `openbao`.
+- **The bots' login is a file on a workstation.** Whoever reads it can read `tools/bots/*` until
+  the secret ID ends or is replaced.
 - **`admin` is all-powerful**, and both the Keycloak login and break-glass get it.
 - **Node-level access bypasses the network policy**: Cilium always admits a pod's own node, so
   a host-network pod there can reach 8300.

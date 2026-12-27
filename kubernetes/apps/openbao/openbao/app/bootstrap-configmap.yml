@@ -58,6 +58,24 @@ data:
           options     = { version = "2" }
         }
       }
+      request "mount-tools" {
+        operation = "update"
+        path      = "sys/mounts/tools"
+        data = {
+          type        = "kv"
+          description = "Secrets for scripts and bots on a workstation"
+          options     = { version = "2" }
+        }
+      }
+      request "mount-breakglass" {
+        operation = "update"
+        path      = "sys/mounts/breakglass"
+        data = {
+          type        = "kv"
+          description = "Second copy of the break-glass accounts, admin only"
+          options     = { version = "2" }
+        }
+      }
     }
 
     initialize "policies" {
@@ -79,6 +97,40 @@ data:
           policy = <<EOT
     path "kv/data/homebox/*" {
       capabilities = ["read"]
+    }
+    EOT
+        }
+      }
+      request "policy-shell" {
+        operation = "update"
+        path      = "sys/policies/acl/shell"
+        data = {
+          policy = <<EOT
+    path "tools/data/shell/*" {
+      capabilities = ["create", "read", "update", "patch"]
+    }
+    path "tools/data/test/demo" {
+      capabilities = ["create", "read", "update", "patch"]
+    }
+    EOT
+        }
+      }
+      request "policy-bots" {
+        operation = "update"
+        path      = "sys/policies/acl/bots"
+        data = {
+          policy = <<EOT
+    path "tools/data/bots/gitea" {
+      capabilities = ["read"]
+    }
+    path "tools/data/bots/litellm" {
+      capabilities = ["read"]
+    }
+    path "tools/data/bots/proxmox-ro" {
+      capabilities = ["read"]
+    }
+    path "tools/data/test/demo" {
+      capabilities = ["create", "read", "update", "patch"]
     }
     EOT
         }
@@ -129,6 +181,30 @@ data:
           token_policies                   = ["raft-snapshot"]
           token_ttl                        = "10m"
           token_max_ttl                    = "10m"
+        }
+      }
+    }
+
+    initialize "approle" {
+      request "enable-approle" {
+        operation = "update"
+        path      = "sys/auth/approle"
+        data      = { type = "approle" }
+      }
+      # The mount's limit caps secret_id_ttl too, and is 32 days by default.
+      request "tune-approle" {
+        operation = "update"
+        path      = "sys/auth/approle/tune"
+        data      = { max_lease_ttl = "2160h" }
+      }
+      request "role-bots" {
+        operation = "update"
+        path      = "auth/approle/role/bots"
+        data = {
+          token_policies = ["bots"]
+          token_ttl      = "15m"
+          token_max_ttl  = "1h"
+          secret_id_ttl  = "2160h"
         }
       }
     }
@@ -189,6 +265,21 @@ data:
           token_max_ttl  = "8h"
         }
       }
+      request "role-oidc-shell" {
+        operation = "update"
+        path      = "auth/oidc/role/shell"
+        data = {
+          role_type             = "oidc"
+          user_claim            = "sub"
+          oidc_scopes           = ["profile", "email"]
+          bound_claims          = { openbao_roles = ["admin"] }
+          claim_mappings        = { preferred_username = "username" }
+          allowed_redirect_uris = ["http://localhost:8250/oidc/callback"]
+          token_policies        = ["shell"]
+          token_ttl             = "1h"
+          token_max_ttl         = "8h"
+        }
+      }
       request "configure-oidc" {
         operation     = "update"
         path          = "auth/oidc/config"
@@ -201,7 +292,17 @@ data:
             eval_type   = "string"
             path        = "/openbao/oidc/client-secret"
           }
-          default_role = "admin"
+          default_role = "shell"
         }
+      }
+    }
+
+    # A fake value for tests, last because a new KV mount refuses writes for a moment.
+    initialize "demo" {
+      request "tools-test-demo" {
+        operation     = "update"
+        path          = "tools/data/test/demo"
+        allow_failure = true
+        data          = { data = { value = "not-a-secret" } }
       }
     }

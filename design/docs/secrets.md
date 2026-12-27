@@ -4,19 +4,20 @@
 
 ## Overview
 
-Two secret systems coexist, plus one substitution mechanism built on the first and a pilot of a third:
+Two secret systems coexist, plus one substitution mechanism built on the first, and a third for one app and for scripts:
 
 | System | Scope | Stored in git? | Use case |
 |---|---|---|---|
 | **Sealed Secrets** | Kubernetes app secrets | Yes (encrypted) | All application secrets in `kubernetes/apps/` |
 | **SOPS + age** | Talos, OpenTofu and Packer secrets | Yes (encrypted) | `kubernetes/talos/talsecret.sops.yaml`, `kubernetes/talos/talenv.sops.yaml`, `infra/terraform/secrets.sops.tfvars`, `infra/packer/credentials.sops.pkr.hcl` |
-| **OpenBao + ESO** (pilot) | One value: Homebox's API-key pepper | No, only the `ExternalSecret` that points at it | `kubernetes/apps/homebox/homebox/secrets/`; see `design/decisions/openbao.md` |
+| **OpenBao** | Homebox's API-key pepper through ESO; the areas `tools` (scripts) and `breakglass` | No, only the `ExternalSecret` that points at it | `kubernetes/apps/homebox/homebox/secrets/`; see `design/decisions/openbao.md` |
 | **Flux `substituteFrom`** | The Cloudflare API token | Placeholder only | Two raw `Secret` manifests filled from the sealed `cluster-secrets` — see below |
 
 SOPS is **not** used for Kubernetes application secrets — only for Talos, OpenTofu and
 Packer (rules in `.sops.yaml`, wired up in the `justfile`). All k8s app secrets are
-SealedSecrets, except the OpenBao pilot's one value. **Seal a new secret as usual; don't put
-it in OpenBao** until the pilot's restore test has passed. OpenBao's own unseal key,
+SealedSecrets, except Homebox's pepper in OpenBao. **Seal a new app secret as usual.** An app
+may move to OpenBao, but getting an OpenBao backup back is unproven, a risk the owner accepted:
+keep the sealed copy of a moved secret until a restore has worked. OpenBao's own unseal key,
 break-glass password and OIDC secret stay sealed for good.
 
 ---

@@ -302,7 +302,7 @@ the other disks survived, there is no quorum: restore the snapshot with the wipe
 ## Restore OpenBao from a snapshot
 
 > Steps 2 to 4 tested on a throwaway cluster, step 1 not. Not yet run on the real
-> one (Gitea issue #199).
+> one.
 
 A restore replaces everything in OpenBao: secrets, policies, logins, recovery keys. It needs
 the unseal key the snapshot was made with. Apps keep running on the Secrets they have.
@@ -351,6 +351,7 @@ the unseal key the snapshot was made with. Apps keep running on the Secrets they
    kubectl get externalsecret -A
    shred -u openbao.snap
    ```
+   Then issue the bots' login again: `design/decisions/openbao.md`, "Script logins".
 
 ## Disaster recovery: rebuild application data from Filen
 
