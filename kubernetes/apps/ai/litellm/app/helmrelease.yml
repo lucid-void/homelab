@@ -58,12 +58,12 @@ spec:
               DATABASE_USERNAME:
                 valueFrom:
                   secretKeyRef:
-                    name: litellm-role-secret
+                    name: litellm-role-password
                     key: username
               DATABASE_PASSWORD:
                 valueFrom:
                   secretKeyRef:
-                    name: litellm-role-secret
+                    name: litellm-role-password
                     key: password
               LITELLM_MASTER_KEY:
                 valueFrom:

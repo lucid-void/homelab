@@ -56,11 +56,6 @@ Telegram bot (`design/decisions/telegram-bot.md`).
   key** — a key minted before a model existed rejects it with an unhelpful
   key-not-allowed-to-access-model error rather than erroring usefully; adding a model
   means updating existing keys via `/key/update`.
-- **Expect the CNPG managed-role race on first deploy** — the app's role and its
-  SealedSecret reconcile near-simultaneously; if CNPG evaluates the role first it
-  records `cannotReconcile: failed to get password secret … not found` and never
-  retries. `flux reconcile` does not help since the `Cluster` object already matches
-  git; nudge it with an annotation instead (see `design/decisions/cnpg.md`).
 - **Models added in LiteLLM's admin UI are not in Git** — `STORE_MODEL_IN_DB: "True"`
   stores them in the `litellm` database. An entry in Git's `model_list` would load next to
   them, but the UI cannot edit it. Their provider keys are encrypted with `LITELLM_SALT_KEY`:

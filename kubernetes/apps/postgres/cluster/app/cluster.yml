@@ -78,7 +78,7 @@ spec:
         login: true
         inherit: true
         passwordSecret:
-          name: litellm-role-secret
+          name: litellm-role-password
       - name: keycloak
         login: true
         inherit: true
