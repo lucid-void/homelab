@@ -19,7 +19,7 @@ FROM debian:trixie-20261020-slim AS build
 ARG GITEA_RUNNER_VERSION=6.2.1
 ARG NIX_VERSION=2.36.1
 ARG NIXPKGS_BRANCH=nixos-26.11
-ARG NIXPKGS_REV=a70507a5bf7d2cf17e49402ec3da4471a4d2867d
+ARG NIXPKGS_REV=6aa7b2cef3e53e8098d6f01a7dc8f54b350f4957
 
 RUN apt-get -o Acquire::Retries=3 update && \
     DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=3 install -y --no-install-recommends \
