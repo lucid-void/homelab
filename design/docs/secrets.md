@@ -20,7 +20,7 @@ may move to OpenBao, but getting an OpenBao backup back is unproven, a risk the 
 keep the sealed copy of a moved secret until a restore has worked. OpenBao's own unseal key,
 break-glass password and OIDC secret stay sealed for good.
 
-One more exception: the database passwords of Bazarr and RomM are in git in no form and not in
+One more exception: the `{app}-role-password` database passwords are in git in no form and not in
 OpenBao. External Secrets generates them in the cluster (`design/decisions/cnpg.md`, "Generated passwords").
 
 ---
@@ -245,7 +245,7 @@ postgres/<app>-role-secret  →  key: password
 ```
 
 These are the **single source of truth** for database passwords. They are SealedSecrets,
-except the `postgres/<app>-role-password` of Bazarr and RomM, which External Secrets generates
+except the `postgres/<app>-role-password` ones, which External Secrets generates
 (`design/decisions/cnpg.md`, "Generated passwords").
 
 ### Onboarding a new app database (full recipe)

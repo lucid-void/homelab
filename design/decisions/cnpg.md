@@ -23,8 +23,8 @@ CNPG 1.31's removal of in-tree Barman Cloud support is a non-event here. Apps th
 own quiesced backup job are excluded from `postgres-backup`'s `databases.yml` list.
 
 **Passwords.** One Secret per managed role in the `postgres` namespace is the single source
-of truth. For Bazarr and RomM it is `{app}-role-password`, generated in the cluster (next
-section). For every other app it is `{app}-role-secret`, a SealedSecret. Reflector
+of truth. For the roles in `role-passwords/app/externalsecrets.yml` it is
+`{app}-role-password`, generated in the cluster (next section). For every other app it is `{app}-role-secret`, a SealedSecret. Reflector
 (in `kube-system`) mirrors each one into the app namespace via
 `reflector.v1.k8s.emberstack.com/reflection-auto-*` annotations on the Secret template, so
 no app needs a duplicate. Apps read the `password` key via `secretKeyRef`.
@@ -64,8 +64,8 @@ agent restarts and would then start dropping.
 
 `kubernetes/apps/postgres/role-passwords/` (Kustomization `postgres-role-passwords`) holds one
 `Password` generator, `postgres-role`, and one ExternalSecret per role. External Secrets makes
-the password in the cluster: it is not in git, and OpenBao is not involved. Bazarr and
-RomM use this. Their `{app}-role-secret` SealedSecrets stay, unused, for rollback.
+the password in the cluster: it is not in git, and OpenBao is not involved. The
+apps' `{app}-role-secret` SealedSecrets stay, unused, for rollback.
 
 ```
 ExternalSecret ──> Secret postgres/{app}-role-password ──> CNPG sets the role's password
