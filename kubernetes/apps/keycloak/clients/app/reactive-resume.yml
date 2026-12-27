@@ -19,5 +19,5 @@ spec:
     auth:
       method: client-secret
       secretRef:
-        name: reactive-resume-client-secret
+        name: reactive-resume-oidc-client
         key: secret

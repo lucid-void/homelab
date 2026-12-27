@@ -46,9 +46,9 @@ claim loses superuser, so the mapper must exist first. The local admin account h
 set in the FreshRSS UI.
 
 **Reactive Resume** uses the app's generic OAuth provider, configured with `OAUTH_*`. The
-callback is `https://cv.<domain>/api/auth/callback/custom`. `OAUTH_CLIENT_ID`,
-`OAUTH_CLIENT_SECRET` and `AUTH_SECRET` come from the sealed `reactive-resume-secret`; the
-same client secret is sealed again for Keycloak, so a rotation changes both files. The app
+callback is `https://cv.<domain>/api/auth/callback/custom`. `OAUTH_CLIENT_ID`
+and `AUTH_SECRET` come from the sealed `reactive-resume-secret`; `OAUTH_CLIENT_SECRET` is
+generated (`keycloak.md`). The app
 cannot read a role, so the login gate decides who gets in. AI is off because
 `ENCRYPTION_SECRET`, `AI_*` and web search are unset: without them no provider can be
 configured. The app migrates its own schema at startup, hence `strategy: Recreate`.

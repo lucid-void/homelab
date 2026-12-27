@@ -14,6 +14,7 @@ spec:
     - name: shared-gateway
     - name: sealed-secrets
     - name: keycloak-clients
+    - name: keycloak-client-secrets
   path: ./kubernetes/apps/reactive-resume/reactive-resume/app
   prune: true
   sourceRef:
@@ -29,3 +30,15 @@ spec:
       - kind: Secret
         name: cluster-secrets
         optional: false
+  patches:
+    - target:
+        kind: HelmRelease
+        name: reactive-resume
+      patch: |
+        - op: add
+          path: /spec/values/controllers/app/containers/app/env/OAUTH_CLIENT_SECRET
+          value:
+            valueFrom:
+              secretKeyRef:
+                name: reactive-resume-oidc-client
+                key: secret
