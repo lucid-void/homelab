@@ -49,6 +49,8 @@ the flow, the test encode and the pilot are runtime work still to do (Gitea issu
 - **`tdarr-trash-purge`** CronJob (daily 04:23) deletes trash files older than 14 days by mtime, and
   stale files (older than a day) in `/Media/.tdarr-staging`, where a flow puts a finished encode
   before the swap. A crash or power cut can leave a half-written file there.
+- **API key**: the node and the exporter use one key, OpenBao entry `media/tdarr` (`openbao.md`,
+  "Service tokens").
 - **Exporter** (`homeylab/tdarr-exporter`, Docker Hub) in `monitoring`, scraped every 60 s
   with `scrapeTimeout: 50s`. The exporter calls the Tdarr API live on every scrape, and that
   API stalls when its NFS-backed DB is slow, so the 10 s default failed about 12% of scrapes
