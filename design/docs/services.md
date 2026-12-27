@@ -75,6 +75,7 @@ Every service is reachable only on the internal network or via Netbird VPN.
 | telegram-bot-backup | monitoring | CronJob | — | — | Daily 06:15; the bot's state PVC, no downtime; restic → rclone-filen |
 | am-gotify-bridge | monitoring | Deployment | — | — | Python HTTP bridge: AlertManager webhook → Gotify; listens :5000; reads `gotify-secret`; priority 8 firing / 5 resolved |
 | dns-monitoring | monitoring | Kustomization | — | — | Scrapes both Blocky resolvers; Grafana dashboards `Blocky` and `Blocky query`; `Blocky Logs` datasource |
+| UnPoller | monitoring | Deployment | — | Read-only local UniFi account | Polls the UDM SE every 60s and exports Prometheus metrics; four Grafana dashboards, `UniFi-Poller: …`. No route. See `design/decisions/monitoring.md` |
 | coverage-audit | monitoring | CronJob | — | — | Daily 07:30. Read-only: reports to Gotify any routed hostname with no Gatus check or Homepage tile, and any PVC with no backup job. Deliberate gaps are in its `exemptions.json`. See `design/decisions/monitoring.md` |
 | Gatus | monitoring | HelmRelease | `gatus.<domain>` | **none** | HTTP/HTTPS health checks + cert expiry for all services. Not on SSO — it has never had an OIDC client or secret |
 | VictoriaMetrics Stack | monitoring | HelmRelease | — | — | `victoria-metrics-k8s-stack`; includes VMSingle (30Gi openebs-hostpath), VMAgent, VMAlert, AlertManager, Grafana, kube-state-metrics, node-exporter |

@@ -61,6 +61,25 @@ Deliberately no memory limit on cilium-agent, cilium-envoy and the two democrati
 `driver` containers — OOMKilling the CNI or a CSI driver mid-mount is worse than the
 overrun it would prevent.
 
+### UnPoller — UniFi network metrics
+
+`monitoring/unpoller` logs in to the UDM SE (`https://172.16.20.254`) with a local
+read-only account, sealed as `unpoller-credentials`. The dashboards are upstream's
+set for sites, clients, gateway and switches, pointed at the `VictoriaMetrics` datasource.
+
+- **It cannot show which addresses a client talks to.** UnPoller has no collector for
+  UniFi's traffic flows, so it can't find a device that uses `1.1.1.1` directly. That is
+  only visible on the UDM itself.
+- **Alert on `unpoller_prometheus_cache_age_seconds`, never on `unpoller_controller_up`.**
+  When the UDM stops answering, UnPoller keeps serving its last good values with
+  `controller_up` still at 1. `UnpollerDataStale` uses the cache age, which is `-1` until
+  the first successful poll. A dead pod is `TargetDown`'s job.
+- **The UDM's certificate is not verified.** It is self-signed for `unifi.local`, not for its
+  IP. Pinning it (`ssl_cert_paths`) would break polling each time the UDM renews it, so
+  the account must stay read-only and used for nothing else.
+- **Keep the dashboards' ConfigMaps out of Flux substitution** (the `substitute: disabled`
+  annotation): one of them contains `${__series.name}`, which Flux would blank.
+
 ### coverage-audit — what is missing its standard wiring
 
 A daily CronJob (`monitoring/coverage-audit`, 07:30) that reads the live cluster and

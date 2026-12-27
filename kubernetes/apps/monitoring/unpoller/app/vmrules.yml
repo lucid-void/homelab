@@ -1,0 +1,23 @@
+---
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMRule
+metadata:
+  name: unpoller
+  namespace: monitoring
+spec:
+  groups:
+    - name: unpoller
+      rules:
+        - alert: UnpollerDataStale
+          expr: >
+            unpoller_prometheus_cache_age_seconds > 600
+            or unpoller_prometheus_cache_age_seconds < 0
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: UnPoller cannot read the UniFi controller
+            description: >
+              No successful poll of the UDM for at least 10m, so the UniFi
+              dashboards show old values or nothing. Check the unpoller pod log:
+              the UDM is unreachable or it refuses the read-only account.

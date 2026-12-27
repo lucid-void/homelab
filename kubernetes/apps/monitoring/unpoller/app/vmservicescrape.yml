@@ -1,0 +1,14 @@
+---
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMServiceScrape
+metadata:
+  name: unpoller
+  namespace: monitoring
+spec:
+  selector:
+    matchLabels:
+      monitoring.${CLUSTER_DOMAIN}/scrape: unpoller
+  endpoints:
+    - port: metrics
+      path: /metrics
+      interval: 60s

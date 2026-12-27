@@ -21,3 +21,4 @@ resources:
   - ./cert-manager-monitoring/ks.yml
   - ./coverage-audit/ks.yml
   - ./audit-log/ks.yml
+  - ./unpoller/ks.yml
