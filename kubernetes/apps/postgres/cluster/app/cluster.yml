@@ -63,7 +63,7 @@ spec:
         login: true
         inherit: true
         passwordSecret:
-          name: sonarr-role-secret
+          name: sonarr-role-password
       - name: bazarr
         login: true
         inherit: true
