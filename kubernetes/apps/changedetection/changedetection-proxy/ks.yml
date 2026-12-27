@@ -9,6 +9,8 @@ spec:
   commonMetadata:
     labels:
       app.kubernetes.io/name: *app
+  dependsOn:
+    - name: keycloak-client-secrets
   path: ./kubernetes/apps/changedetection/changedetection-proxy/app
   prune: true
   sourceRef:
@@ -24,3 +26,13 @@ spec:
       - kind: Secret
         name: cluster-secrets
         optional: false
+  patches:
+    - target:
+        kind: HelmRelease
+        name: changedetection-proxy
+      patch: |
+        - op: replace
+          path: /spec/values/controllers/app/containers/app/env/OAUTH2_PROXY_CLIENT_SECRET/valueFrom/secretKeyRef
+          value:
+            name: changedetection-oidc-client
+            key: secret
