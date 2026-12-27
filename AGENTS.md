@@ -40,6 +40,19 @@ It takes ONE file: loop over files for more than one, a directory checks nothing
 `SKIPPED:` line means the file was NOT validated, and exit 3 means kubeconform itself is
 missing or does not run.
 
+- **Clean up throwaway tests** — label their containers/volumes `agent-test=$id`, name their kind cluster `$id`, and set up this
+  block before testing (cleanup also runs on failure). Never use `docker image prune -a` or `docker system prune`:
+  ```bash
+  before=$(mktemp); id="agent-test-$$-$RANDOM"
+  docker image ls -q --no-trunc | sort -u >"$before"
+  trap 'kind get clusters | grep -Fx "$id" | xargs -r -n1 kind delete cluster --name
+    docker ps -aq --filter "label=agent-test=$id" | xargs -r docker stop
+    docker ps -aq --filter "label=agent-test=$id" | xargs -r docker rm
+    docker volume ls -q --filter "label=agent-test=$id" | xargs -r docker volume rm
+    comm -13 "$before" <(docker image ls -q --no-trunc | sort -u) | xargs -r docker image rm
+    rm -f "$before"' EXIT
+  ```
+
 Repo task runner: `justfile` — Packer, OpenTofu and SOPS helpers only, no Talos or
 Kubernetes recipes.
 
