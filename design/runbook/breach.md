@@ -162,7 +162,7 @@ Start with what the intruder could reach. Resume Flux once Git is clean, or new 
 | 7 | SOPS age key (`recovery.key`) | rows 1 and 2, the backup of row 6 | **no steps yet** |
 | 8 | Filen (rclone) login, restic password | all backups, delete included | **no steps yet** |
 | 9 | OpenBao unseal key, break-glass | its secrets | [openbao.md](../decisions/openbao.md), "Rules" and "Sealed files" |
-| 10 | Database passwords | app data | [Gitea](operations.md#rotate-the-gitea-database-password); others: **no steps yet** |
+| 10 | Database passwords | app data | [Gitea](operations.md#rotate-the-gitea-database-password); other generated ones: [cnpg.md](../decisions/cnpg.md#generated-passwords); sealed ones: **no steps yet** |
 | 11 | OIDC client secrets | one app each | [Kavita](operations.md#rotate-the-kavita-oidc-client-secret), [proxied apps](../decisions/oauth2-proxy.md#create-or-rotate-the-secrets); others: **no steps yet** |
 | 12 | App keys, Gotify, Telegram, mail | one app each | [gotify.md](../decisions/gotify.md); others: **no steps yet** |
 

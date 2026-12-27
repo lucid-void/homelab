@@ -88,14 +88,14 @@ spec:
 
     deployment:
       annotations:
-        secret.reloader.stakater.com/reload: gitea-role-secret
+        secret.reloader.stakater.com/reload: gitea-role-password
 
     gitea:
       additionalConfigFromEnvs:
         - name: GITEA__DATABASE__PASSWD
           valueFrom:
             secretKeyRef:
-              name: gitea-role-secret
+              name: gitea-role-password
               key: password
 
       admin:

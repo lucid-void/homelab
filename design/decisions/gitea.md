@@ -17,8 +17,9 @@ verify what production actually runs. External CNPG Postgres —
 **Deployment**, not a StatefulSet. HTTP service name is `{release-name}-http` (`gitea-http`) on port `3000` —
 HTTPRoute `backendRef` must use `gitea-http`.
 
-**Database password.** One source: the `password` key of `gitea-role-secret`, which
-Reflector copies from `postgres` into `gitea`. `gitea.additionalConfigFromEnvs` passes it
+**Database password.** One source: the `password` key of `gitea-role-password`, which the
+cluster generates (`design/decisions/cnpg.md`, "Generated passwords") and Reflector copies
+from `postgres` into `gitea`. `gitea.additionalConfigFromEnvs` passes it
 as `GITEA__DATABASE__PASSWD` (a `secretKeyRef`) to the `init-app-ini` init container
 only, which writes it into `/data/gitea/conf/app.ini` at every pod start. The main
 container has no password in its env; it reads `app.ini`. `gitea-backup` takes its
@@ -88,7 +89,7 @@ and in the same PR change a `gitea.podAnnotations` value, because a changed Secr
 does not restart the pod.
 
 To rotate the database password instead: `design/runbook/operations.md`, "Rotate the Gitea
-database password" (`kubernetes/apps/gitea/seal-db-password.sh`).
+database password".
 
 **Primary repo for this homelab.** `lucid-void/homelab` on Gitea is where every branch,
 PR and merge happens (the owner, agent sessions, Renovate). It is a regular repository,

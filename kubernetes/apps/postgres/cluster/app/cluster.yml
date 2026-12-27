@@ -53,7 +53,7 @@ spec:
         login: true
         inherit: true
         passwordSecret:
-          name: gitea-role-secret
+          name: gitea-role-password
       - name: radarr
         login: true
         inherit: true

@@ -71,7 +71,7 @@ spec:
                 - name: PGPASSWORD
                   valueFrom:
                     secretKeyRef:
-                      name: gitea-role-secret
+                      name: gitea-role-password
                       key: password
                 - name: RCLONE_CONFIG
                   value: /rclone-config/rclone.conf

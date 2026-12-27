@@ -339,57 +339,53 @@ git push
 
 ## Rotate the Gitea database password
 
-> **Untested on the cluster.** The seal script is tested with a throwaway certificate;
-> the rollout is written from the manifests and the CNPG and Reloader sources.
+> **Tested on a throwaway cluster only**, with fake values.
 
 Gitea hosts the repo Flux reads, so do this with time to watch it. Not between 04:30 and
-06:00: `gitea-backup` scales Gitea to 0 at 05:00.
+06:00 UTC: `gitea-backup` scales Gitea to 0 at 05:00. Requests fail for a few seconds while
+the pods switch. Actions jobs keep running, but a step that calls Gitea in those seconds fails.
 
-The value lives in one sealed file, `kubernetes/apps/gitea/database/app/role-sealed.yml`.
-After the merge everything else follows by itself:
+The cluster makes the value. Nobody types or sees it, and it is not in git:
 
 | Copy | Picked up by |
 |---|---|
-| `postgres/gitea-role-secret` | Sealed Secrets controller |
+| `postgres/gitea-role-password` | External Secrets makes a new password |
 | the `gitea` role in Postgres | CNPG, at once because of the `cnpg.io/reload` label |
-| `gitea/gitea-role-secret` | Reflector |
+| `gitea/gitea-role-password` | Reflector |
 | `app.ini` on Gitea's volume | rewritten when Reloader restarts Gitea |
-| `gitea-backup` | read from `gitea/gitea-role-secret` at each run |
+| `gitea-backup` | read from `gitea/gitea-role-password` at each run |
 
 The restore drill sets its own dummy password. Old restic snapshots hold an `app.ini`
 with the old password; a restored Gitea overwrites it at start.
 
-1. Check that the running Gitea already reads the Secret. This must list
-   `GITEA__DATABASE__PASSWD`; if it does not, stop:
+1. On a new branch from current `main`, change the `homelab/rotated` annotation of
+   `gitea-role-password` in
+   `kubernetes/apps/postgres/role-passwords/app/externalsecrets.yml`. Open the PR and merge it.
+2. Check that GitHub has the commit, so there is a way back without Gitea. Both lines must
+   show the same SHA:
    ```bash
-   kubectl logs -n gitea deploy/gitea -c init-app-ini | grep -A3 'Reloading preset envs'
+   git ls-remote gitea refs/heads/main; git ls-remote origin refs/heads/main
    ```
-2. On a new branch from current `main`, run
-   `kubernetes/apps/gitea/seal-db-password.sh`. It never shows the value. `git diff` must
-   show one changed line, `password:`.
-3. Commit, push, open the PR on Gitea and merge it. Wait for Flux, or run
-   `flux reconcile kustomization gitea-database --with-source`.
+3. Wait for Flux, or run `flux reconcile kustomization postgres-role-passwords --with-source`.
 4. Watch the restart: `kubectl get pods -n gitea -w`. The old pod keeps running until the
-   new one is Ready, but it cannot open new database connections, so expect some errors
-   for a minute or two. One or two restarts of the new pod's `configure-gitea` are normal:
+   new one is Ready. One or two restarts of the new pod's `configure-gitea` are normal:
    Reloader can be faster than CNPG.
 5. Verify. The three versions printed must be equal, and different from before the merge:
    ```bash
-   kubectl get secret gitea-role-secret -n postgres -o jsonpath='{.metadata.resourceVersion}{"\n"}'
+   kubectl get secret gitea-role-password -n postgres -o jsonpath='{.metadata.resourceVersion}{"\n"}'
    kubectl get cluster postgres -n postgres -o jsonpath='{.status.managedRolesStatus.passwordStatus.gitea.resourceVersion}{"\n"}'
-   kubectl get secret gitea-role-secret -n gitea -o jsonpath='{.metadata.annotations.reflector\.v1\.k8s\.emberstack\.com/reflected-version}{"\n"}'
+   kubectl get secret gitea-role-password -n gitea -o jsonpath='{.metadata.annotations.reflector\.v1\.k8s\.emberstack\.com/reflected-version}{"\n"}'
    ```
    Then log in to Gitea, open a repository, and run `git fetch gitea` and
    `flux reconcile source git home-kubernetes`. The next `gitea-backup` must complete.
 
 **If the new Gitea pod does not become Ready**, read
-`kubectl logs -n gitea <new-pod> -c configure-gitea`. The rotation is one commit that Flux
-has already fetched, and Flux keeps applying it while Gitea is down, so these fixes need
-no working Gitea:
+`kubectl logs -n gitea <new-pod> -c configure-gitea`. Flux has already fetched the commit
+and keeps applying it while Gitea is down, so these fixes need no working Gitea:
 
 - The Secret in `postgres` kept its old version: check
-  `kubectl get sealedsecret gitea-role-secret -n postgres`. Not Synced means nothing
-  changed and Gitea still runs on the old password. Fix the sealed file.
+  `kubectl describe externalsecret gitea-role-password -n postgres`. Nothing changed and
+  Gitea still runs on the old password.
 - The CNPG version is behind: nudge it with
   `kubectl annotate cluster postgres -n postgres reconcile-nudge="$(date +%s)" --overwrite`,
   then remove the annotation.
@@ -397,15 +393,15 @@ no working Gitea:
   `kubectl rollout restart deploy/reflector -n kube-system`.
 - All three match and the pod is only in back-off: delete that one pod, not the old one.
 
-**To go back**, revert the rotation commit: the old sealed value still decrypts, and the
-same chain runs in reverse. Do this only to get Gitea running, then rotate again to a new
-value. If Gitea is down, the revert cannot be merged there: follow
-[Gitea down: point Flux at GitHub](recovery.md#gitea-down-point-flux-at-github) and push
-the revert to GitHub `main`. Never revert the change that made Gitea read the Secret.
+**There is no going back to an earlier generated password.** Reverting the rotation commit
+makes another new one, which is fine. If Gitea is down and it needs a new commit, follow
+[Gitea down: point Flux at GitHub](recovery.md#gitea-down-point-flux-at-github) and push the
+commit to GitHub `main`.
 
 ## Rotate the Kavita OIDC client secret
 
-> **Untested on the cluster**, same as above.
+> **Untested on the cluster.** The seal script is tested with a throwaway certificate;
+> the rollout is written from the manifests and the operator's sources.
 
 Two sealed files hold the same value and must change in one commit:
 `kubernetes/apps/keycloak/clients/app/kavita-client-sealed.yml` (Keycloak's side) and

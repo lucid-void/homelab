@@ -34,8 +34,8 @@ Gitea does the same through its chart's `gitea.additionalConfigFromEnvs`
 
 CNPG applies a changed role password at once only when the Secret carries the label
 `cnpg.io/reload: "true"`. Without it the change waits for the next reconcile of the
-`Cluster`, while Reflector has already given the app the new password. Only
-`gitea-role-secret` and the generated `{app}-role-password` Secrets have the label today.
+`Cluster`, while Reflector has already given the app the new password. Of the Secrets in
+use, only the generated `{app}-role-password` ones have the label today.
 
 **Major-version upgrades** are CNPG's offline in-place `pg_upgrade --link`, triggered by
 a new `major` in the `ClusterImageCatalog` plus `imageCatalogRef.major`. Every database
