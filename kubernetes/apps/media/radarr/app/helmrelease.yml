@@ -31,7 +31,7 @@ spec:
           app:
             image:
               repository: lscr.io/linuxserver/radarr
-              tag: "7.1.2.11103-ls332"
+              tag: "7.1.2.11103-ls333"
             env:
               TZ: Europe/Brussels
               PUID: "2202"
