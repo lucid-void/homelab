@@ -17,10 +17,10 @@ spec:
     port: 5432
     database: keycloak
     usernameSecret:
-      name: keycloak-role-secret
+      name: keycloak-role-password
       key: username
     passwordSecret:
-      name: keycloak-role-secret
+      name: keycloak-role-password
       key: password
 
   hostname:

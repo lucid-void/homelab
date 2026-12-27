@@ -540,15 +540,14 @@ Common causes that are **not** a broken backup:
 
 ## Keycloak break-glass: locked out of the admin console
 
-> **Untested.** Written from the repo state and Keycloak's `kc.sh
-> bootstrap-admin` command. Never performed here. Correct it on first use.
+> **Tested on a throwaway cluster only**, up to logging in as `breakglass`. Never performed here.
 
 Use this when nobody can log in to the **master** realm console
 (`https://sso.<domain>/admin/master/console/`): the `admin` password or its 2FA is lost,
 `admin` was deleted, or a realm change locked it out. It creates a temporary master-realm
 admin straight in the database. Every app gated on Keycloak keeps working throughout, apart
-from the minutes Keycloak is down in step 2. Jellyfin's local admin is the only other
-local login and doesn't help here. `keycloak-initial-admin` is no help either: its
+from the minutes Keycloak is down in step 2. The local admins of single apps (Gitea,
+Jellyfin, LiteLLM, OpenBao's `breakglass`) do not help here. `keycloak-initial-admin` is no help either: its
 `temp-admin` does not exist (`design/decisions/keycloak.md`, "Other gotchas").
 
 1. **Note the production image**, so the one-off pod runs the same Keycloak version:
@@ -589,8 +588,8 @@ local login and doesn't help here. `keycloak-initial-admin` is no help either: i
          env:
            - {name: KC_DB, value: postgres}
            - {name: KC_DB_URL, value: "jdbc:postgresql://postgres-rw.postgres.svc.cluster.local:5432/keycloak?sslmode=disable"}
-           - {name: KC_DB_USERNAME, valueFrom: {secretKeyRef: {name: keycloak-role-secret, key: username}}}
-           - {name: KC_DB_PASSWORD, valueFrom: {secretKeyRef: {name: keycloak-role-secret, key: password}}}
+           - {name: KC_DB_USERNAME, valueFrom: {secretKeyRef: {name: keycloak-role-password, key: username}}}
+           - {name: KC_DB_PASSWORD, valueFrom: {secretKeyRef: {name: keycloak-role-password, key: password}}}
            - {name: KC_FEATURES, value: "client-admin-api:v2"}
            - {name: BG_USER, valueFrom: {secretKeyRef: {name: keycloak-breakglass, key: username}}}
            - {name: BG_PASS, valueFrom: {secretKeyRef: {name: keycloak-breakglass, key: password}}}
@@ -601,9 +600,8 @@ local login and doesn't help here. `keycloak-initial-admin` is no help either: i
    The env and `KC_FEATURES` mirror `kubernetes/apps/keycloak/keycloak/app/keycloak.yml`.
    The restore drill boots the same upstream image with plain `--db*` options
    (`restore-drill/app/cronjob-sso.yml`), so the image needs no prior build step.
-   **Unverified:** whether this Keycloak version writes `--username:env=VAR` or
-   `--username:env VAR`. If the log shows a usage error, check
-   `kc.sh bootstrap-admin user --help` in the same image.
+   The log must say `Created temporary admin user with username breakglass`. If it shows a
+   usage error, check `kc.sh bootstrap-admin user --help` in the same image.
 4. **Bring Keycloak back and repair the real admin.**
    ```bash
    kubectl delete pod keycloak-breakglass -n keycloak

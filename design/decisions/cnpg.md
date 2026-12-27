@@ -73,7 +73,8 @@ ExternalSecret ──> Secret postgres/{app}-role-password ──> CNPG sets the
 ```
 
 **Rotate:** change the app's `homelab/rotated` annotation in `externalsecrets.yml` and merge. The
-running pod can't open new connections until Reloader has replaced it.
+running pod can't open new connections until Reloader has replaced it. Keycloak's operator does
+this itself, within about a minute, without Reloader (`keycloak.md`).
 
 **Not while the app's own backup Job runs.** A Job that has not dumped yet still has the old
 password and fails. Moving an app or reverting the move also changes its Deployment, so Helm

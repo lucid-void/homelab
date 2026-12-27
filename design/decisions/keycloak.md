@@ -36,10 +36,17 @@ rewritten and the operator's RBAC subjects resolve. The operator's Flux Kustomiz
 must therefore **not** set `targetNamespace`.
 
 **Database** is a `keycloak` `Database` CR on the shared CNPG cluster, owned by a
-`keycloak` managed role whose password is a SealedSecret in `postgres` mirrored into
-`keycloak` by Reflector, and in the `postgres-backup-databases` list. Keycloak crash-loops with
+`keycloak` managed role, and in the `postgres-backup-databases` list. The role's password is
+generated in the cluster as `keycloak-role-password` (`design/decisions/cnpg.md`, "Generated
+passwords"), and Reflector mirrors it into `keycloak`. Keycloak crash-loops with
 `FATAL: password authentication failed` if the managed role loses its race with the
 `Database` CR; see `design/decisions/cnpg.md`.
+
+**The operator restarts Keycloak when that Secret's content changes.** It checks every Secret
+the pod reads about once a minute, so Keycloak needs no Reloader annotation. Logins, refreshes
+and the admin console are off for about 35 seconds per restart. In the minute before it, the
+database already refuses new connections, so logins can fail when Keycloak is busy. Sessions
+are in the database and survive: people stay logged in, and refresh tokens keep working.
 
 **Hostname `sso.<domain>` is product-neutral on purpose.** It lands in the callback
 URI of every application, so a product-named host would have to be rewritten again the
@@ -314,6 +321,12 @@ next restart, which can be days later.
 - **Never set `hostname.hostname` to a bare host** — it takes the full URL. TLS
   terminates at the Gateway, so without the scheme Keycloak advertises `http://` in its
   discovery document and every `redirect_uri` breaks.
+- **After a fix for a Keycloak that cannot start, delete `keycloak-0` once** — a StatefulSet
+  waits for a broken pod to become Ready before it replaces it, so a good commit or a revert
+  is applied and nothing changes: `kubectl delete pod keycloak-0 -n keycloak`.
+- **Do not restart Keycloak while `keycloak-entitlements` runs** — its retries are used up
+  within a minute and it fails without a Gotify message of its own. The next run, after the
+  failed Job's one-hour TTL, repairs it.
 - **Treat a `keycloak-k8s-resources` bump as a server upgrade** — the `Keycloak` CR
   carries no image field, so the operator deploys the server version it ships with and
   the rollout migrates the database schema. A `packageRules` entry labels these for
@@ -336,7 +349,7 @@ next restart, which can be days later.
   an empty database; it is not in git. That account (`temp-admin`) has since been replaced
   by `admin`, so the Secret no longer logs in to anything. `spec.bootstrapAdmin` could
   point at a SealedSecret if a known-in-advance recovery credential is wanted.
-- **Locked out of the master realm?** `design/runbook/recovery.md`, "Keycloak break-glass" (untested):
+- **Locked out of the master realm?** `design/runbook/recovery.md`, "Keycloak break-glass":
   stop Keycloak, run `kc.sh bootstrap-admin user` against the same database for a
   temporary admin, repair `admin`, then delete the temporary one.
 - The operator's default requests/limits (1700Mi/2Gi per instance) are overridden. Note

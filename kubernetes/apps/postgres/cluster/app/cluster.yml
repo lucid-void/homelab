@@ -83,7 +83,7 @@ spec:
         login: true
         inherit: true
         passwordSecret:
-          name: keycloak-role-secret
+          name: keycloak-role-password
       - name: reactiveresume
         login: true
         inherit: true
