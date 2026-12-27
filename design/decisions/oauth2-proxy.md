@@ -126,45 +126,22 @@ Behind the login on purpose:
 
 ## Create or rotate the secrets
 
-**Suwayomi's client secret is generated**: rotate it as in `keycloak.md`, "Generated client
-secrets". Open sessions survive that. The script below does not change it for `suwayomi`; it only
-makes a new cookie secret there, which signs everyone out.
+**Client secret:** generated in the cluster. To rotate it, see `keycloak.md`, "Generated client
+secrets". Open sessions survive.
 
-Makes a random client secret and cookie secret in memory and writes both sealed files.
-Nothing is printed. From the repo root, for `servarr`; for another client change the three
-arguments on the first line (client, namespace, folder of the proxy):
+**Cookie secret:** sealed, key `cookie-secret` of `<client>-proxy-secret`. A new one signs
+everyone out. From the repo root, for `servarr`; for another client change the three arguments
+(client, namespace, folder of the proxy). Nothing is printed:
 
 ```bash
 bash -euo pipefail -s -- servarr media kubernetes/apps/media/servarr-proxy/app <<'EOF'
-client=$1 ns=$2 dir=$3
-secret=$(openssl rand -hex 32)
-cookie=$(openssl rand -base64 32 | tr '+/' '-_')
-seal() { local out; out=$(kubeseal --cert kubernetes/flux/pub-cert.pem --format yaml); printf '%s\n' "$out" > "$1"; }
-seal "kubernetes/apps/keycloak/clients/app/$client-client-sealed.yml" <<YAML
-apiVersion: v1
-kind: Secret
-metadata:
-  name: $client-client-secret
-  namespace: keycloak
-  labels:
-    operator.keycloak.org/kind: KeycloakOIDCClient
-stringData:
-  secret: $secret
-YAML
-seal "$dir/proxy-sealed.yml" <<YAML
-apiVersion: v1
-kind: Secret
-metadata:
-  name: $client-proxy-secret
-  namespace: $ns
-stringData:
-  client-secret: $secret
-  cookie-secret: $cookie
-YAML
+client=$1 ns=$2 file=$3/proxy-sealed.yml
+sealed=$(openssl rand -base64 32 | tr '+/' '-_' | tr -d '\n' |
+  kubeseal --raw --cert kubernetes/flux/pub-cert.pem --namespace "$ns" --name "$client-proxy-secret" --from-file=/dev/stdin)
+[[ $sealed == Ag* ]] && [ "$(grep -c '^    cookie-secret: ' "$file")" = 1 ]
+sed -i "s|^    cookie-secret: .*|    cookie-secret: $sealed|" "$file"
 EOF
 ```
-
-Rotating with this script signs everyone out. Commit both files together: they hold the same client secret.
 
 ## Add an app
 

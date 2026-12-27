@@ -200,8 +200,9 @@ full GET. Clearing a flow override needs a full client PUT with the field set to
 ## Generated client secrets
 
 A client secret is either sealed in git, as `keycloak/<app>-client-secret` with a second sealed
-copy for the app, or generated in the cluster. Generated: Suwayomi. The operator hands it to
-Keycloak through `client.auth.secretRef`.
+copy for the app, or generated in the cluster. The client's `secretRef` shows which:
+`<app>-client-secret` is sealed, `<app>-oidc-client` is generated. The operator hands it to
+Keycloak.
 
 `kubernetes/apps/keycloak/client-secrets/` (Kustomization `keycloak-client-secrets`) holds one
 `Password` generator, `oidc-client`, and one ExternalSecret per client. The settings and what
@@ -216,6 +217,7 @@ ExternalSecret ──> Secret keycloak/<app>-oidc-client ──> Keycloak operat
 The app has the new value within seconds. The operator only looks every 60 seconds, so logins
 fail for up to a minute, on the callback page. An open session that refreshes in that minute fails
 the same way, and works again after it. A changed `secretRef` is taken at once.
+`KeycloakClientHasErrors` fires when the operator cannot write a client for 10 minutes.
 
 - **`keycloak-clients` does not wait for `keycloak-client-secrets`.** Without the Secret, only
   that client reports `HasErrors` and keeps its old value in Keycloak; the operator tries again
@@ -223,6 +225,10 @@ the same way, and works again after it. A changed `secretRef` is taken at once.
 - **After restoring an older Keycloak database, rotate every generated secret.** The database
   holds an old value, and the operator only writes when the hash in the client's status changes.
 - **A deleted Secret does not come back.** Rotate to repair it.
+- **Paperless and Immich read the secret inside a JSON block**, so their whole block is a template
+  in `externalsecrets.yml`. Any change to that block, or to the domain, also makes a new secret.
+- **A generated value replaces only the client secret.** The app's sealed Secret still gives the
+  client ID, cookie secret or crypto key. In a pod, `env` wins over the same name from `envFrom`.
 
 **Move another client here:**
 
@@ -239,7 +245,8 @@ the same way, and works again after it. A changed `secretRef` is taken at once.
 
 **These stay sealed:** `openbao` (it keeps its own copy, see `openbao.md`), `keycloak-admin` (made
 by hand in the master realm, and without it the operator can write no client at all), and
-`proxmox`, `jellyfin` and `crosswatch` (typed in by hand on the other side).
+`proxmox`, `jellyfin` and `crosswatch` (typed in by hand on the other side). `flux` is still
+sealed: Flux does not see a change in the mirrored copy (`flux.md`, "Rules").
 
 ## Role claims — how `admin` reaches an app
 
