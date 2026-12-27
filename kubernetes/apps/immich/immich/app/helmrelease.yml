@@ -39,7 +39,7 @@ spec:
               DB_PASSWORD:
                 valueFrom:
                   secretKeyRef:
-                    name: immich-role-secret
+                    name: immich-role-password
                     key: password
               REDIS_HOSTNAME: immich-valkey
               REDIS_PORT: "6379"

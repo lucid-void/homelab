@@ -38,7 +38,7 @@ spec:
         login: true
         inherit: true
         passwordSecret:
-          name: immich-role-secret
+          name: immich-role-password
       - name: freshrss
         login: true
         inherit: true
