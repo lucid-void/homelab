@@ -24,8 +24,8 @@ openbao-unseal (SealedSecret) ──unseals──> OpenBao ──ESO──> Secr
   unseals itself. One replica may be lost; with two lost, reads stop but every Secret ESO
   already wrote stays.
 - **ESO** uses its HashiCorp Vault provider, which ESO documents for OpenBao. Its native
-  OpenBao provider is still alpha. ESO also generates Bazarr's database password, which is in
-  neither OpenBao nor Sealed Secrets: `cnpg.md`, "Generated passwords".
+  OpenBao provider is still alpha. ESO also generates the database passwords of Bazarr and RomM,
+  which are in neither OpenBao nor Sealed Secrets: `cnpg.md`, "Generated passwords".
 - **Why OpenBao**: the ESO store. Infisical was rejected because its
   SSO needs a paid licence.
 - **Login**: Keycloak client `openbao`, admin only. Role `admin` has to be named; without a

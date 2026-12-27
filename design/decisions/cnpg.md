@@ -23,9 +23,9 @@ CNPG 1.31's removal of in-tree Barman Cloud support is a non-event here. Apps th
 own quiesced backup job are excluded from `postgres-backup`'s `databases.yml` list.
 
 **Passwords.** One Secret per managed role in the `postgres` namespace is the single source
-of truth. For Bazarr it is `bazarr-role-password`, generated in the cluster (next section).
-For every other app it is `{app}-role-secret`, a SealedSecret. Reflector (in `kube-system`)
-mirrors each one into the app namespace via
+of truth. For Bazarr and RomM it is `{app}-role-password`, generated in the cluster (next
+section). For every other app it is `{app}-role-secret`, a SealedSecret. Reflector
+(in `kube-system`) mirrors each one into the app namespace via
 `reflector.v1.k8s.emberstack.com/reflection-auto-*` annotations on the Secret template, so
 no app needs a duplicate. Apps read the `password` key via `secretKeyRef`.
 
@@ -35,7 +35,7 @@ Gitea does the same through its chart's `gitea.additionalConfigFromEnvs`
 CNPG applies a changed role password at once only when the Secret carries the label
 `cnpg.io/reload: "true"`. Without it the change waits for the next reconcile of the
 `Cluster`, while Reflector has already given the app the new password. Only
-`gitea-role-secret` and `bazarr-role-password` have the label today.
+`gitea-role-secret` and the generated `{app}-role-password` Secrets have the label today.
 
 **Major-version upgrades** are CNPG's offline in-place `pg_upgrade --link`, triggered by
 a new `major` in the `ClusterImageCatalog` plus `imageCatalogRef.major`. Every database
@@ -64,15 +64,15 @@ agent restarts and would then start dropping.
 
 `kubernetes/apps/postgres/role-passwords/` (Kustomization `postgres-role-passwords`) holds one
 `Password` generator, `postgres-role`, and one ExternalSecret per role. External Secrets makes
-the password in the cluster: it is not in git, and OpenBao is not involved. Only Bazarr uses
-this. `bazarr-role-secret` stays as an unused SealedSecret for rollback.
+the password in the cluster: it is not in git, and OpenBao is not involved. Bazarr and
+RomM use this. Their `{app}-role-secret` SealedSecrets stay, unused, for rollback.
 
 ```
-ExternalSecret ──> Secret postgres/bazarr-role-password ──> CNPG sets the role's password
-                                                        └──> Reflector copy in media ──> Reloader restarts Bazarr
+ExternalSecret ──> Secret postgres/{app}-role-password ──> CNPG sets the role's password
+                                                       └──> Reflector copy in the app's namespace ──> Reloader restarts the app
 ```
 
-**Rotate:** change the `homelab/rotated` annotation in `externalsecrets.yml` and merge. The
+**Rotate:** change the app's `homelab/rotated` annotation in `externalsecrets.yml` and merge. The
 running pod can't open new connections until Reloader has replaced it.
 
 **What makes a new password** (`refreshPolicy: OnChange`): any change to the ExternalSecret's
@@ -95,7 +95,8 @@ change to the generator do not make one.
    annotation date and the Reflector namespaces. Use a new Secret name, `{app}-role-password`.
 2. Point `passwordSecret.name` in `cluster/app/cluster.yml` at it, and every `secretKeyRef`
    of the app, backup jobs included (`grep -rn '{app}-role-secret' kubernetes`).
-3. Set `secret.reloader.stakater.com/reload: {app}-role-password` on the app's controller.
+3. Set `secret.reloader.stakater.com/reload: {app}-role-password` on the app's controller,
+   unless it has `reloader.stakater.com/auto: "true"`, which already covers the Secret.
 4. Check that the app takes the password from its environment, not from a config file.
 5. Keep the SealedSecret until the app has run on the new Secret for a while.
 

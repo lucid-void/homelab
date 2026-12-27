@@ -42,7 +42,7 @@ spec:
               DB_PASSWD:
                 valueFrom:
                   secretKeyRef:
-                    name: romm-role-secret
+                    name: romm-role-password
                     key: password
               ROMM_AUTH_SECRET_KEY:
                 valueFrom:

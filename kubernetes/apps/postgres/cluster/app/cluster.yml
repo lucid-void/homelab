@@ -73,7 +73,7 @@ spec:
         login: true
         inherit: true
         passwordSecret:
-          name: romm-role-secret
+          name: romm-role-password
       - name: litellm
         login: true
         inherit: true

@@ -7,9 +7,9 @@
 Game/ROM manager in `media` at `romm.<domain>` (`rommapp/romm`, port `8080`).
 Single `app-template` controller `app` → Deployment/Service `romm`.
 
-External CNPG Postgres via `ROMM_DB_DRIVER=postgresql` (password mirrored from
-`romm-role-secret`); embedded Valkey persists to an `emptyDir` at `/redis-data` — kept
-off NFS because of AOF/fsync locking. ROM library is `media-nfs` subPath `Games`
+External CNPG Postgres via `ROMM_DB_DRIVER=postgresql` (password from
+`romm-role-password`, generated in the cluster: `cnpg.md`, "Generated passwords");
+embedded Valkey persists to an `emptyDir` at `/redis-data` — kept off NFS because of AOF/fsync locking. ROM library is `media-nfs` subPath `Games`
 mounted at `/romm/library`, organised as `Games/roms/<platform>/…`.
 
 `ROMM_AUTH_SECRET_KEY` (session signing, ≥32 bytes, must stay stable) comes from the
