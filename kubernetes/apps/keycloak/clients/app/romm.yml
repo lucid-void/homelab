@@ -19,5 +19,5 @@ spec:
     auth:
       method: client-secret
       secretRef:
-        name: romm-client-secret
+        name: romm-oidc-client
         key: secret

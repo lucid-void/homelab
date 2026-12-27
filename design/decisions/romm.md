@@ -17,8 +17,9 @@ mounted at `/romm/library`, organised as `Games/roms/<platform>/…`.
 `HASHEOUS_API_ENABLED=true` gives keyless metadata; IGDB
 (Twitch dev app) is optional.
 
-OIDC via Keycloak: `client_secret_basic`, redirect `…/api/oauth/openid`. All `OIDC_*`
-vars (including `OIDC_ENABLED`) live in the sealed `media/romm-oidc-secret` and are
+OIDC via Keycloak: `client_secret_basic`, redirect `…/api/oauth/openid`. `OIDC_CLIENT_SECRET`
+is generated (`keycloak.md`); the other `OIDC_*` vars (including `OIDC_ENABLED`) live in the
+sealed `media/romm-oidc-secret` and are
 consumed via **optional** `envFrom` — absent means OIDC off (local admin via the
 first-run wizard), present means OIDC on (Reloader restarts on rotation). No bootstrap
 Job needed.
