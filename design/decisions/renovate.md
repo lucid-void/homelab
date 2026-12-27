@@ -25,8 +25,9 @@ work.
 - **GitHub token:** a fine-grained PAT with public-repo read-only access and no
   permissions, for changelogs and the `github-releases` datasource (pgvector).
   Unauthenticated, GitHub allows 60 requests an hour.
-- Both tokens are in the sealed `renovate-secret`, written by
-  `kubernetes/apps/renovate/seal-secrets.sh` (hidden prompts).
+- Both tokens come from OpenBao, entry `renovate/renovate`; how to change them: `openbao.md`,
+  "Service tokens". `kubernetes/apps/renovate/seal-secrets.sh` (hidden prompts) writes the sealed
+  copy `renovate-secret`.
 
 ## Rules
 

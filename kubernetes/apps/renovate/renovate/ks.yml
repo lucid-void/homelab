@@ -2,6 +2,32 @@
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
 metadata:
+  name: &app renovate-secrets
+  namespace: flux-system
+spec:
+  targetNamespace: renovate
+  commonMetadata:
+    labels:
+      app.kubernetes.io/name: *app
+  dependsOn:
+    - name: external-secrets-store
+  path: ./kubernetes/apps/renovate/renovate/secrets
+  prune: true
+  sourceRef:
+    kind: GitRepository
+    name: home-kubernetes
+  wait: true
+  healthCheckExprs:
+    - apiVersion: external-secrets.io/v1
+      kind: ExternalSecret
+      current: has(status.conditions) && status.conditions.exists(c, c.type == 'Ready' && c.status == 'True')
+  interval: 30m
+  retryInterval: 2m
+  timeout: 2m
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
   name: &app renovate
   namespace: flux-system
 spec:
@@ -12,6 +38,7 @@ spec:
   dependsOn:
     - name: sealed-secrets
     - name: gitea
+    - name: renovate-secrets
   path: ./kubernetes/apps/renovate/renovate/app
   prune: true
   sourceRef:
@@ -20,3 +47,35 @@ spec:
   wait: false
   interval: 30m
   timeout: 5m
+  patches:
+    - target:
+        kind: CronJob
+        name: renovate
+      patch: |
+        apiVersion: batch/v1
+        kind: CronJob
+        metadata:
+          name: renovate
+        spec:
+          jobTemplate:
+            spec:
+              template:
+                spec:
+                  containers:
+                    - name: renovate
+                      env:
+                        - name: RENOVATE_TOKEN
+                          valueFrom:
+                            secretKeyRef:
+                              name: renovate-openbao
+                              key: RENOVATE_TOKEN
+                        - name: RENOVATE_GITHUB_COM_TOKEN
+                          valueFrom:
+                            secretKeyRef:
+                              name: renovate-openbao
+                              key: GITHUB_COM_TOKEN
+                        - name: GITHUB_COM_TOKEN
+                          valueFrom:
+                            secretKeyRef:
+                              name: renovate-openbao
+                              key: GITHUB_COM_TOKEN
