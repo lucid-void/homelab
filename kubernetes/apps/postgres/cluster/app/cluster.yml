@@ -88,7 +88,7 @@ spec:
         login: true
         inherit: true
         passwordSecret:
-          name: reactiveresume-role-secret
+          name: reactiveresume-role-password
 
   storage:
     size: 20Gi
