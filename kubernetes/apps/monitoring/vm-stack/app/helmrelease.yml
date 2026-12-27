@@ -197,6 +197,32 @@ spec:
         limits:
           cpu: 250m
           memory: 256Mi
+      rbac:
+        extraRules:
+          - apiGroups: ["k8s.keycloak.org"]
+            resources: ["keycloakoidcclients"]
+            verbs: ["list", "watch"]
+      customResourceState:
+        enabled: true
+        config:
+          kind: CustomResourceStateMetrics
+          spec:
+            resources:
+              - groupVersionKind:
+                  group: k8s.keycloak.org
+                  version: v2alpha1
+                  kind: KeycloakOIDCClient
+                metricNamePrefix: keycloak_oidc_client
+                labelsFromPath:
+                  namespace: [metadata, namespace]
+                  name: [metadata, name]
+                metrics:
+                  - name: has_errors
+                    help: Whether the Keycloak operator failed to write this client (HasErrors condition).
+                    each:
+                      type: Gauge
+                      gauge:
+                        path: [status, conditions, "[type=HasErrors]", status]
 
     prometheus-node-exporter:
       enabled: true

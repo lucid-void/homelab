@@ -85,6 +85,13 @@ set for sites, clients, gateway, switches and access points, pointed at the
 - **Keep the dashboards' ConfigMaps out of Flux substitution** (the `substitute: disabled`
   annotation): one of them contains `${__series.name}`, which Flux would blank.
 
+### Custom resources through kube-state-metrics
+
+`customResourceState` in the `vm-stack` HelmRelease turns fields of a custom resource into
+metrics. It holds one: `keycloak_oidc_client_has_errors`, for `KeycloakClientHasErrors`
+(`vm-stack/app/vmrules.yml`). Another kind needs an entry there and a line in `rbac.extraRules`.
+kube-state-metrics then watches every CRD in the cluster, which costs it some memory.
+
 ### coverage-audit — what is missing its standard wiring
 
 A daily CronJob (`monitoring/coverage-audit`, 07:30) that reads the live cluster and

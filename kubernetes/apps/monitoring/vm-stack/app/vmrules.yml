@@ -163,3 +163,29 @@ spec:
               client to a newer version before upgrading that far. To find the client,
               search VictoriaLogs for "is deprecated in". The alert clears a day after
               the API servers have restarted without a new call.
+---
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMRule
+metadata:
+  name: keycloak-clients
+  namespace: monitoring
+spec:
+  groups:
+    - name: keycloak-clients
+      rules:
+        - alert: KeycloakClientHasErrors
+          expr: max by (namespace, name) (keycloak_oidc_client_has_errors) == 1
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Keycloak client {{ $labels.name }} has not been updated for 10 minutes"
+            description: "Keycloak keeps the old settings and client secret, so this app's login can fail after a rotation. Reason: `kubectl get keycloakoidcclient -n {{ $labels.namespace }} {{ $labels.name }} -o yaml`, status.conditions. See design/decisions/keycloak.md, Generated client secrets."
+        - alert: KeycloakClientMetricsAbsent
+          expr: absent(keycloak_oidc_client_has_errors)
+          for: 1h
+          labels:
+            severity: warning
+          annotations:
+            summary: "No Keycloak client metrics for 1h"
+            description: "KeycloakClientHasErrors cannot fire. Check the kube-state-metrics log and customResourceState in the vm-stack HelmRelease: the API version of KeycloakOIDCClient may have changed."

@@ -65,7 +65,7 @@ on the class. The core needs no change.
   backup job with another name is not covered until the pattern in `status.py` changes. A
   matching CronJob that never succeeded shows as `never`; it has no `last_successful_time`.
 - **`/status` has no Flux line.** The Flux controllers emit no per-object Ready metric
-  (`gotk_resource_info` is absent); it needs kube-state-metrics custom resource state in the
+  (`gotk_resource_info` is absent); it needs the Flux kinds in `customResourceState` of the
   `vm-stack` HelmRelease first. Flux events still reach Telegram through the alerts module.
 - **Do not prune `gotify-telegram`** without sealing a separate `telegram-secret` for this
   app: `telegram-bot` `dependsOn` it for that Secret.
