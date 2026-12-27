@@ -28,9 +28,9 @@ openbao-unseal (SealedSecret) ──unseals──> OpenBao ──ESO──> Secr
   which are in neither OpenBao nor Sealed Secrets: `cnpg.md`, "Generated passwords".
 - **Why OpenBao**: the ESO store. Infisical was rejected because its
   SSO needs a paid licence.
-- **Login**: Keycloak client `openbao`, admin only. Role `admin` has to be named; without a
-  role the login gets the small `shell` policy. Break-glass is the local user
-  `breakglass`, accepted only from inside an OpenBao pod.
+- **Login**: Keycloak client `openbao`, admin only. The default role is `admin`, so a
+  login without a role has all rights; the small `shell` policy needs `role=shell`.
+  Break-glass is the local user `breakglass`, accepted only from inside an OpenBao pod.
 - **Listeners**: 8200 with TLS from a private cert-manager CA (ESO, Raft, backup) and 8300
   plain HTTP for the Gateway only. Cilium checks a backend certificate only against a CA in
   a ConfigMap, and cert-manager writes Secrets. WireGuard encrypts that hop between nodes.
@@ -143,7 +143,7 @@ kubectl exec -it -n openbao openbao-0 -c openbao -- \
    during self-initialization. Repeat the request:
    ```bash
    bao write auth/oidc/config oidc_discovery_url="https://sso.<domain>/realms/homelab" \
-     oidc_client_id=openbao oidc_client_secret=@/openbao/oidc/client-secret default_role=shell
+     oidc_client_id=openbao oidc_client_secret=@/openbao/oidc/client-secret default_role=admin
    ```
 4. Copy Homebox's pepper in without showing it. It must be the same value: a new one
    invalidates every Homebox API key.
@@ -153,8 +153,9 @@ kubectl exec -it -n openbao openbao-0 -c openbao -- \
    ```
 5. `bao token revoke -self`.
    Then set `allow-init` to `"false"` in `bootstrap-configmap.yml` and merge that.
-6. Log in at `https://openbao.<domain>` with method OIDC and role `admin`. With the role
-   empty the page says "Missing auth_url": the default role `shell` has no browser login.
+6. Log in at `https://openbao.<domain>` with method OIDC and the role left empty. "Missing
+   auth_url" means the role in use does not allow the web page's redirect URI: `shell`, typed
+   in the box or set as `default_role`, allows only `bao login` on a workstation.
 
 Without the CLI, break-glass also works in a browser:
 `kubectl port-forward -n openbao pod/openbao-0 8300`, then `http://localhost:8300/ui`,
@@ -177,13 +178,17 @@ It prints the key once. Store it off the rack, next to the unseal key.
 |---|---|---|
 | `tools/shell/<service>` | any | login `shell`, which also writes it |
 | `tools/bots/gitea` | `token` | login `bots`, read only |
+| `tools/bots/keycloak` | `username`, `password` | login `bots`, read only |
 | `tools/bots/litellm` | `api-key` | login `bots`, read only |
 | `tools/bots/proxmox-ro` | `token-id`, `token-secret` | login `bots`, read only |
 | `tools/test/demo` | `value`, a fake one | both, and both write it |
 | `breakglass/<service>` | any | `admin` only |
 
-- **`shell`**: OIDC role for the owner's shell, 1 hour, at most 8. It is the default role:
-  `bao login -method=oidc`.
+- **`shell`**: OIDC role for the owner's shell, 1 hour, at most 8. Always name it:
+  `bao login -method=oidc role=shell`.
+- **A plain `bao login -method=oidc` gives admin rights**, and saves that token in
+  `~/.vault-token`. That is the price of an empty role box on the login page, so every script
+  and alias names its role.
 - **`bots`**: AppRole for scripts, 15 minutes, at most 1 hour. Its secret ID is valid 90 days.
 - Neither can list or delete, or reach `kv` or `breakglass`. Both also carry the built-in
   `default` policy, which fnox needs to revoke its token and look up the mount.
@@ -221,12 +226,12 @@ kubernetes/apps/openbao/openbao/access.sh bots-login   # new secret ID on this m
 
 The value must not reach the shell history, the process list or the screen.
 
-- **Browser**, for `tools/bots/*` and `breakglass/*`: log in with role `admin`, open the
+- **Browser**, for `tools/bots/*` and `breakglass/*`: log in with the role left empty, open the
   engine, "Create secret". The value field stays masked unless you press the eye.
 - **Shell**, for `tools/shell/*`, in bash or zsh:
   ```bash
   export BAO_ADDR=https://openbao.<domain>
-  export BAO_TOKEN=$(bao login -method=oidc -token-only)
+  export BAO_TOKEN=$(bao login -method=oidc -token-only role=shell)
   read -rs v                              # paste the value, press Enter; nothing shows
   printf %s "$v" | bao kv put -mount=tools shell/<service> <key>=-
   unset v

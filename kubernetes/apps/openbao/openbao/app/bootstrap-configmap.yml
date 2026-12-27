@@ -123,6 +123,9 @@ data:
     path "tools/data/bots/gitea" {
       capabilities = ["read"]
     }
+    path "tools/data/bots/keycloak" {
+      capabilities = ["read"]
+    }
     path "tools/data/bots/litellm" {
       capabilities = ["read"]
     }
@@ -292,7 +295,7 @@ data:
             eval_type   = "string"
             path        = "/openbao/oidc/client-secret"
           }
-          default_role = "shell"
+          default_role = "admin"
         }
       }
     }

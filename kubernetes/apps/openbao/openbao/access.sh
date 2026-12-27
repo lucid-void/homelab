@@ -141,11 +141,11 @@ ensure_default_role() {
   local config now secret token policies
   config=$(live auth/oidc/config)
   [ -n "$config" ] || die "auth/oidc/config is empty"
-  if matches "$config" '{"default_role":"shell"}'; then
+  if matches "$config" '{"default_role":"admin"}'; then
     say "ok       auth/oidc/config"
     return
   fi
-  config=$(jq -c 'del(.status) | .default_role = "shell"' <<<"$config")
+  config=$(jq -c 'del(.status) | .default_role = "admin"' <<<"$config")
   secret=$(kubectl get secret -n openbao openbao-oidc -o jsonpath='{.data.client-secret}' | base64 -d) \
     || die "cannot get the OIDC client secret from the cluster"
   [ -n "$secret" ] || die "the OIDC client secret in the cluster is empty"
@@ -160,8 +160,8 @@ ensure_default_role() {
   say "Log in once more, now without a role. This proves the client secret still works."
   token=$(login) || die "the login failed: OIDC logins may be broken. Repair: design/decisions/openbao.md, \"First login\" step 3, with break-glass"
   policies=$(BAO_TOKEN=$token bao token lookup -format=json | jq -r '.data.policies | sort | join(" ")') || policies=""
-  BAO_TOKEN=$token bao token revoke -self >/dev/null || say "WARNING: could not revoke the test token; it ends within 1 hour" >&2
-  [ "$policies" = "default shell" ] || die "a login without a role got the policies: $policies"
+  BAO_TOKEN=$token bao token revoke -self >/dev/null || say "WARNING: could not revoke the test token, which has admin rights; it ends within 1 hour" >&2
+  [ "$policies" = "admin default" ] || die "a login without a role got the policies: $policies"
   say "ok       login without a role gets: $policies"
 }
 

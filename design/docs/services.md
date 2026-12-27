@@ -179,7 +179,7 @@ the `KeycloakOIDCClient`'s `metadata.name`.
 | Proxmox VE | `https://pve.<domain>:8006` (+ `:443`) | Bare-metal host (172.16.20.3), not in-cluster. Redirect = web UI base URL (no path); `client_secret_basic`. Creds in the sealed `keycloak/proxmox-client-secret`, copied into the Proxmox `keycloak` realm manually (`pveum`, username claim `username` → `<user>@keycloak`). Not the default realm, so a Keycloak outage cannot lock the hypervisor out. See `design/runbook/operations.md`. |
 | Sonarr, Radarr, Prowlarr, Bazarr | `https://<app>.<domain>/oauth2/callback` | oauth2-proxy's path, not the app's; one client `servarr` for all four |
 | changedetection, Suwayomi | `https://<app>.<domain>/oauth2/callback` | oauth2-proxy's path; one client per app |
-| OpenBao | `https://openbao.<domain>/ui/vault/auth/oidc/oidc/callback` | The second `oidc` is the auth mount's name. `http://localhost:8250/oidc/callback` is for `bao login` on a workstation, the only one role `shell` accepts |
+| OpenBao | `https://openbao.<domain>/ui/vault/auth/oidc/oidc/callback` | The second `oidc` is the auth mount's name. `http://localhost:8250/oidc/callback` is for `bao login` on a workstation, the only one role `shell` accepts. The default role is `admin`, which accepts both |
 | Reactive Resume | `https://cv.<domain>/api/auth/callback/custom` | `custom` is the app's fixed id for its generic OAuth provider, not the client id |
 | Grafana | `https://grafana.<domain>/login/generic_oauth` | Role from `role_attribute_path` over `grafana_roles`. **`oauth_allow_insecure_email_lookup` defaults false**, so Grafana matches only on `sub` — a pre-existing user with the same email collides instead of linking |
 
