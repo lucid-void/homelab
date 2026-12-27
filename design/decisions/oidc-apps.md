@@ -69,6 +69,9 @@ version boundary — which is why it is pinned rather than left to inference.
   be rolled back: the old release crash-loops on the migrated schema
   (`documents_tag.tn_ancestors_pks does not exist`). A Paperless rollback cannot undo
   migrations, so the fix is to roll forward, never to roll back.
+- **Before a planned Paperless restart, wait until File Tasks is empty.** Waiting web uploads and
+  mail attachments sit in the container's `/tmp`, so a restart loses them. A lost mail
+  attachment is marked as failed and not fetched again. Files in `/consume` are safe.
 - **Never set `FLAG_DISABLE_SIGNUPS` on Reactive Resume** — it also blocks the account a
   first SSO login creates. `FLAG_DISABLE_EMAIL_AUTH` removes the password form and the
   Keycloak gate limits who can log in.

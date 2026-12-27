@@ -75,6 +75,10 @@ ExternalSecret ──> Secret postgres/{app}-role-password ──> CNPG sets the
 **Rotate:** change the app's `homelab/rotated` annotation in `externalsecrets.yml` and merge. The
 running pod can't open new connections until Reloader has replaced it.
 
+**Not while the app's own backup Job runs.** A Job that has not dumped yet still has the old
+password and fails. Moving an app or reverting the move also changes its Deployment, so Helm
+starts the app again in the middle of the file copy.
+
 **What makes a new password** (`refreshPolicy: OnChange`): any change to the ExternalSecret's
 spec, labels or annotations, and recreating it. The labels include the ones Flux adds, so
 renaming the Kustomization or changing its `commonMetadata` rotates every password in it.
