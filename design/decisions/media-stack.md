@@ -30,6 +30,28 @@ plugins reach them, by in-cluster URL and API key. From outside the cluster, the
 calendar feeds and Prowlarr's indexer URLs need no Keycloak login: there the app checks its
 API key, and that key is the only lock.
 
+**Prowlarr on Postgres** since December 2026, because `/ping` froze and the liveness probe kept
+restarting it (32 restarts in a month). Whether the move stops that is not certain.
+
+- **Proven:** in a freeze the web server still answered other calls. `/ping` only reads the config
+  table, then SQLite in WAL mode on NFS. In 7 days Prowlarr failed 75 of 19,921 liveness probes;
+  Sonarr and Radarr, on Postgres, failed none.
+- **Assumed:** that SQLite on NFS is what hung. IO pressure was zero in a freeze, so a lock inside
+  Prowlarr is possible. The freezes became far more common with Prowlarr 3.x, but Cilium was
+  upgraded in the same minute.
+- **If it still freezes,** read `/proc/<pid>/task/*/wchan` during one: an NFS or RPC wait means
+  storage, a futex or a sleep means a lock in Prowlarr. `failureThreshold` stays at 5 (Sonarr and
+  Radarr: 15), so that a freeze still shows as a restart.
+
+The `import-*` init containers copied `prowlarr.db` over once (`prowlarr/app/sqlite-import/`). They
+stop Prowlarr from starting on an empty database, skip once `homelab.sqlite_import` holds
+`IMPORT_ID`, and never write to the PVC. The API key is in `config.xml`, not in the database.
+
+- **Never change `IMPORT_ID` on a live database:** a new value replaces Postgres with the old
+  `prowlarr.db`. That is only right when trying the move again after going back to SQLite.
+- **Remove the init containers, their ConfigMap and the HelmRelease `timeout` once the move is
+  final.** Until then an empty Postgres (a rebuild) is filled from the old file.
+
 **Bazarr** finds subtitles for what Sonarr and Radarr hold and writes them next to the videos.
 It mounts `media-nfs` at `/Media` like they do, so it needs no path mappings, and calls them
 at their in-cluster URLs with their API keys. Its database is CNPG Postgres, set through

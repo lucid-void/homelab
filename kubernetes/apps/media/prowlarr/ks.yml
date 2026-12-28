@@ -12,6 +12,7 @@ spec:
   dependsOn:
     - name: media-nfs
     - name: shared-gateway
+    - name: prowlarr-database
   path: ./kubernetes/apps/media/prowlarr/app
   prune: true
   sourceRef:

@@ -9,6 +9,7 @@ resources:
   - ./sonarr/ks.yml
   - ./radarr/database/ks.yml
   - ./radarr/ks.yml
+  - ./prowlarr/database/ks.yml
   - ./prowlarr/ks.yml
   - ./bazarr/database/ks.yml
   - ./bazarr/ks.yml

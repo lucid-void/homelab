@@ -1,0 +1,22 @@
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Database
+metadata:
+  name: prowlarr
+  namespace: postgres
+spec:
+  name: prowlarr
+  cluster:
+    name: postgres
+  owner: prowlarr
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Database
+metadata:
+  name: prowlarr-log
+  namespace: postgres
+spec:
+  name: prowlarr-log
+  cluster:
+    name: postgres
+  owner: prowlarr

@@ -6,3 +6,12 @@ resources:
   - ./helmrelease.yml
   - ./networkpolicy.yml
   - ./route.yml
+configMapGenerator:
+  - name: prowlarr-sqlite-import
+    files:
+      - sqlite-import/check.sh
+      - sqlite-import/schema.sh
+      - sqlite-import/export.py
+      - sqlite-import/import.sh
+generatorOptions:
+  disableNameSuffixHash: true

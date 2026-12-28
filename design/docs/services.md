@@ -132,7 +132,7 @@ Linuxserver images with `PUID=2202` / `PGID=2200`. Shared `media-nfs` RWX PVC mo
 |---|---|---|---|
 | Sonarr | `sonarr.<domain>` | `lscr.io/linuxserver/sonarr` | Config PVC (`nfs-client`) + `media-nfs`. Login: Keycloak through `servarr-proxy` |
 | Radarr | `radarr.<domain>` | `lscr.io/linuxserver/radarr` | Config PVC (`nfs-client`) + `media-nfs`. Login: Keycloak through `servarr-proxy` |
-| Prowlarr | `prowlarr.<domain>` | `lscr.io/linuxserver/prowlarr` | Config PVC (`nfs-client`). Login: Keycloak through `servarr-proxy` |
+| Prowlarr | `prowlarr.<domain>` | `lscr.io/linuxserver/prowlarr` | Config PVC (`nfs-client`), which also keeps the SQLite files from before the move to Postgres. Login: Keycloak through `servarr-proxy` |
 | Bazarr | `bazarr.<domain>` | `lscr.io/linuxserver/bazarr` | Config PVC (`nfs-client`) + `media-nfs` (subtitles are written next to the videos). Login: Keycloak through `servarr-proxy` |
 | servarr-proxy | — (behind the four hostnames above) | `quay.io/oauth2-proxy/oauth2-proxy` | none — one proxy per app, Keycloak client `servarr`, group `/servarr/admin`; except on Bazarr, the API paths skip the login and need the app's API key; see `design/decisions/oauth2-proxy.md` |
 | SABnzbd | `nzb.<domain>` | `lscr.io/linuxserver/sabnzbd` | Config PVC (`nfs-client`) + `media-nfs` |
@@ -155,7 +155,7 @@ Linuxserver images with `PUID=2202` / `PGID=2200`. Shared `media-nfs` RWX PVC mo
 Image tags are pinned in each app's `helmrelease.yml` and are not repeated here; linuxserver
 images always need the full tag (see `design/decisions/images.md`).
 
-Sonarr, Radarr and Bazarr run on CNPG Postgres; their HelmReleases hardcode the CNPG endpoint.
+Sonarr, Radarr, Prowlarr and Bazarr run on CNPG Postgres; their HelmReleases hardcode the CNPG endpoint.
 The completed one-shot `migrate-sonarr` and `migrate-radarr` Jobs are still in `media` and
 are **not in git** — never re-apply them: they run `WITH data only, truncate`, which wipes
 the live database and reloads it from a stale `sonarr.db`.

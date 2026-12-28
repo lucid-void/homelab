@@ -6,6 +6,8 @@ metadata:
   namespace: media
 spec:
   interval: 30m
+  # Room for the one-time import: at the default 5m Helm would roll back in the middle of it.
+  timeout: 10m
   chart:
     spec:
       chart: app-template
@@ -24,7 +26,86 @@ spec:
   values:
     controllers:
       app:
+        annotations:
+          secret.reloader.stakater.com/reload: prowlarr-role-password
         replicas: 1
+        # One-time SQLite import. It runs with the old pod stopped (Recreate); if a step fails
+        # Prowlarr does not start. Remove it once the move is final: design/decisions/media-stack.md.
+        initContainers:
+          import-1-check:
+            image: &tools
+              repository: ghcr.io/lucid-void/backup-tools
+              tag: v1.3.0
+            command: ["/bin/bash", "/scripts/check.sh"]
+            env: &psql
+              # Never change this on a live database: a new value replaces Postgres with prowlarr.db.
+              IMPORT_ID: "2026-12-28"
+              PGHOST: postgres-rw.postgres.svc.cluster.local
+              PGUSER: prowlarr
+              PGDATABASE: prowlarr
+              PGCONNECT_TIMEOUT: "10"
+              PGPASSWORD: &password
+                valueFrom:
+                  secretKeyRef:
+                    name: prowlarr-role-password
+                    key: password
+            securityContext: &locked
+              runAsUser: 2202
+              runAsGroup: 2200
+              runAsNonRoot: true
+              readOnlyRootFilesystem: true
+              allowPrivilegeEscalation: false
+              capabilities:
+                drop: ["ALL"]
+            resources: &small
+              requests:
+                memory: 64Mi
+                cpu: 25m
+              limits:
+                memory: 256Mi
+          import-2-schema:
+            dependsOn: import-1-check
+            image:
+              repository: lscr.io/linuxserver/prowlarr
+              tag: "3.2.1.5871-ls174"
+            command: ["/bin/bash", "/scripts/schema.sh"]
+            env:
+              TZ: Europe/Brussels
+              PROWLARR__AUTH__METHOD: External
+              PROWLARR__POSTGRES__HOST: postgres-rw.postgres.svc.cluster.local
+              PROWLARR__POSTGRES__PORT: "5432"
+              PROWLARR__POSTGRES__USER: prowlarr
+              PROWLARR__POSTGRES__MAINDB: prowlarr
+              PROWLARR__POSTGRES__LOGDB: prowlarr-log
+              PROWLARR__POSTGRES__PASSWORD: *password
+            securityContext:
+              runAsUser: 2202
+              runAsGroup: 2200
+              runAsNonRoot: true
+              allowPrivilegeEscalation: false
+              capabilities:
+                drop: ["ALL"]
+            resources:
+              requests:
+                memory: 128Mi
+                cpu: 25m
+              limits:
+                memory: 512Mi
+          import-3-export:
+            dependsOn: import-2-schema
+            image:
+              repository: python
+              tag: 3.15.3-alpine3.24
+            command: ["python3", "-I", "/scripts/export.py"]
+            securityContext: *locked
+            resources: *small
+          import-4-load:
+            dependsOn: import-3-export
+            image: *tools
+            command: ["/bin/bash", "/scripts/import.sh"]
+            env: *psql
+            securityContext: *locked
+            resources: *small
         containers:
           app:
             image:
@@ -35,6 +116,16 @@ spec:
               PUID: "2202"
               PGID: "2200"
               PROWLARR__AUTH__METHOD: External
+              PROWLARR__POSTGRES__HOST: postgres-rw.postgres.svc.cluster.local
+              PROWLARR__POSTGRES__PORT: "5432"
+              PROWLARR__POSTGRES__USER: prowlarr
+              PROWLARR__POSTGRES__MAINDB: prowlarr
+              PROWLARR__POSTGRES__LOGDB: prowlarr-log
+              PROWLARR__POSTGRES__PASSWORD:
+                valueFrom:
+                  secretKeyRef:
+                    name: prowlarr-role-password
+                    key: password
             probes:
               liveness: &probes
                 enabled: true
@@ -65,5 +156,30 @@ spec:
     persistence:
       config:
         existingClaim: prowlarr-config
-        globalMounts:
-          - path: /config
+        advancedMounts:
+          app:
+            app:
+              - path: /config
+            import-3-export:
+              - path: /config
+                readOnly: true
+      import-scripts:
+        type: configMap
+        name: prowlarr-sqlite-import
+        advancedMounts:
+          app:
+            import-1-check: &scripts
+              - path: /scripts
+                readOnly: true
+            import-2-schema: *scripts
+            import-3-export: *scripts
+            import-4-load: *scripts
+      import-work:
+        type: emptyDir
+        advancedMounts:
+          app:
+            import-1-check: &work
+              - path: /work
+            import-2-schema: *work
+            import-3-export: *work
+            import-4-load: *work

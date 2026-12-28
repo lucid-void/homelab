@@ -9,6 +9,7 @@ data:
     freshrss
     radarr
     sonarr
+    prowlarr
     bazarr
     romm
     litellm
