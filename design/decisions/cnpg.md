@@ -149,13 +149,11 @@ change to the generator do not make one.
 - **Add `cnpg.io/reload: "true"` to `spec.template.metadata.labels` of a role's
   SealedSecret before rotating its password** — template metadata is not encrypted, so
   this needs no re-seal.
-- **Drop a removed app's database and role in two merges, database first** — a `Database` with
-  `ensure: absent`, then `ensure: absent` on the role in `managed.roles`. The operator (checked
-  on 1.31) does not retry a role drop on a timer: one that failed because the role still owned a
-  database stays in `cannotReconcile` after that database is gone, until something else changes
-  the `Cluster` (the nudge below). Other roles are not held up. A failed database drop is retried
-  every 30 s, but Flux still reports Ready: check `APPLIED` in `kubectl get database -n postgres`.
-  Removing the `absent` entries afterwards touches nothing in Postgres.
+- **Drop a removed app's database first, its role in a later merge** — `ensure: absent` on a
+  `Database`, then on the role in `managed.roles`. A role drop that fails because the role still
+  owns a database stays in `cannotReconcile` after the database is gone: use the nudge below.
+  Check `APPLIED` in `kubectl get database -n postgres`, because Flux is Ready even when a drop
+  fails. Remove the `absent` entries only once the role is gone.
 - **`flux reconcile` does not fix the managed-role race** — the `Cluster` object already
   matches git, so no watch event fires. Annotate it instead:
   `kubectl annotate cluster postgres -n postgres reconcile-nudge="$(date +%s)" --overwrite`,
