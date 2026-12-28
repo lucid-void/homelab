@@ -1,6 +1,5 @@
 #!/bin/bash
 # Step 1 of the one-time SQLite import (design/decisions/media-stack.md, "Prowlarr on Postgres").
-# No braces around variables in these scripts: Flux would substitute them.
 set -euo pipefail
 
 # Keep every query a plain assignment. Inside [ ] a failed psql does not stop the script, and an

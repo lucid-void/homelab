@@ -15,3 +15,6 @@ configMapGenerator:
       - sqlite-import/import.sh
 generatorOptions:
   disableNameSuffixHash: true
+  annotations:
+    # Flux's substitution would turn $$ into $ and break the SQL in export.py.
+    kustomize.toolkit.fluxcd.io/substitute: disabled

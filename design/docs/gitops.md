@@ -170,7 +170,7 @@ Variables are substituted only in the manifests of a Flux Kustomization that has
 The root Kustomizations reference `cluster-secrets` with `optional: true`; app Kustomizations use `optional: false`, so a missing secret fails the reconcile instead of rendering hostnames with no domain.
 
 - **An unset variable renders as an empty string**, silently — `plex.${CLUSTER_DOMAIN}` becomes `plex.` with no error.
-- **Substitution touches every `${...}` in the path**, including ones meant for the app itself (shell scripts, Helm values, config templates). Once a Kustomization gains `postBuild.substituteFrom`, escape those as `$${...}`; Flux writes them out as a literal `${...}`.
+- **Substitution touches every `${...}` in the path**, including ones meant for the app itself (shell scripts, Helm values, config templates). Once a Kustomization gains `postBuild.substituteFrom`, escape those as `$${...}`; Flux writes them out as a literal `${...}`. It also turns every `$$` into `$`, which breaks SQL such as `DO $$`. For a script or SQL file, switch it off on that object with the annotation `kustomize.toolkit.fluxcd.io/substitute: disabled` (through `generatorOptions` for a generated ConfigMap).
 
 ---
 
