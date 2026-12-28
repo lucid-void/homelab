@@ -6,4 +6,3 @@ resources:
   - ./route.yml
   - ./tcproute.yml
   - ./admin-sealed.yml
-  - ./oidc-sealed.yml

@@ -63,8 +63,9 @@ agent restarts and would then start dropping.
 
 `kubernetes/apps/postgres/role-passwords/` (Kustomization `postgres-role-passwords`) holds one
 `Password` generator, `postgres-role`, and one ExternalSecret per role. External Secrets makes
-the password in the cluster: it is not in git, and OpenBao is not involved. The
-apps' `{app}-role-secret` SealedSecrets stay, unused, for rollback.
+the password in the cluster: it is not in git, and OpenBao is not involved. The old
+`{app}-role-secret` SealedSecrets are gone, so no app can go back to a sealed password by
+reverting its own move: revert the commit that deleted the sealed files together with it.
 
 ```
 ExternalSecret ──> Secret postgres/{app}-role-password ──> CNPG sets the role's password
@@ -104,7 +105,8 @@ change to the generator do not make one.
 4. Check that the app takes the password from its environment, not from a config file. If it
    keeps its own copy, first add a step that rewrites the copy at every start, in its own
    commit, so that the move can be reverted without it (FreshRSS: `oidc-apps.md`).
-5. Keep the SealedSecret until the app has run on the new Secret for a while.
+5. Keep the SealedSecret until the app has run on the new Secret for a while, then delete it.
+   From then on the move can only be reverted together with that deletion.
 
 ## Rules
 

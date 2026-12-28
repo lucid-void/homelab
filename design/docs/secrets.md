@@ -294,9 +294,9 @@ An app's OIDC client secret is **sealed in git** or **generated in the cluster**
 by the IdP. Generated ones: `design/decisions/keycloak.md`, "Generated client secrets". For a
 sealed one, the `KeycloakOIDCClient` CR points at a `keycloak/<app>-client-secret` via
 `client.auth.secretRef`, and the matching app-side Secret carries the same value in
-whatever shape the app wants. Two formats are used:
+whatever shape the app wants. Two formats work:
 
-**Env-var style** (FreshRSS, Paperless, Immich) — flat key=value consumed as `envFrom: secretRef`:
+**Env-var style** — flat key=value consumed as `envFrom: secretRef`:
 
 ```yaml
 apiVersion: v1
@@ -309,22 +309,22 @@ data:
   OIDC_CLIENT_SECRET: <base64>
 ```
 
-**Helm-valuesFrom style** (Gitea) — YAML fragment consumed via `valuesFrom.valuesKey` in HelmRelease:
+**Helm-valuesFrom style** — YAML fragment consumed via `valuesFrom.valuesKey` in HelmRelease:
 
 ```yaml
 apiVersion: v1
 kind: Secret
 metadata:
-  name: gitea-oidc-secret
-  namespace: gitea
+  name: myapp-oidc-secret
+  namespace: myapp
 data:
-  values.yaml: <base64-encoded YAML fragment with gitea.oauth list>
+  values.yaml: <base64-encoded YAML fragment of chart values>
 ```
 
 Use the Helm-valuesFrom style when credentials need to populate a chart values list.
 
 A `KeycloakOIDCClient` carries no secret value: `spec.client.auth.secretRef` names a
-Secret and a key (for example `immich-client-secret`, key `secret`). Rotation and realm
+Secret and a key (for example `jellyfin-client-secret`, key `secret`). Rotation and realm
 rebuild behaviour: `design/decisions/keycloak.md`.
 
 **Generate these with `openssl rand -hex 32`, never `openssl rand -base64`.** Base64

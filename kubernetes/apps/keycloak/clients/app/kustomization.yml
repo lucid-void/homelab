@@ -2,37 +2,25 @@
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
-  - ./changedetection-client-sealed.yml
   - ./changedetection.yml
   - ./crosswatch-client-sealed.yml
   - ./crosswatch.yml
-  - ./freshrss-client-sealed.yml
   - ./freshrss.yml
   - ./flux-client-sealed.yml
   - ./flux.yml
-  - ./gitea-client-sealed.yml
   - ./gitea.yml
-  - ./grafana-client-sealed.yml
   - ./grafana.yml
-  - ./immich-client-sealed.yml
   - ./immich.yml
   - ./jellyfin-client-sealed.yml
   - ./jellyfin.yml
-  - ./kavita-client-sealed.yml
   - ./kavita.yml
-  - ./litellm-client-sealed.yml
   - ./litellm.yml
   - ./openbao-client-sealed.yml
   - ./openbao.yml
-  - ./paperless-client-sealed.yml
   - ./paperless.yml
   - ./proxmox-client-sealed.yml
   - ./proxmox.yml
-  - ./reactive-resume-client-sealed.yml
   - ./reactive-resume.yml
-  - ./romm-client-sealed.yml
   - ./romm.yml
-  - ./servarr-client-sealed.yml
   - ./servarr.yml
-  - ./suwayomi-client-sealed.yml
   - ./suwayomi.yml

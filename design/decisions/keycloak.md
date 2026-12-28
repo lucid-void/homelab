@@ -241,7 +241,15 @@ the same way, and works again after it. A changed `secretRef` is taken at once.
    or `AUTH_SECRET` in the same sealed file stays where it is.
 4. Check that Reloader restarts the app on the new Secret, and that the app takes the value at
    every start. An app that keeps it in its own settings cannot move.
-5. Keep both sealed files until the app has run on the new Secret for a while.
+5. Keep both sealed copies until the app has run on the new Secret for a while, then delete
+   them. From then on the move can only be reverted together with that deletion.
+
+**The old sealed copies are deleted**, on Keycloak's side for every generated client. On the
+app's side an unused copy is still in the sealed Secret of LiteLLM, Kavita, RomM, Paperless,
+Reactive Resume and the oauth2-proxies (servarr, suwayomi, changedetection): Reloader restarts
+those apps on any change to it. It is no way back, because Keycloak has another value. Delete the
+line when the file changes for another reason. Paperless' `paperless-oidc-secret` holds nothing
+else, so there the `envFrom` entry and the file go together.
 
 **These stay sealed:** `openbao` (it keeps its own copy, see `openbao.md`), `keycloak-admin` (made
 by hand in the master realm, and without it the operator can write no client at all), and

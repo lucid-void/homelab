@@ -80,7 +80,7 @@ Every service is reachable only on the internal network or via Netbird VPN.
 | Gatus | monitoring | HelmRelease | `gatus.<domain>` | **none** | HTTP/HTTPS health checks + cert expiry for all services. Not on SSO — it has never had an OIDC client or secret |
 | VictoriaMetrics Stack | monitoring | HelmRelease | — | — | `victoria-metrics-k8s-stack`; includes VMSingle (30Gi openebs-hostpath), VMAgent, VMAlert, AlertManager, Grafana, kube-state-metrics, node-exporter |
 | VictoriaLogs | monitoring | VLSingle + VLAgent | — | — | Container logs from every node, 30 days or 10 GB, on an `nfs-client` PVC; read through Grafana only. Proton Mail Bridge and the *arr apps are excluded because they log credentials (`design/decisions/monitoring.md`) |
-| Grafana | monitoring | HelmRelease (subchart) | `grafana.<domain>` | Keycloak OIDC | Dashboards for VictoriaMetrics data; credentials from the sealed `grafana-oidc-secret`. Role comes from a JMESPath `role_attribute_path` over the flat `grafana_roles` claim (client roles `admin`/`editor`/`viewer`), strict, so a login whose role cannot be read is refused |
+| Grafana | monitoring | HelmRelease (subchart) | `grafana.<domain>` | Keycloak OIDC | Dashboards for VictoriaMetrics data; client ID from the sealed `grafana-oidc-secret`, client secret generated (`keycloak.md`). Role comes from a JMESPath `role_attribute_path` over the flat `grafana_roles` claim (client roles `admin`/`editor`/`viewer`), strict, so a login whose role cannot be read is refused |
 
 ---
 
