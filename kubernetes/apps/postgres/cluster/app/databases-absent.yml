@@ -1,0 +1,25 @@
+---
+# Drops both databases for good. Delete this file once they are gone (design/decisions/cnpg.md).
+apiVersion: postgresql.cnpg.io/v1
+kind: Database
+metadata:
+  name: openwebui
+  namespace: postgres
+spec:
+  name: openwebui
+  ensure: absent
+  cluster:
+    name: postgres
+  owner: openwebui
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Database
+metadata:
+  name: tranga
+  namespace: postgres
+spec:
+  name: tranga
+  ensure: absent
+  cluster:
+    name: postgres
+  owner: tranga
