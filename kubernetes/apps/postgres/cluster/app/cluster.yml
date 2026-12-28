@@ -89,6 +89,11 @@ spec:
         inherit: true
         passwordSecret:
           name: reactiveresume-role-password
+      # Dropped for good. Delete both entries once the roles are gone (design/decisions/cnpg.md).
+      - name: openwebui
+        ensure: absent
+      - name: tranga
+        ensure: absent
 
   storage:
     size: 20Gi
