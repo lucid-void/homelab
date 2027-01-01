@@ -99,7 +99,7 @@ spec:
                 - name: NAMESPACE
                   value: media
                 - name: SCALE_DOWN
-                  value: "crosswatch kavita prowlarr sabnzbd seerr suwayomi-app tautulli"
+                  value: "crosswatch kavita sabnzbd seerr suwayomi-app tautulli"
                 - name: RCLONE_CONFIG
                   value: /rclone-config/rclone.conf
                 - name: HOME

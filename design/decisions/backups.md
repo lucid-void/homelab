@@ -22,7 +22,7 @@ fail; `KubeJobFailed` reports those.
 | 03:00 | immich-backup | scale to 0 |
 | 03:30 | postgres-backup | none — reads the CNPG read replica |
 | 04:00 | paperless-backup | scale to 0 |
-| 04:30 | media-config-backup | scale to 0: crosswatch, kavita, prowlarr, sabnzbd, seerr, suwayomi, tautulli — sonarr, radarr, bazarr, romm and tdarr stay up |
+| 04:30 | media-config-backup | scale to 0: crosswatch, kavita, sabnzbd, seerr, suwayomi, tautulli — sonarr, radarr, prowlarr, bazarr, romm and tdarr stay up |
 | 05:00 | gitea-backup | scale to 0 |
 | 06:00 | freshrss-backup | none — the database is in Postgres |
 | 06:15 | telegram-bot-backup | none — small JSON state files |
