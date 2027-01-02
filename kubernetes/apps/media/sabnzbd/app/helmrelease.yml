@@ -29,7 +29,7 @@ spec:
           trust-gateway:
             image: &image
               repository: lscr.io/linuxserver/sabnzbd
-              tag: "5.2.0-ls288"
+              tag: "5.2.1-ls291"
             command:
               - /lsiopy/bin/python3
               - -c

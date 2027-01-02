@@ -31,7 +31,7 @@ spec:
           app:
             image:
               repository: lscr.io/linuxserver/prowlarr
-              tag: "3.2.1.5871-ls174"
+              tag: "3.2.1.5871-ls175"
             env:
               TZ: Europe/Brussels
               PUID: "2202"
