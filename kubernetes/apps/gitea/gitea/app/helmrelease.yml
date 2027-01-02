@@ -68,6 +68,10 @@ spec:
     persistence:
       enabled: true
 
+    podSecurityContext:
+      fsGroup: 1000
+      fsGroupChangePolicy: OnRootMismatch
+
     ingress:
       enabled: false
 
