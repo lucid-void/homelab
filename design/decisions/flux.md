@@ -7,6 +7,7 @@
 - Current state
   - Flux Operator
   - Web UI
+  - app-template chart source
 - Rules
 - Verify
 
@@ -145,6 +146,23 @@ two layers:
 
 The generic payload carries no `priority`, so these land at Gotify priority 0 (still
 forwarded to Telegram).
+
+### app-template chart source
+
+- **One `OCIRepository`, `app-template`, is shared by the app-template HelmReleases**
+  (`kubernetes/flux/repositories/oci/app-template.yml`, `spec.chartRef`). All apps run one
+  chart version, so an update is one changed line. The accepted cost: an update reaches
+  all of them at once.
+- **Moving the apps is in progress** (Gitea issue 365). A HelmRelease still on
+  `chart.spec` uses the `bjw-s` HelmRepository; keep it until none does. Until then
+  Renovate sees the two forms as two packages.
+- **The chart is cosign-verified** (keyless, subject
+  `bjw-s/helm-charts/.github/workflows/chart-release-steps.yaml@refs/heads/main`).
+- **`ghcr.io/bjw-s/helm` stops at 3.7.3.** Newer releases are published under
+  `ghcr.io/bjw-s-labs/helm`, so a chart upgrade changes the URL too, and the signer
+  identity must be checked again.
+- **The switch restarts no pod:** Flux adds the digest to the chart version, and
+  app-template puts `helm.sh/chart` on object metadata only, not on pod templates.
 
 ## Rules
 

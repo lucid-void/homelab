@@ -55,7 +55,7 @@ kubernetes/
 │   ├── repositories/
 │   │   ├── helm/                 # HelmRepository sources (one file per chart registry)
 │   │   ├── git/                  # GitRepository sources (gateway-api, keycloak-operator)
-│   │   └── oci/                  # OCIRepository sources: flux-operator (cosign-verified) and k8s-cleaner charts
+│   │   └── oci/                  # OCIRepository sources: flux-operator, k8s-cleaner and app-template charts
 │   ├── vars/
 │   │   ├── cluster-settings.yml  # ConfigMap: CLUSTER_NAME (CLUSTER_DOMAIN is in cluster-secrets)
 │   │   └── cluster-secrets.sealed.yml  # SealedSecret: SECRET_CLOUDFLARE_API_TOKEN, SECRET_CLOUDFLARE_EMAIL
@@ -192,15 +192,18 @@ spec:
 
 Then add it to `kubernetes/flux/repositories/helm/kustomization.yml`.
 
-`flux-operator` and `k8s-cleaner` use an `OCIRepository` in `kubernetes/flux/repositories/oci/`
-and `spec.chartRef` instead: the chart version is `spec.ref.tag` there.
+`flux-operator`, `k8s-cleaner` and `app-template` use an `OCIRepository` in
+`kubernetes/flux/repositories/oci/` and `spec.chartRef` instead: the chart version is
+`spec.ref.tag` there.
 
 ---
 
 ## HelmRelease Conventions
 
-- Chart version: pin an exact version and let Renovate raise the bump. Every HelmRelease
-  does this
+- Chart version: pin an exact version and let Renovate raise the bump: `spec.ref.tag` on an
+  `OCIRepository`, otherwise `spec.chart.spec.version`
+- app-template apps use the shared `app-template` source, never their own version
+  (`design/decisions/flux.md`, "app-template chart source")
 - `valuesFrom`: use for secrets that must come from a Secret rather than inline values
 - `postRenderers`: avoid unless absolutely necessary
 - `crds: CreateReplace` — use for charts that ship CRDs
@@ -214,14 +217,10 @@ metadata:
   name: myapp
 spec:
   interval: 30m
-  chart:
-    spec:
-      chart: app-template
-      version: "<copy from an existing app-template HelmRelease>"
-      sourceRef:
-        kind: HelmRepository
-        name: bjw-s
-        namespace: flux-system
+  chartRef:
+    kind: OCIRepository
+    name: app-template
+    namespace: flux-system
   values:
     controllers:
       app:                        # single controller named "app" → Deployment named "myapp"

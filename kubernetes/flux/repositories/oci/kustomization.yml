@@ -4,3 +4,4 @@ kind: Kustomization
 resources:
   - ./flux-operator.yml
   - ./k8s-cleaner.yml
+  - ./app-template.yml
