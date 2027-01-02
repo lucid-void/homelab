@@ -222,9 +222,13 @@ def counts(findings):
 def _covers(old, new):
     """The old finding is at least as severe as the new one, as far as anyone knows.
 
-    An unknown severity only matches itself, or a Critical, which nothing exceeds.
+    An unknown severity only matches itself, a Critical, which nothing exceeds, or any
+    severity of the same version of the package, whose advisory lost its score.
     """
-    return old.severity in (new.severity, "Critical")
+    if old.severity in (new.severity, "Critical"):
+        return True
+    return (new.severity == "Unknown"
+            and (old.package, old.version) == (new.package, new.version))
 
 
 def _place(finding):

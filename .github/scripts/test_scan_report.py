@@ -174,6 +174,19 @@ class KnownFindingsTest(unittest.TestCase):
         row = ("CVE-1", "Unknown", "curl", "8.1", "deb", "")
         self.assertEqual(gate([row], [row])[0], 0)
 
+    def test_known_advisory_that_lost_its_score(self):
+        for before in ("Low", "Medium", "High", "Critical"):
+            with self.subTest(before=before):
+                self.assertEqual(gate([("CVE-1", "Unknown", "a", "1", "deb", "")],
+                                      [("CVE-1", before, "a", "1", "deb", "")])[0], 0)
+
+    def test_pr_409_plex(self):
+        row = "openssl | https://osv.dev/UBUNTU-CVE-2026-107495 | {} | 3.5.5-1ubuntu3.8"
+        rc, tools = gate([], osv_new=osv_perl(*[row.format("")] * 3),
+                         osv_old=osv_perl(*[row.format("5.9")] * 3))
+        self.assertEqual(rc, 0)
+        self.assertEqual(tools["osv"]["introduced"], [])
+
     def test_version_in_the_path(self):
         old = ("CVE-1", "High", "foo", "1.2.3", "python", "/usr/lib/python3.13/foo-1.2.3.dist-info")
         new = ("CVE-1", "High", "foo", "1.3.0", "python", "/usr/lib/python3.14/foo-1.3.0.dist-info")
@@ -234,6 +247,29 @@ class StillBlocksTest(unittest.TestCase):
             with self.subTest(before=before, after=after):
                 self.blocks([("CVE-1", after, "a", "2", "deb", "")],
                             [("CVE-1", before, "a", "1", "deb", "")])
+
+    def test_severity_rise_in_the_same_version(self):
+        for before, after in (("Medium", "High"), ("High", "Critical"), ("Unknown", "High")):
+            with self.subTest(before=before, after=after):
+                self.blocks([("CVE-1", after, "a", "1", "deb", "")],
+                            [("CVE-1", before, "a", "1", "deb", "")])
+
+    def test_unknown_severity_that_differs_from_the_baseline(self):
+        old = ("CVE-1", "Medium", "a", "1", "deb", "")
+        for case, new in (("advisory", ("CVE-2", "Unknown", "a", "1", "deb", "")),
+                          ("package", ("CVE-1", "Unknown", "b", "1", "deb", "")),
+                          ("version", ("CVE-1", "Unknown", "a", "2", "deb", ""))):
+            with self.subTest(case=case):
+                self.blocks([new], [old])
+
+    def test_unknown_severity_in_another_go_module_of_the_same_version(self):
+        net, crypto = (("GO-1", severity, f"golang.org/x/{name}", "v0.62.0", "go-module", PEBBLE)
+                       for name, severity in (("net", "Medium"), ("crypto", "Unknown")))
+        self.blocks([crypto], [net])
+
+    def test_second_unknown_copy_of_a_scored_finding(self):
+        new = ("CVE-1", "Unknown", "a", "1", "deb", "")
+        self.blocks([new, new], [("CVE-1", "Medium", "a", "1", "deb", "")])
 
     def test_new_unknown_severity(self):
         self.blocks([("CVE-1", "Unknown", "a", "1", "deb", "")])
