@@ -109,7 +109,8 @@ merge its own PR.
 - osv-scanner scans a tarball pulled with `crane` (`--archive`): it can only pull
   images through a Docker daemon, which the runner does not have.
 - PR comments go through `.github/scripts/gitea_comment.py upsert` (deletes every
-  comment carrying the marker, posts one); tests in `test_gitea_comment.py`. The
+  comment carrying the marker, posts one); tests in `test_gitea_comment.py`. Each job
+  that posts a comment declares `issues: write` or `pull-requests: write` itself. The
   shared scan logic stays in `.github/scripts/` and `.github/kube-linter-*`.
 
 **Rendered diff** (`rendered-diff.yml`, `.github/scripts/rendered_diff.py`). One PR
@@ -127,8 +128,9 @@ the PR. Information only, never a required check.
   FluxInstance repo; worth another look, since it would replace most of the script.
 - *Trust:* the `Render` job runs the PR's code with a `contents: read` token and no
   secrets. The `Comment` job checks out the base branch and only passes the text on.
-  Measured: neither token can create a branch (403), but both can post a PR comment
-  (201), also the read-only one. Both jobs still come from the PR's own workflow file and
+  Neither token can create a branch (403). A job can comment only with `issues: write`
+  or `pull-requests: write`, so the `Render` job's token cannot. Both jobs still
+  come from the PR's own workflow file and
   share the pod, so this too guards against mistakes, not malice (trust model above): a
   same-repo PR can edit the workflow to give itself a wider token.
 - *Secrets:* values in `Secret` and `SealedSecret` objects are removed in memory before
