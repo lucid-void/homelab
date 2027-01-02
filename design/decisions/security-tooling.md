@@ -98,8 +98,8 @@ resolved path, not the image's entrypoint: `/bin/external-secrets` is
 operator and `coverage-audit` rows hold a Java and a Python version, so update them with
 those images. `kube-system` needs no rows, the upstream rule skips it.
 
-**K8s-Cleaner** — OCI chart `oci://ghcr.io/gianlucam76/charts` (chart `k8s-cleaner`) in
-`kube-system`. Cleaner CRs (cluster-scoped, `apps.projectsveltos.io/v1alpha1`) live in
+**K8s-Cleaner** — chart from the `k8s-cleaner` OCIRepository in
+`kubernetes/flux/repositories/oci/`, runs in `kube-system`. Cleaner CRs (cluster-scoped, `apps.projectsveltos.io/v1alpha1`) live in
 a separate `k8s-cleaner-rules` Flux Kustomization that depends on `k8s-cleaner`, so the
 CRDs exist before any Cleaner resource is applied. Two rules: `succeeded-pods` (every
 6h on the hour) and `failed-pods` (every 6h at :30) delete pods by phase cluster-wide.

@@ -55,7 +55,7 @@ kubernetes/
 │   ├── repositories/
 │   │   ├── helm/                 # HelmRepository sources (one file per chart registry)
 │   │   ├── git/                  # GitRepository sources (gateway-api, keycloak-operator)
-│   │   └── oci/                  # OCIRepository sources: the cosign-verified flux-operator chart
+│   │   └── oci/                  # OCIRepository sources: flux-operator (cosign-verified) and k8s-cleaner charts
 │   ├── vars/
 │   │   ├── cluster-settings.yml  # ConfigMap: CLUSTER_NAME (CLUSTER_DOMAIN is in cluster-secrets)
 │   │   └── cluster-secrets.sealed.yml  # SealedSecret: SECRET_CLOUDFLARE_API_TOKEN, SECRET_CLOUDFLARE_EMAIL
@@ -191,6 +191,9 @@ spec:
 ```
 
 Then add it to `kubernetes/flux/repositories/helm/kustomization.yml`.
+
+`flux-operator` and `k8s-cleaner` use an `OCIRepository` in `kubernetes/flux/repositories/oci/`
+and `spec.chartRef` instead: the chart version is `spec.ref.tag` there.
 
 ---
 

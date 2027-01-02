@@ -20,5 +20,4 @@ resources:
   - ./reflector.yml
   - ./descheduler.yml
   - ./falcosecurity.yml
-  - ./k8s-cleaner.yml
   - ./victoria-metrics.yml
