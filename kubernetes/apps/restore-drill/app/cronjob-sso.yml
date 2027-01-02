@@ -87,7 +87,7 @@ spec:
                 requests: {cpu: 50m, memory: 128Mi}
                 limits: {memory: 512Mi}
             - name: cert-gitea
-              image: docker.gitea.com/gitea:28.5.0-rootless
+              image: docker.gitea.com/gitea:29.0.0-rootless
               command: ["/bin/sh", "-c"]
               args:
                 - >-
@@ -109,7 +109,7 @@ spec:
                 requests: {cpu: 50m, memory: 64Mi}
                 limits: {memory: 256Mi}
             - name: fsck
-              image: docker.gitea.com/gitea:28.5.0-rootless
+              image: docker.gitea.com/gitea:29.0.0-rootless
               command: ["/bin/sh", "/scripts/fsck-gitea.sh"]
               env:
                 - name: HOME
@@ -214,7 +214,7 @@ spec:
                 requests: {cpu: 200m, memory: 768Mi}
                 limits: {memory: 1536Mi}
             - name: gitea
-              image: docker.gitea.com/gitea:28.5.0-rootless
+              image: docker.gitea.com/gitea:29.0.0-rootless
               restartPolicy: Always
               env:
                 - {name: GITEA_APP_INI, value: /data/gitea/conf/app.ini}

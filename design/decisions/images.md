@@ -167,7 +167,9 @@ package, in the same file, at least as severe (`new_findings` in `scan-report.py
 - An osv-scanner row can hold several advisory IDs, and a later ID stays when the first
   is fixed. Compare all of them, not the one shown. The row's CVSS is the highest in the
   group, so a member can look more severe in the baseline than it is alone.
-- An unknown severity matches only an unchanged unknown one (or a baseline Critical).
+- An unknown severity matches an unknown one or a baseline Critical. It matches any other
+  severity only on the same version of the package: the advisory lost its score, the
+  package did not change.
 - Each baseline finding accounts for one new finding, so an extra copy is new.
 - A baseline that cannot be scanned counts as empty: everything is new and the comment
   says so. Re-run the checks; if the old tag is gone, the owner decides.
