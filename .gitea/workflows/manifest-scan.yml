@@ -167,6 +167,10 @@ jobs:
     name: Manifest Scan Passed
     needs: scan
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: write
     if: always()
 
     steps:
